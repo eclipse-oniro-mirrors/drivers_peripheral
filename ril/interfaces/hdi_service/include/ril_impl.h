@@ -186,6 +186,14 @@ public:
     int32_t SendSmsMoreMode(int32_t slotId, int32_t serialId, const GsmSmsMessageInfo &gsmSmsMessageInfo) override;
     int32_t SendSmsAck(int32_t slotId, int32_t serialId, const ModeData &modeData) override;
 
+    // EmcRescue
+    int32_t EnableEmcRescue(int32_t slotId, int32_t serialId, int32_t state) override;
+    int32_t EnableEmcRescueNetworkSearch(int32_t slotId, int32_t serialId, int32_t state) override;
+    int32_t StartEmcRescueService(int32_t slotId, int32_t serialId, int32_t ueId, int32_t state) override;
+    int32_t ConfigEmcRescueRsrpReport(int32_t slotId, int32_t serialId, int32_t enable, int32_t chgThresh) override;
+    int32_t SendEmcRescueMessage(int32_t slotId, int32_t serialId, int32_t remoteId,
+        const std::string &message) override;
+
     int32_t SendRilAck() override;
 
     int32_t SetCallback(const sptr<V1_1::IRilCallback> &rilCallback) override;
