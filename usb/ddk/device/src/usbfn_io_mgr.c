@@ -52,6 +52,8 @@ int32_t OpenEp0AndMapAddr(struct UsbFnFuncMgr *funcMgr)
     ret = fnOps->queueInit(funcMgr->fd);
     if (ret) {
         HDF_LOGE("%{public}s:%{public}d queueInit failed", __func__, __LINE__);
+        (void)fnOps->closePipe(funcMgr->fd);
+        funcMgr->fd = -1;
         return HDF_ERR_IO;
     }
     return 0;
@@ -250,6 +252,7 @@ static int32_t HandleInit(struct UsbHandleMgr *handle, struct UsbFnInterfaceMgr 
 {
     int32_t ret;
     uint32_t i, j;
+    uint32_t queueInited = 0;
     struct UsbFnAdapterOps *fnOps = UsbFnAdapterGetOps();
 
     DListHeadInit(&handle->reqEntry);
@@ -261,27 +264,37 @@ static int32_t HandleInit(struct UsbHandleMgr *handle, struct UsbFnInterfaceMgr 
     for (i = 0; i < handle->numFd; i++) {
         handle->fds[i] = fnOps->openPipe(interfaceMgr->funcMgr->name, interfaceMgr->startEpId + i);
         if (handle->fds[i] <= 0) {
-            return HDF_ERR_IO;
+            HDF_LOGE("%{public}s: openPipe failed, index=%{public}u", __func__, i);
+            goto FREE_RESOURCE;
         }
 
         ret = fnOps->queueInit(handle->fds[i]);
         if (ret) {
             HDF_LOGE("%{public}s: queueInit failed ret = %{public}d", __func__, ret);
-            return HDF_ERR_IO;
+            goto FREE_RESOURCE;
         }
+        queueInited++;
 
         handle->reqEvent[i] = UsbFnMemCalloc(sizeof(struct UsbFnReqEvent) * MAX_REQUEST);
         if (handle->reqEvent[i] == NULL) {
             HDF_LOGE("%{public}s: UsbFnMemCalloc failed", __func__);
-            goto FREE_EVENT;
+            goto FREE_RESOURCE;
         }
     }
     handle->intfMgr = interfaceMgr;
     return 0;
 
-FREE_EVENT:
-    for (j = 0; j < i; j++) {
+FREE_RESOURCE:
+    for (j = 0; j < queueInited; j++) {
+        (void)fnOps->queueDel(handle->fds[j]);
+        (void)fnOps->closePipe(handle->fds[j]);
+        handle->fds[j] = -1;
         UsbFnMemFree(handle->reqEvent[j]);
+        handle->reqEvent[j] = NULL;
+    }
+    if (queueInited < handle->numFd && handle->fds[queueInited] > 0) {
+        (void)fnOps->closePipe(handle->fds[queueInited]);
+        handle->fds[queueInited] = -1;
     }
     return HDF_ERR_IO;
 }
