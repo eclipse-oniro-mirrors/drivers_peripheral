@@ -65,7 +65,7 @@ static UsbFnRequestType GetReqType(struct UsbHandleMgr *handle, uint8_t pipe)
         int32_t ret = UsbFnIoMgrInterfaceGetPipeInfo(&(handle->intfMgr->interface), pipe - 1, &info);
         if (ret) {
             HDF_LOGE("%{public}s:%{public}d UsbFnMgrInterfaceGetPipeInfo err", __func__, __LINE__);
-            type = USB_REQUEST_TYPE_INVALID;
+            return USB_REQUEST_TYPE_INVALID;
         }
         if (info.dir == USB_PIPE_DIRECTION_IN) {
             type = USB_REQUEST_TYPE_PIPE_WRITE;
@@ -108,6 +108,13 @@ struct UsbFnRequest *UsbFnIoMgrRequestAlloc(struct UsbHandleMgr *handle, uint8_t
         return NULL;
     }
     struct UsbFnRequest *req = &reqList->req;
+    UsbFnRequestType reqType = GetReqType(handle, pipe);
+    if (pipe > 0 && reqType == USB_REQUEST_TYPE_INVALID) {
+        int32_t ret = fnOps->unmapAddr(mapAddr, len);
+        HDF_LOGE("%{public}s:%{public}d GetReqType failed, unmap:%{public}d", __func__, __LINE__, ret);
+        UsbFnMemFree(reqList);
+        return NULL;
+    }
 
     if (pipe == 0) {
         DListInsertTail(&reqList->entry, &funcMgr->reqEntry);
@@ -122,7 +129,7 @@ struct UsbFnRequest *UsbFnIoMgrRequestAlloc(struct UsbHandleMgr *handle, uint8_t
     req->length = len;
     req->obj = handle->intfMgr->interface.object;
     req->buf = mapAddr;
-    req->type = GetReqType(handle, pipe);
+    req->type = reqType;
 
     return req;
 }

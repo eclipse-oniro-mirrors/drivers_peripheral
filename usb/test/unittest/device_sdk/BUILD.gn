@@ -16,6 +16,7 @@ if (defined(ohos_lite)) {
 } else {
   import("//build/config/sanitizers/sanitizers.gni")
   import("//build/test.gni")
+  import("./../../../usb.gni")
 }
 
 if (defined(ohos_lite)) {
@@ -54,7 +55,6 @@ if (defined(ohos_lite)) {
       "./../../../ddk/device/include",
       "./../../../interfaces/ddk/common",
       "./../../../interfaces/ddk/device",
-      "//third_party/googletest/googletest/include",
       "./device_sdk",
     ]
 
@@ -66,6 +66,7 @@ if (defined(ohos_lite)) {
 
     if (is_standard_system) {
       external_deps = [
+        "googletest:gtest_main",
         "hdf_core:libhdf_host",
         "hdf_core:libhdf_ipc_adapter",
         "hdf_core:libhdf_utils",
