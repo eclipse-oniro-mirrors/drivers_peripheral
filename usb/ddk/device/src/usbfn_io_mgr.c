@@ -95,7 +95,8 @@ static int32_t GetReqEpFd(struct UsbHandleMgr *handle, uint8_t pipe, int32_t *ep
     return HDF_SUCCESS;
 }
 
-static struct ReqList *AllocReqList(struct UsbHandleMgr *handle, uint8_t pipe, uint32_t len, int32_t ep, UsbFnRequestType *reqType)
+static struct ReqList *AllocReqList(struct UsbHandleMgr *handle, uint8_t pipe, uint32_t len, int32_t ep,
+    UsbFnRequestType *reqType)
 {
     struct UsbFnAdapterOps *fnOps = UsbFnAdapterGetOps();
     uint8_t *mapAddr = fnOps->mapAddr(ep, len);
