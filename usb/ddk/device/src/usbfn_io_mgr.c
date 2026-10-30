@@ -289,8 +289,10 @@ FREE_RESOURCE:
         (void)fnOps->queueDel(handle->fds[j]);
         (void)fnOps->closePipe(handle->fds[j]);
         handle->fds[j] = -1;
-        UsbFnMemFree(handle->reqEvent[j]);
-        handle->reqEvent[j] = NULL;
+        if (handle->reqEvent[j] != NULL) {
+            UsbFnMemFree(handle->reqEvent[j]);
+            handle->reqEvent[j] = NULL;
+        }
     }
     if (queueInited < handle->numFd && handle->fds[queueInited] > 0) {
         (void)fnOps->closePipe(handle->fds[queueInited]);
