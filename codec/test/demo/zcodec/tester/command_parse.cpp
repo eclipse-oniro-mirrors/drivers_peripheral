@@ -49,6 +49,7 @@ enum ShortOption {
     OPT_TARGET_QP,
     OPT_COLOR_ASPECTS,
     OPT_RESTART_AFTER_EOS,
+    OPT_DYN_UNBIND_INPUT,
 };
 
 static struct option g_longOptions[] = {

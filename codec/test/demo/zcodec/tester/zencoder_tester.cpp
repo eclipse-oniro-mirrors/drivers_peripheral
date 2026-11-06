@@ -20,6 +20,7 @@
 #include <cinttypes>
 #include <fstream>
 #include <sstream>
+#include <random>
 #include "surface_type.h"
 #include "surface_buffer.h"
 #include "v1_0/hdi_z_factory.h"
@@ -28,6 +29,7 @@
 #include "codec_log_wrapper.h"
 #include "command_parse.h"
 #include "zencoder_tester.h"
+#include "test_buffer_helper.h"
 
 using namespace std;
 using namespace std::chrono_literals;

@@ -25,6 +25,7 @@
 #include "codec_log_wrapper.h"
 #include "surface_buffer.h"
 #include "v1_0/hdi_z_factory.h"
+#include "test_buffer_helper.h"
 
 #define ERR_COUNT (-1)
 

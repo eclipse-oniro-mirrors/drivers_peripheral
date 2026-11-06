@@ -52,6 +52,7 @@ struct CommandOpt {
     std::optional<uint32_t> targetQuality; // 目标质量，可选
     std::optional<int32_t> targetQp; // 目标量化参数，可选
     std::optional<ColorAspects> colorAspects; // 色彩属性，可选
+    std::optional<bool> enableUnbindInput = false;
 
     // decoder only
     uint32_t flushCnt = 0;

@@ -27,6 +27,7 @@
 #include "start_code_detector.h"
 #include "v1_0/hdi_z_factory.h"
 #include "zdecoder_tester.h"
+#include "test_buffer_helper.h"
 
 using namespace OHOS::HDI::Codec::Zcodec::V1_0;
 using namespace std::chrono_literals;

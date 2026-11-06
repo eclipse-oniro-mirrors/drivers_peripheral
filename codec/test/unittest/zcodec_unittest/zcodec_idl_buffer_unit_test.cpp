@@ -231,6 +231,15 @@ HWTEST_P(ZCodecHdiBufferTest, ZCodecHdiTest_H265_buffer_test_multi_001, TestSize
     ASSERT_TRUE(tester.IsSuccess());
 }
 
+/**
+ * @tc.name: ZCodecHdiTest_H265_buffer_test_enable_unbindinput_001
+ * @tc.desc: try to run H265 zencoder enable_unbindinput
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiBufferTest, ZCodecHdiTest_H265_buffer_test_enable_unbindinput_001, TestSize.Level1)
+{
+
+}
 
 INSTANTIATE_TEST_SUITE_P(
     ZCodecHdiBufferTest,

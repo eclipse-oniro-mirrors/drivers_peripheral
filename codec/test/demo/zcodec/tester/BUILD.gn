@@ -9,6 +9,7 @@ ohos_static_library("libzencoder_tester") {
     ]
     include_dirs = [
         "../../../../utils/include",
+        "../../../",
     ]
     external_deps = [
         "c_utils:utils",
@@ -21,6 +22,7 @@ ohos_static_library("libzencoder_tester") {
         "ipc:ipc_single",
         "graphic_surface:buffer_handle",
         "graphic_surface:surface",
+        "memory_utils:libdmabufheap"
     ]
 
     subsystem_name = "hdf"
@@ -37,6 +39,7 @@ ohos_static_library("libzdecoder_tester") {
     ]
     include_dirs = [
         "../../../../utils/include",
+        "../../../",
     ]
     external_deps = [
         "c_utils:utils",
@@ -49,6 +52,7 @@ ohos_static_library("libzdecoder_tester") {
         "ipc:ipc_single",
         "graphic_surface:buffer_handle",
         "graphic_surface:surface",
+        "memory_utils:libdmabufheap"
     ]
 
     subsystem_name = "hdf"

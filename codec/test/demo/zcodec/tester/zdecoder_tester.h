@@ -78,6 +78,7 @@ private:
     bool ConfigureDecoder();
     bool AllocateInputBuffer();
     bool StartDecoder();
+    bool AllocateOutputBuffer();
     bool FlushDecoder();
     bool StopDecoder();
     bool RestartDecoder();

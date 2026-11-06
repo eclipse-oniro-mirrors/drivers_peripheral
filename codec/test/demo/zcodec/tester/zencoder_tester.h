@@ -82,6 +82,7 @@ private:
     uint32_t ReadOneFrameYUV420SP(std::ifstream& src, sptr<SurfaceBuffer>& buffer, uint8_t bytesPerPixel);
     uint32_t ReadOneFrameRGBA(std::ifstream& src, sptr<SurfaceBuffer>& buffer);
     int32_t ReadOneFrame(sptr<SurfaceBuffer>& buffer);
+    int32_t AllocInputBuffers();
     std::pair<ZBufferId, sptr<SurfaceBuffer>> CreateOneBuffer();
     void InputLoop();
     void OutputLoop();

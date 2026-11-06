@@ -24,6 +24,7 @@
 #include "v1_0/hdi_z_factory.h"
 #include "key_value.h"
 #include "codec_log_wrapper.h"
+#include "test_buffer_helper.h"
 
 namespace Vendor::ZCodec {
 
