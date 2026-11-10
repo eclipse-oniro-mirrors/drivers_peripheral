@@ -38,7 +38,7 @@ using namespace OHOS::HDI::Codec;
 using namespace OHOS::HDI::Codec::Zcodec::V1_0;
 using ZBufferId = uint32_t;
 
-namespace Vendor::ZCodec {
+namespace OHOS::HDI::Codec::Zcodec {
 
 class MyCallback : public HdiZCallback {
 public:
@@ -506,6 +506,54 @@ HWTEST_P(ZCodecHdiEdgeTest, ZCodecHdiEdgeTest_BindImageBuffer_InvalidFormat_001,
     HdiBufferWithId buf;
     ret = instance->BindBufferByAlloc(info, nullptr, buf);
     ASSERT_TRUE(ret != 0);  // 无效像素格式应该失败
+}
+
+/**
+ * @tc.name: ZCodecHdiEdgeTest_BindImageBufferByUse_Nullptr_001
+ * @tc.desc: try to BindImageBuffer Byuse with nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiEdgeTest, ZCodecHdiEdgeTest_BindImageBufferByUse_Nullptr_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::HEVC, true)) {
+        GTEST_SKIP() << "Platform does not support H265 encoder";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::HEVC, true, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    uint64_t id;
+    ret = instance->BindBufferByUse(nullptr, nullptr, id);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: ZCodecHdiEdgeTest_BindStreamBufferByUse_SmallSize_001
+ * @tc.desc: try to BindStreamBuffer Byuse with nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiEdgeTest, ZCodecHdiEdgeTest_BindStreamBufferByUse_SmallSize_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::HEVC, true)) {
+        GTEST_SKIP() << "Platform does not support H265 encoder";
+    }
+ 
+    int32_t ret = fac->CreateByStandard(Standard::HEVC, true, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    // 先设置分辨率参数
+    sptr<ParcelableParam> param = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    param->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(param);
+    ASSERT_TRUE(ret == 0);
+ 
+    uint64_t id;
+    sptr<ParcelableBuffer> buf = TestCreateStreamBuffer(reso.w * reso.h * 1);
+    if (buf == nullptr) {
+        GTEST_SKIP() << "TestCreateStreamBuffer failed";
+    }
+    ret = instance->BindBufferByUse(buf, nullptr, id);
+    ASSERT_TRUE(ret != 0);
 }
 
 /**
