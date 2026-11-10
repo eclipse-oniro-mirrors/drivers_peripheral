@@ -83,9 +83,14 @@ private:
     uint32_t ReadOneFrameRGBA(std::ifstream& src, sptr<SurfaceBuffer>& buffer);
     int32_t ReadOneFrame(sptr<SurfaceBuffer>& buffer);
     int32_t AllocInputBuffers();
+    int32_t AllocOutputBuffers();
+    std::pair<ZBufferId, sptr<SurfaceBuffer>> AllocOneInputBuffer(bool enableBindByUse);
+    sptr<SurfaceBuffer> AllocInputBufferByAlloc(ZBufferId& id);
+    sptr<SurfaceBuffer> AllocInputBufferByUse(ZBufferId& id);
     std::pair<ZBufferId, sptr<SurfaceBuffer>> CreateOneBuffer();
     void InputLoop();
     void OutputLoop();
+    void UnBindInputBufferRandomly();
 
     class MyCallback : public HdiZCallback {
     public:
