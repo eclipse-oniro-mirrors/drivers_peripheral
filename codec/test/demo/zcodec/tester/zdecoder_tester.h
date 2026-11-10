@@ -77,8 +77,8 @@ private:
     bool CreateDecoder();
     bool ConfigureDecoder();
     bool AllocateInputBuffer();
-    bool StartDecoder();
     bool AllocateOutputBuffer();
+    bool StartDecoder();
     bool FlushDecoder();
     bool StopDecoder();
     bool RestartDecoder();
@@ -96,6 +96,8 @@ private:
     void InputLoop();
     bool WaitForOutput(HdiZBufferInfo& info);
     void OutputLoop();
+    sptr<ParcelableBuffer> AllocInputBufferByAlloc(ZBufferId& id);
+    sptr<ParcelableBuffer> AllocInputBufferByUse(ZBufferId& id);
 
     class ZDecoderCallback : public HdiZCallback {
     public:
