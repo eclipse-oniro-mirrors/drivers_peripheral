@@ -238,7 +238,70 @@ HWTEST_P(ZCodecHdiBufferTest, ZCodecHdiTest_H265_buffer_test_multi_001, TestSize
  */
 HWTEST_P(ZCodecHdiBufferTest, ZCodecHdiTest_H265_buffer_test_enable_unbindinput_001, TestSize.Level1)
 {
-
+    if (!CheckCodecByStandard(Standard::HEVC, true)) {
+        GTEST_SKIP() << "Platform does not support AVC encoder";
+    }
+    CommandOpt opt = {
+        .inputFile = INPUT_FILE_PATH,
+        .w = width,
+        .h = height,
+        .protocol = CodeType::H265,
+        .pixfmt = OHOS::GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        .isPassthrough = GetParam(),
+        .instanceNum = 1,
+        .enableUnbindInput = 1
+    };
+    opt.Print();
+    TestZEncoder tester(opt);
+    tester.RunOnThread();
+    tester.WaitDone();
+    ASSERT_TRUE(tester.IsSuccess());
+}
+ 
+/**
+ * @tc.name: ZCodecHdiTest_H265_buffer_test_enable_unbindinput_002
+ * @tc.desc: try to run H265 zencoder enable_unbindinput and decode end-to-end test
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiBufferTest, ZCodecHdiTest_H265_buffer_test_enable_unbindinput_002, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::HEVC, true) || !CheckCodecByStandard(Standard::HEVC, false)) {
+        GTEST_SKIP() << "Platform does not support HEVC encoder/decoder";
+    }
+    CommandOpt encOpt = {
+        .inputFile = INPUT_FILE_PATH,
+        .w = width,
+        .h = height,
+        .protocol = CodeType::H265,
+        .pixfmt = OHOS::GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        .isPassthrough = GetParam(),
+        .enableDump = 1,
+        .enableUnbindInput = 1
+    };
+    encOpt.Print();
+    TestZEncoder tester(encOpt);
+    tester.RunOnThread();
+    tester.WaitDone();
+    ASSERT_TRUE(tester.IsSuccess());
+ 
+    // Step 2: Get encoded output file path and use it as decoder input
+    string encOutputFile = encOpt.GetDumpOutputFile(1, 1);
+    ASSERT_FALSE(encOutputFile.empty());
+ 
+    // Step 3: Decode the H265 bitstream
+    CommandOpt decOpt = {
+        .isEncoder = false,
+        .inputFile = encOutputFile,
+        .w = width,
+        .h = height,
+        .protocol = CodeType::H265,
+        .isPassthrough = GetParam(),
+    };
+    decOpt.Print();
+    TestZDecoder decTester(decOpt);
+    decTester.RunOnThread();
+    decTester.WaitDone();
+    ASSERT_TRUE(decTester.IsSuccess());
 }
 
 INSTANTIATE_TEST_SUITE_P(
