@@ -50,67 +50,84 @@ enum ShortOption {
     OPT_COLOR_ASPECTS,
     OPT_RESTART_AFTER_EOS,
     OPT_DYN_UNBIND_INPUT,
+    OPT_ENC_INPUT_BIND_BYUSE,
+    OPT_ENC_OUTPUT_BIND_BYUSE,
+    OPT_DEC_INPUT_BIND_BYUSE,
+    OPT_DEC_OUTPUT_BIND_BYUSE,
+    OPT_DEC_OUTPUT_ENABLE_LINEAR,
 };
 
 static struct option g_longOptions[] = {
-    {"help",            no_argument,        nullptr, OPT_HELP},
-    {"isEncoder",       required_argument,  nullptr, OPT_CODEC},
-    {"in",              required_argument,  nullptr, OPT_INPUT},
-    {"dump",            required_argument,  nullptr, OPT_DUMP},
-    {"width",           required_argument,  nullptr, OPT_WIDTH},
-    {"height",          required_argument,  nullptr, OPT_HEIGHT},
-    {"maxReadFrameCnt", required_argument,  nullptr, OPT_MAX_READ_CNT},
-    {"protocol",        required_argument,  nullptr, OPT_PROTOCOL},
-    {"pixfmt",          required_argument,  nullptr, OPT_PIXEL_FMT},
-    {"frameRate",       required_argument,  nullptr, OPT_FRAME_RATE},
-    {"instanceNum",     required_argument,  nullptr, OPT_INSTANCE_NUM},
-    {"runTimes",        required_argument,  nullptr, OPT_RUN_TIMES},
-    {"passthrough",     required_argument,  nullptr, OPT_PASSTHROUGH},
-    {"profile",         required_argument,  nullptr, OPT_PROFILE},
-    {"flushCnt",        required_argument,  nullptr, OPT_FLUSH_CNT},
-    {"iFrameInterval",  required_argument,  nullptr, OPT_IFRAME_INTERVAL},
-    {"intraRefresh",    required_argument,  nullptr, OPT_INTRA_REFRESH},
-    {"bitrateMode",     required_argument,  nullptr, OPT_BITRATE_MODE},
-    {"targetBitrate",   required_argument,  nullptr, OPT_TARGET_BITRATE},
-    {"targetQuality",   required_argument,  nullptr, OPT_TARGET_QUALITY},
-    {"targetQp",        required_argument,  nullptr, OPT_TARGET_QP},
-    {"colorAspects",    required_argument,  nullptr, OPT_COLOR_ASPECTS},
-    {"restartAfterEos", required_argument,  nullptr, OPT_RESTART_AFTER_EOS},
-    {nullptr,           no_argument,        nullptr, OPT_UNKONWN},
+    {"help",               no_argument,        nullptr, OPT_HELP},
+    {"isEncoder",          required_argument,  nullptr, OPT_CODEC},
+    {"in",                 required_argument,  nullptr, OPT_INPUT},
+    {"dump",               required_argument,  nullptr, OPT_DUMP},
+    {"width",              required_argument,  nullptr, OPT_WIDTH},
+    {"height",             required_argument,  nullptr, OPT_HEIGHT},
+    {"maxReadFrameCnt",    required_argument,  nullptr, OPT_MAX_READ_CNT},
+    {"protocol",           required_argument,  nullptr, OPT_PROTOCOL},
+    {"pixfmt",             required_argument,  nullptr, OPT_PIXEL_FMT},
+    {"frameRate",          required_argument,  nullptr, OPT_FRAME_RATE},
+    {"instanceNum",        required_argument,  nullptr, OPT_INSTANCE_NUM},
+    {"runTimes",           required_argument,  nullptr, OPT_RUN_TIMES},
+    {"passthrough",        required_argument,  nullptr, OPT_PASSTHROUGH},
+    {"profile",            required_argument,  nullptr, OPT_PROFILE},
+    {"flushCnt",           required_argument,  nullptr, OPT_FLUSH_CNT},
+    {"iFrameInterval",     required_argument,  nullptr, OPT_IFRAME_INTERVAL},
+    {"intraRefresh",       required_argument,  nullptr, OPT_INTRA_REFRESH},
+    {"bitrateMode",        required_argument,  nullptr, OPT_BITRATE_MODE},
+    {"targetBitrate",      required_argument,  nullptr, OPT_TARGET_BITRATE},
+    {"targetQuality",      required_argument,  nullptr, OPT_TARGET_QUALITY},
+    {"targetQp",           required_argument,  nullptr, OPT_TARGET_QP},
+    {"colorAspects",       required_argument,  nullptr, OPT_COLOR_ASPECTS},
+    {"restartAfterEos",    required_argument,  nullptr, OPT_RESTART_AFTER_EOS},
+    {"dynUnBindInput",     required_argument,  nullptr, OPT_DYN_UNBIND_INPUT},
+    {"encInputBindByUse",  required_argument,  nullptr, OPT_ENC_INPUT_BIND_BYUSE},
+    {"encOutputBindByUse", required_argument,  nullptr, OPT_ENC_OUTPUT_BIND_BYUSE},
+    {"decInputBindByUse",  required_argument,  nullptr, OPT_DEC_INPUT_BIND_BYUSE},
+    {"decOutputBindByUse", required_argument,  nullptr, OPT_DEC_OUTPUT_BIND_BYUSE},
+    {"decOutputLinear",    required_argument,  nullptr, OPT_DEC_OUTPUT_ENABLE_LINEAR},
+    {nullptr,              no_argument,        nullptr, OPT_UNKONWN},
 };
 
 void ShowUsage()
 {
-    cout << "--isEncoder      :  " << "(must) 0: decoder, 1: encoder" << endl;
-    cout << "-i               :  " << "(must) input file path" << endl;
-    cout << "-w               :  " << "(must) width" << endl;
-    cout << "-h               :  " << "(must) height" << endl;
-    cout << "--pixfmt         :  " << "(must for encoder) pixel format of input image" << endl;
-    cout << "                 :      " << "8bit:  i420, nv12, nv21, rgba" << endl;
-    cout << "                 :      " << "10bit: nv12_10bit, nv21_10bit, rgba1010102" << endl;
-    cout << "                 :  " << "(optional for decoder) pixel format of output image" << endl;
-    cout << "                 :      " << "8bit:  nv12, nv21" << endl;
-    cout << "                 :      " << "10bit: nv12_10bit, nv21_10bit" << endl;
-    cout << "--protocol       :  " << "(must) 0: H264(default), 1: H265" << endl;
-    cout << "--frameRate      :  " << "(optional) frame rate, default is 30" << endl;
-    cout << "--profile        :  " << "(optional) encoder profile, only for encoder" << endl;
-    cout << "                 :      " << "H264: 0-Baseline, 1-Main, 2-High(default)" << endl;
-    cout << "                 :      " << "H265: 0-Main, 1-Main10" << endl;
-    cout << "--flushCnt       :  " << "(optional) total flush count during decoding, default is 0" << endl;
-    cout << "--restartAfterEos:  " << "(optional) enable flush-start after receive eos, only for decoder" << endl;
-    cout << "--iFrameInterval :  " << "(optional) I-frame interval in frames, default is 30" << endl;
-    cout << "--intraRefresh   :  " << "(optional) intra-refresh VOP flag, 0:false(default), 1:true" << endl;
-    cout << "--bitrateMode    :  " << "(optional) bitrate control mode, only for encoder" << endl;
-    cout << "                 :      " << "0:VBR, 1:CBR, 2:CQ" << endl;
-    cout << "--targetBitrate  :  " << "(optional) target bitrate in bps, default is 25000000(25Mbps)" << endl;
-    cout << "--targetQuality  :  " << "(optional) target quality, only for encoder" << endl;
-    cout << "--targetQp       :  " << "(optional) target QP, only for encoder" << endl;
-    cout << "--colorAspects   :  " << "(optional) color aspects, format: range:primaries:transfer:matrix" << endl;
-    cout << "                 :      " << "range: 0-1, primaries/transfer/matrix: see key_value.h" << endl;
-    cout << "--instanceNum    :  " << "(optional) concurrency number, default is 1" << endl;
-    cout << "--runTimes       :  " << "(optional) repeat times for single instance, default is 1" << endl;
-    cout << "--maxReadFrameCnt:  " << "(optional) number of frames need to be read, 0(default) means read all" << endl;
-    cout << "--passthrough    :  " << "(optional) 0: ipc(default), 1: passthrough" << endl;
+    cout << "--isEncoder         :  " << "(must) 0: decoder, 1: encoder" << endl;
+    cout << "-i                  :  " << "(must) input file path" << endl;
+    cout << "-w                  :  " << "(must) width" << endl;
+    cout << "-h                  :  " << "(must) height" << endl;
+    cout << "--pixfmt            :  " << "(must for encoder) pixel format of input image" << endl;
+    cout << "                    :      " << "8bit:  i420, nv12, nv21, rgba" << endl;
+    cout << "                    :      " << "10bit: nv12_10bit, nv21_10bit, rgba1010102" << endl;
+    cout << "                    :  " << "(optional for decoder) pixel format of output image" << endl;
+    cout << "                    :      " << "8bit:  nv12, nv21" << endl;
+    cout << "                    :      " << "10bit: nv12_10bit, nv21_10bit" << endl;
+    cout << "--protocol          :  " << "(must) 0: H264(default), 1: H265" << endl;
+    cout << "--frameRate         :  " << "(optional) frame rate, default is 30" << endl;
+    cout << "--profile           :  " << "(optional) encoder profile, only for encoder" << endl;
+    cout << "                    :      " << "H264: 0-Baseline, 1-Main, 2-High(default)" << endl;
+    cout << "                    :      " << "H265: 0-Main, 1-Main10" << endl;
+    cout << "--flushCnt          :  " << "(optional) total flush count during decoding, default is 0" << endl;
+    cout << "--restartAfterEos   :  " << "(optional) enable flush-start after receive eos, only for decoder" << endl;
+    cout << "--iFrameInterval    :  " << "(optional) I-frame interval in frames, default is 30" << endl;
+    cout << "--intraRefresh      :  " << "(optional) intra-refresh VOP flag, 0:false(default), 1:true" << endl;
+    cout << "--bitrateMode       :  " << "(optional) bitrate control mode, only for encoder" << endl;
+    cout << "                    :      " << "0:VBR, 1:CBR, 2:CQ" << endl;
+    cout << "--targetBitrate     :  " << "(optional) target bitrate in bps, default is 25000000(25Mbps)" << endl;
+    cout << "--targetQuality     :  " << "(optional) target quality, only for encoder" << endl;
+    cout << "--targetQp          :  " << "(optional) target QP, only for encoder" << endl;
+    cout << "--colorAspects      :  " << "(optional) color aspects, format: range:primaries:transfer:matrix" << endl;
+    cout << "                    :      " << "range: 0-1, primaries/transfer/matrix: see key_value.h" << endl;
+    cout << "--instanceNum       :  " << "(optional) concurrency number, default is 1" << endl;
+    cout << "--runTimes          :  " << "(optional) repeat times for single instance, default is 1" << endl;
+    cout << "--maxReadFrameCnt   :  " << "(optional) number of frames need to be read, 0(default) means read all" << endl;
+    cout << "--passthrough       :  " << "(optional) 0: ipc(default), 1: passthrough" << endl;
+    cout << "--dynUnBindInput    :  " << "(optional for encoder) 0: not enable dyn unbind inputbuffer, 1: enable dyn unind inputbuffer" << endl;
+    cout << "--encInputBindByUse :  " << "(optional for encoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
+    cout << "--encOutputBindByUse:  " << "(optional for encoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
+    cout << "--decInputBindByUse :  " << "(optional for decoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
+    cout << "--decOutputBindByUse:  " << "(optional for decoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
+    cout << "--decOutputLinear   :  " << "(optional for decoder) 0: not enable linear output, 1: enable linear output" << endl;
 }
 
 CommandOpt Parse(int argc, char *argv[])
@@ -202,6 +219,24 @@ CommandOpt Parse(int argc, char *argv[])
                 opt.enableRestartAfterEos = (stol(optarg) != 0);
                 break;
             }
+            case OPT_DYN_UNBIND_INPUT:
+                opt.enableUnbindInput = (stol(optarg) != 0);
+                break;
+            case OPT_ENC_INPUT_BIND_BYUSE:
+                opt.encEnableInputBindByUse = (stol(optarg) != 0);
+                break;
+            case OPT_ENC_OUTPUT_BIND_BYUSE:
+                opt.encEnableOutputBindByUse = (stol(optarg) != 0);
+                break;
+            case OPT_DEC_INPUT_BIND_BYUSE:
+                opt.decEnableInputBindByUse = (stol(optarg) != 0);
+                break;
+            case OPT_DEC_OUTPUT_BIND_BYUSE:
+                opt.decEnableOutputBindByUse = (stol(optarg) != 0);
+                break;
+            case OPT_DEC_OUTPUT_ENABLE_LINEAR:
+                opt.decOutputLinear = (stol(optarg) != 0);
+                break; 
             default:
                 break;
         }
@@ -306,9 +341,28 @@ void CommandOpt::Print() const
                  << " trans=" << static_cast<int>(colorAspects.value().transfer)
                  << " matrix=" << static_cast<int>(colorAspects.value().matrixCoeffs) << endl;
         }
+        if (enableUnbindInput.has_value()) {
+            cout << "enableUnbindInput: " << enableUnbindInput.value() << endl;
+        }
+        if (encEnableInputBindByUse.has_value()) {
+            cout << "encEnableInputBindByUse: " << encEnableInputBindByUse.value() << endl;
+        }
+        if (encEnableOutputBindByUse.has_value()) {
+            cout << "encEnableOutputBindByUse: " << encEnableOutputBindByUse.value() << endl;
+        }
+    }
     } else {
         cout << "flushCnt:        " << flushCnt << endl;
         cout << "restartAfterEos: " << enableRestartAfterEos << endl;
+        if (decEnableInputBindByUse.has_value()) {
+            cout << "decEnableInputBindByUse: " << decEnableInputBindByUse.value() << endl;
+        }
+        if (decEnableOutputBindByUse.has_value()) {
+            cout << "decEnableOutputBindByUse: " << decEnableOutputBindByUse.value() << endl;
+        }
+        if (decOutputLinear.has_value()) {
+            cout << "decOutputLinear: " << decOutputLinear.value() << endl;
+        }
     }
     cout << "isPassthrough:   " << isPassthrough << endl;
     cout << "inputFile:       " << inputFile << endl;
