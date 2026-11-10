@@ -128,6 +128,55 @@ int32_t TestZEncoder::ConfigureEncoder()
     return OK;
 }
 
+int32_t TestZEncoder::AllocInputBuffers()
+{
+    bool enableBindByUse = false;
+    if (mOpt.encEnableInputBindByUse.has_value() && mOpt.encEnableInputBindByUse.value()) {
+        enableBindByUse = true;
+        CODEC_LOGI("enbale input buffer bind byuse");
+    }
+    for (int32_t index = 0; index < 2; ++index) { // 2: 先申请2个buffer
+        std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = AllocOneInputBuffer(enableBindByUse);
+        if (buf.second == nullptr) {
+            return -1;
+        }
+        mInputBufferPool[buf.first] = buf.second;
+        mInAvaliableBuffers.push_back(buf.first);
+        CODEC_LOGI("alloc succ, id=%{public}lu, fd=%{public}d, now pool size=%{public}zu",
+            buf.first, buf.second->GetFileDescriptor(), mInputBufferPool.size());
+    }
+    return 0;
+}
+ 
+int32_t TestZEncoder::AllocOutputBuffers()
+{
+    // 只有使能输出bufferr bind byuse的时候才申请buffer, 否则encoder启动之后内部申请输出buffer
+    if (mOpt.encEnableOutputBindByUse.has_value() && mOpt.encEnableOutputBindByUse.value()) {
+        CODEC_LOGI("enbale output buffer bind byuse");
+        uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
+        for (int32_t index = 0; index < 5; ++index) {
+            ZBufferId id;
+            sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(bufferSize);
+            if (buf == nullptr) {
+                CODEC_LOGE("create stream buffer failed");
+                return -1;
+            }
+            sptr<ParcelableParam> param = ParcelableParam::Create();
+            param->Set(KEY_BUFFER_TYPE, std::string(VALUE_OUTPUT_BUFFER));
+            int32_t ret = mZCodec->BindBufferByUse(buf, param, id);
+            if (ret != 0) {
+                CODEC_LOGE("bind output buffer byuse failed");
+                return -1;
+            }
+            mOutputBufferPool[id] = buf;
+            mOutAvaliableBuffers.push_back(HdiZBufferInfo{.id = id});
+            CODEC_LOGI("alloc stream buffer succ, id=%{public}lu, now pool size=%{public}zu",
+                id, mOutputBufferPool.size());
+        }
+    }
+    return 0;
+}
+
 int32_t TestZEncoder::ThreadFunInner()
 {
     for (uint32_t runIdx = 1; runIdx <= mOpt.runTimes; runIdx++) {
@@ -182,15 +231,16 @@ int32_t TestZEncoder::ThreadFunInner()
             return ret;
         }
 
-        for (int32_t index = 0; index < 2; ++index) { // 2: 先申请2个buffer
-            std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = CreateOneBuffer();
-            if (buf.second == nullptr) {
-                return -1;
-            }
-            mInputBufferPool[buf.first] = buf.second;
-            mInAvaliableBuffers.push_back(buf.first);
-            CODEC_LOGI("alloc succ, id=%{public}lu, fd=%{public}d, now pool size=%{public}zu",
-                buf.first, buf.second->GetFileDescriptor(), mInputBufferPool.size());
+        ret = AllocInputBuffers();
+        if (ret != 0) {
+            CODEC_LOGE("alloc inputbuffers failed");
+            return ret;
+        }
+
+        ret = AllocOutputBuffers();
+        if (ret != 0) {
+            CODEC_LOGE("alloc outputbuffers failed");
+            return ret;
         }
 
         ret = mZCodec->Start();
