@@ -87,7 +87,6 @@ private:
     std::pair<ZBufferId, sptr<SurfaceBuffer>> AllocOneInputBuffer(bool enableBindByUse);
     sptr<SurfaceBuffer> AllocInputBufferByAlloc(ZBufferId& id);
     sptr<SurfaceBuffer> AllocInputBufferByUse(ZBufferId& id);
-    std::pair<ZBufferId, sptr<SurfaceBuffer>> CreateOneBuffer();
     void InputLoop();
     void OutputLoop();
     void UnBindInputBufferRandomly();
