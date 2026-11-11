@@ -408,7 +408,7 @@ int32_t TestZEncoder::ReadOneFrame(sptr<SurfaceBuffer>& buffer)
     }
 }
 
-std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::CreateOneBuffer()
+sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByAlloc(ZBufferId& id)
 {
     HdiBufferAllocInfo allocInfo {
         .isImage = true,
@@ -420,21 +420,85 @@ std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::CreateOneBuffer()
     HdiBufferWithId buf;
     int32_t ret = mZCodec->BindBufferByAlloc(allocInfo, nullptr, buf);
     if (ret != 0 || buf.buf == nullptr) {
-        CODEC_LOGW("BindImageBuffers failed");
-        return {0, nullptr};
+        CODEC_LOGE("BindImageBuffers failed");
+        return nullptr;
     }
     BufferHandle* cloned = buf.buf->Clone();
     if (cloned == nullptr) {
         CODEC_LOGE("CloneNativeBufferHandle failed");
-        return {0, nullptr};
+         return nullptr;
     }
+    id = buf.id;
     sptr<SurfaceBuffer> surfaceBuf = SurfaceBuffer::Create();
     surfaceBuf->SetBufferHandle(cloned);
-    return {buf.id, surfaceBuf};
+    return surfaceBuf;
+}
+
+sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByUse(ZBufferId& id)
+{
+    OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
+    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(mOpt.w, mOpt.h, surfaceBuf, mOpt.pixfmt);
+    if (buf == nullptr) {
+        CODEC_LOGE("TestCreateImageBuffer failed");
+        return nullptr;
+    }
+ 
+    int ret = mZCodec->BindBufferByUse(buf, nullptr, id);
+    if (ret != OK) {
+        CODEC_LOGE("BindBufferByUse failed");
+        return nullptr;
+    }
+ 
+    return surfaceBuf;
+}
+ 
+std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::AllocOneInputBuffer(bool enableBindByUse)
+{
+    ZBufferId id;
+    sptr<SurfaceBuffer> surfaceBuf;
+    if (enableBindByUse) {
+        surfaceBuf = AllocInputBufferByUse(id);
+    } else {
+        surfaceBuf = AllocInputBufferByAlloc(id);
+    }
+    return {id, surfaceBuf};
+}
+ 
+void TestZEncoder::UnBindInputBufferRandomly()
+{
+    vector<ZBufferId> unBindIds;
+    std::random_device rd;  // 用于获取随机种子
+    std::mt19937 gen(rd()); // 用 Mersenne Twister 引擎
+    std::uniform_int_distribution<> dist(0, 1); // 均匀分布，范围 [0, 1]
+    {
+        unique_lock<mutex> lk(mInMtx);
+        for (auto& it : mInputBufferPool) {
+            ZBufferId id = it.first;
+            // 从buffer池子当中随机选择buffer进行unbind
+            if (dist(gen)) { 
+                unBindIds.push_back(id);
+            }
+        }
+        for (auto& id : unBindIds) {
+            mInputBufferPool.erase(id);
+            CODEC_LOGI("unbind input buffer id = %{public}" PRIu64, id);
+        }
+    }
+    if (!unBindIds.empty()) {
+        int32_t ret = mZCodec->UnbindBuffers(unBindIds);
+        if (ret != 0) {
+            CODEC_LOGI("unbindBuffers failed %{public}d", ret);
+        }
+    }
 }
 
 void TestZEncoder::InputLoop()
 {
+    bool enableBindByUse = false;
+    if (mOpt.encEnableInputBindByUse.has_value() && mOpt.encEnableInputBindByUse.value()) {
+        enableBindByUse = true;
+        CODEC_LOGI("enbale input buffer bind byuse loop");
+    }
     while (true) {
         HdiZBufferInfo info;
         sptr<SurfaceBuffer> imageBuf;
@@ -452,7 +516,7 @@ void TestZEncoder::InputLoop()
                     continue;
                 }
                 lk.unlock();
-                std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = CreateOneBuffer();
+                std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = AllocOneInputBuffer(enableBindByUse);
                 lk.lock();
                 if (buf.second == nullptr) {
                     continue;
@@ -500,6 +564,10 @@ void TestZEncoder::InputLoop()
             CODEC_LOGI("input eos, quit loop");
             return;
         }
+    }
+    if (mOpt.enableUnbindInput.has_value() && mOpt.enableUnbindInput.value()) {
+            CODEC_LOGI("perform an unbind inputbuffer randomly");
+            UnBindInputBufferRandomly();
     }
 }
 
