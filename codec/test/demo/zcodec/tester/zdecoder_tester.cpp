@@ -211,7 +211,7 @@ bool TestZDecoder::AllocateInputBuffer()
         }
         if (buf == nullptr) {
             CODEC_LOGE("[inst_%{public}u] AllocateInputBuffer(%{public}u/%{public}u) failed",
-                    instanceId_, (i + 1), INPUT_BUFFER_CNT);
+            instanceId_, (i + 1), INPUT_BUFFER_CNT);
             inputBufferPool_.clear();
             return false;
         }
