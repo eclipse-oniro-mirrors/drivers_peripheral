@@ -426,7 +426,7 @@ sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByAlloc(ZBufferId& id)
     BufferHandle* cloned = buf.buf->Clone();
     if (cloned == nullptr) {
         CODEC_LOGE("CloneNativeBufferHandle failed");
-         return nullptr;
+        return nullptr;
     }
     id = buf.id;
     sptr<SurfaceBuffer> surfaceBuf = SurfaceBuffer::Create();
@@ -475,7 +475,7 @@ void TestZEncoder::UnBindInputBufferRandomly()
         for (auto& it : mInputBufferPool) {
             ZBufferId id = it.first;
             // 从buffer池子当中随机选择buffer进行unbind
-            if (dist(gen)) { 
+            if (dist(gen)) {
                 unBindIds.push_back(id);
             }
         }
