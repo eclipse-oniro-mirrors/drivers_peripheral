@@ -236,7 +236,7 @@ CommandOpt Parse(int argc, char *argv[])
                 break;
             case OPT_DEC_OUTPUT_ENABLE_LINEAR:
                 opt.decOutputLinear = (stol(optarg) != 0);
-                break; 
+                break;
             default:
                 break;
         }
