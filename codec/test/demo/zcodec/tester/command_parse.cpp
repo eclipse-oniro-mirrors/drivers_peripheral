@@ -120,14 +120,21 @@ void ShowUsage()
     cout << "                    :      " << "range: 0-1, primaries/transfer/matrix: see key_value.h" << endl;
     cout << "--instanceNum       :  " << "(optional) concurrency number, default is 1" << endl;
     cout << "--runTimes          :  " << "(optional) repeat times for single instance, default is 1" << endl;
-    cout << "--maxReadFrameCnt   :  " << "(optional) number of frames need to be read, 0(default) means read all" << endl;
+    cout << "--maxReadFrameCnt   :  "
+         << "(optional) number of frames need to be read, 0(default) means read all" << endl;
     cout << "--passthrough       :  " << "(optional) 0: ipc(default), 1: passthrough" << endl;
-    cout << "--dynUnBindInput    :  " << "(optional for encoder) 0: not enable dyn unbind inputbuffer, 1: enable dyn unind inputbuffer" << endl;
-    cout << "--encInputBindByUse :  " << "(optional for encoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
-    cout << "--encOutputBindByUse:  " << "(optional for encoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
-    cout << "--decInputBindByUse :  " << "(optional for decoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
-    cout << "--decOutputBindByUse:  " << "(optional for decoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
-    cout << "--decOutputLinear   :  " << "(optional for decoder) 0: not enable linear output, 1: enable linear output" << endl;
+    cout << "--dynUnBindInput    :  "
+         << "(optional for encoder) 0: not enable dyn unbind inputbuffer, 1: enable dyn unind inputbuffer" << endl;
+    cout << "--encInputBindByUse :  "
+         << "(optional for encoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
+    cout << "--encOutputBindByUse:  "
+         << "(optional for encoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
+    cout << "--decInputBindByUse :  "
+         << "(optional for decoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
+    cout << "--decOutputBindByUse:  "
+         << "(optional for decoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
+    cout << "--decOutputLinear   :  "
+         << "(optional for decoder) 0: not enable linear output, 1: enable linear output" << endl;
 }
 
 CommandOpt Parse(int argc, char *argv[])
@@ -310,6 +317,68 @@ std::string CommandOpt::GetDumpOutputFile(int32_t instanceId, int32_t runTimesId
     return inputFile + ".instance" + to_string(instanceId) + ".run" + to_string(runTimesId) + "." + protocolStr;
 }
 
+void CommandOpt::PrintEncoderParams() const
+{
+    cout << "profile:         " << GetProfilePrintInfo() << endl;
+    if (iFrameInterval.has_value()) {
+        cout << "iFrameInterval:  " << iFrameInterval.value() << endl;
+    }
+    if (bitrateControlMode.has_value()) {
+        cout << "bitrateMode:     " << GetBitrateControlModePrintInfo() << endl;
+    }
+    if (targetBitrate.has_value()) {
+        cout << "targetBitrate:   " << targetBitrate.value() << " bps" << endl;
+    }
+    if (targetQuality.has_value()) {
+        cout << "targetQuality:   " << targetQuality.value() << endl;
+    }
+    if (targetQp.has_value()) {
+        cout << "targetQp:        " << targetQp.value() << endl;
+    }
+    if (colorAspects.has_value()) {
+        cout << "colorAspects:    range=" << colorAspects.value().range
+             << " prim=" << static_cast<int>(colorAspects.value().primaries)
+             << " trans=" << static_cast<int>(colorAspects.value().transfer)
+             << " matrix=" << static_cast<int>(colorAspects.value().matrixCoeffs) << endl;
+    }
+    if (enableUnbindInput.has_value()) {
+        cout << "enableUnbindInput: " << enableUnbindInput.value() << endl;
+    }
+    if (encEnableInputBindByUse.has_value()) {
+        cout << "encEnableInputBindByUse: " << encEnableInputBindByUse.value() << endl;
+    }
+    if (encEnableOutputBindByUse.has_value()) {
+        cout << "encEnableOutputBindByUse: " << encEnableOutputBindByUse.value() << endl;
+    }
+}
+ 
+void CommandOpt::PrintDecoderParams() const
+{
+    cout << "flushCnt:        " << flushCnt << endl;
+    cout << "restartAfterEos: " << enableRestartAfterEos << endl;
+    if (decEnableInputBindByUse.has_value()) {
+        cout << "decEnableInputBindByUse: " << decEnableInputBindByUse.value() << endl;
+    }
+    if (decEnableOutputBindByUse.has_value()) {
+        cout << "decEnableOutputBindByUse: " << decEnableOutputBindByUse.value() << endl;
+    }
+    if (decOutputLinear.has_value()) {
+        cout << "decOutputLinear: " << decOutputLinear.value() << endl;
+    }
+}
+ 
+void CommandOpt::PrintDumpFiles() const
+{
+    if (!enableDump) {
+        return;
+    }
+    for (int32_t i = 1; i <= static_cast<int32_t>(instanceNum); i++) {
+        for (int32_t j = 1; j <= static_cast<int32_t>(runTimes); j++) {
+            cout << "outputFile:      " << GetDumpOutputFile(i, j) << endl;
+        }
+    }
+}
+
 void CommandOpt::Print() const
 {
     cout << "==================== [RUN PARAMS] ===================" << endl;
@@ -319,50 +388,9 @@ void CommandOpt::Print() const
     cout << "protocol:        " << ((protocol == CodeType::H264) ? "H264" : "H265") << endl;
     cout << "pixfmt:          " << GetPixFmtPrintInfo() << endl;
     if (isEncoder) {
-        cout << "profile:         " << GetProfilePrintInfo() << endl;
-        if (iFrameInterval.has_value()) {
-            cout << "iFrameInterval:  " << iFrameInterval.value() << endl;
-        }
-        if (bitrateControlMode.has_value()) {
-            cout << "bitrateMode:     " << GetBitrateControlModePrintInfo() << endl;
-        }
-        if (targetBitrate.has_value()) {
-            cout << "targetBitrate:   " << targetBitrate.value() << " bps" << endl;
-        }
-        if (targetQuality.has_value()) {
-            cout << "targetQuality:   " << targetQuality.value() << endl;
-        }
-        if (targetQp.has_value()) {
-            cout << "targetQp:        " << targetQp.value() << endl;
-        }
-        if (colorAspects.has_value()) {
-            cout << "colorAspects:    range=" << colorAspects.value().range
-                 << " prim=" << static_cast<int>(colorAspects.value().primaries)
-                 << " trans=" << static_cast<int>(colorAspects.value().transfer)
-                 << " matrix=" << static_cast<int>(colorAspects.value().matrixCoeffs) << endl;
-        }
-        if (enableUnbindInput.has_value()) {
-            cout << "enableUnbindInput: " << enableUnbindInput.value() << endl;
-        }
-        if (encEnableInputBindByUse.has_value()) {
-            cout << "encEnableInputBindByUse: " << encEnableInputBindByUse.value() << endl;
-        }
-        if (encEnableOutputBindByUse.has_value()) {
-            cout << "encEnableOutputBindByUse: " << encEnableOutputBindByUse.value() << endl;
-        }
-    }
+        PrintEncoderParams();
     } else {
-        cout << "flushCnt:        " << flushCnt << endl;
-        cout << "restartAfterEos: " << enableRestartAfterEos << endl;
-        if (decEnableInputBindByUse.has_value()) {
-            cout << "decEnableInputBindByUse: " << decEnableInputBindByUse.value() << endl;
-        }
-        if (decEnableOutputBindByUse.has_value()) {
-            cout << "decEnableOutputBindByUse: " << decEnableOutputBindByUse.value() << endl;
-        }
-        if (decOutputLinear.has_value()) {
-            cout << "decOutputLinear: " << decOutputLinear.value() << endl;
-        }
+        PrintDumpFiles();
     }
     cout << "isPassthrough:   " << isPassthrough << endl;
     cout << "inputFile:       " << inputFile << endl;
@@ -370,13 +398,7 @@ void CommandOpt::Print() const
     cout << "enableDump:      " << enableDump << endl;
     cout << "instanceNum:     " << instanceNum << endl;
     cout << "runTimes:        " << runTimes << endl;
-    if (enableDump) {
-        for (int32_t i = 1; i <= instanceNum; i++) {
-            for (int32_t j = 1; j <= runTimes; j++) {
-                cout << "outputFile:      " << GetDumpOutputFile(i, j) << endl;
-            }
-        }
-    }
+    PrintDumpFiles();
     cout << "=====================================================" << endl;
 }
 
