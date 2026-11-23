@@ -153,8 +153,9 @@ int32_t TestZEncoder::AllocOutputBuffers()
     // 只有使能输出bufferr bind byuse的时候才申请buffer, 否则encoder启动之后内部申请输出buffer
     if (mOpt.encEnableOutputBindByUse.has_value() && mOpt.encEnableOutputBindByUse.value()) {
         CODEC_LOGI("enbale output buffer bind byuse");
+        static constexpr uint32_t OUTPUT_BUFFER_CNT = 5;
         uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
-        for (int32_t index = 0; index < 5; ++index) {
+        for (int32_t index = 0; index < OUTPUT_BUFFER_CNT; ++index) {
             ZBufferId id;
             sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(bufferSize);
             if (buf == nullptr) {
