@@ -71,6 +71,9 @@ struct CommandOpt {
     uint32_t runTimes = 1;     // 循环编码次数，默认1次
 
     void Print() const;
+    void PrintEncoderParams() const;
+    void PrintDecoderParams() const;
+    void PrintDumpFiles() const;
     OHOS::GraphicPixelFormat ParseGraphicPixfmt(const char *cmd);
     std::string GetPixFmtPrintInfo() const;
     std::string GetProfilePrintInfo() const;
