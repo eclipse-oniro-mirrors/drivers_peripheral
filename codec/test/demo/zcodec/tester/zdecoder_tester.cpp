@@ -182,7 +182,10 @@ sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByAlloc(ZBufferId& id)
  
 sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
 {
-    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(opt_.w * opt_.h * 3 / 2);
+    static constexpr uint32_t YUV420_BYTES_PER_PIXEL_NUM = 3;
+    static constexpr uint32_t YUV420_BYTES_PER_PIXEL_DEN = 2;
+    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(
+        opt_.w * opt_.h * YUV420_BYTES_PER_PIXEL_NUM / YUV420_BYTES_PER_PIXEL_DEN);
     if (buf == nullptr) {
         CODEC_LOGE("create stream buffer failed");
         return nullptr;
@@ -211,7 +214,7 @@ bool TestZDecoder::AllocateInputBuffer()
         }
         if (buf == nullptr) {
             CODEC_LOGE("[inst_%{public}u] AllocateInputBuffer(%{public}u/%{public}u) failed",
-            instanceId_, (i + 1), INPUT_BUFFER_CNT);
+                instanceId_, (i + 1), INPUT_BUFFER_CNT);
             inputBufferPool_.clear();
             return false;
         }
@@ -232,11 +235,13 @@ bool TestZDecoder::AllocateOutputBuffer()
  
     int32_t ret;
     CODEC_LOGI("enbale output buffer bind byuse");
-    for (int32_t index = 0; index < 5; ++index) {
+    static constexpr uint32_t OUTPUT_BUFFER_CNT = 5;
+    for (int32_t index = 0; index < OUTPUT_BUFFER_CNT; ++index) {
         uint64_t usage = OHOS::BUFFER_USAGE_CPU_READ | OHOS::BUFFER_USAGE_CPU_WRITE | OHOS::BUFFER_USAGE_MEM_DMA |
             OHOS::BUFFER_USAGE_VIDEO_DECODER;
         OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
-        sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(opt_.w, opt_.h, surfaceBuf, opt_.pixfmt, usage);
+        sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(
+            opt_.w, opt_.h, surfaceBuf, opt_.pixfmt, usage);
         if (buf == nullptr) {
             CODEC_LOGE("TestCreateImageBuffer failed");
             return false;
