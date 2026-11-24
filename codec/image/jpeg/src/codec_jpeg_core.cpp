@@ -27,6 +27,7 @@ namespace Codec {
 namespace Image {
 CodecJpegCore::~CodecJpegCore()
 {
+    std::shared_lock<std::shared_mutex> lock(JpgrwMutex_);
     if (libHandle_ != nullptr) {
         dlclose(libHandle_);
         libHandle_ = nullptr;
@@ -35,6 +36,7 @@ CodecJpegCore::~CodecJpegCore()
 
 void CodecJpegCore::NotifyPowerOn()
 {
+    std::shared_lock<std::shared_mutex> lock(JpgrwMutex_);
     if (JpegHwi_ == nullptr) {
         CODEC_LOGE("JpegHwi_ is null");
         return;
@@ -73,6 +75,7 @@ void CodecJpegCore::AddVendorLib()
 
 int32_t CodecJpegCore::JpegInit()
 {
+    std::unique_lock<std::shared_mutex> lock(JpgrwMutex_);
     if (JpegHwi_ == nullptr) {
         AddVendorLib();
     }
@@ -82,18 +85,21 @@ int32_t CodecJpegCore::JpegInit()
 
 int32_t CodecJpegCore::JpegDeInit()
 {
+    std::unique_lock<std::shared_mutex> lock(JpgrwMutex_);
     CHECK_AND_RETURN_RET_LOG(JpegHwi_ != nullptr, HDF_FAILURE, "JpegHwi_ is null");
     return (JpegHwi_->JpegDeInit)();
 }
 
 int32_t CodecJpegCore::AllocateInBuffer(BufferHandle **buffer, uint32_t size)
 {
+    std::unique_lock<std::shared_mutex> lock(JpgrwMutex_);
     CHECK_AND_RETURN_RET_LOG(JpegHwi_ != nullptr, HDF_FAILURE, "JpegHwi_ is null");
     return (JpegHwi_->AllocateInBuffer)(buffer, size);
 }
 
 int32_t CodecJpegCore::FreeInBuffer(BufferHandle *buffer)
 {
+    std::unique_lock<std::shared_mutex> lock(JpgrwMutex_);
     CHECK_AND_RETURN_RET_LOG(JpegHwi_ != nullptr, HDF_FAILURE, "JpegHwi_ is null");
     return (JpegHwi_->FreeInBuffer)(buffer);
 }
@@ -101,6 +107,7 @@ int32_t CodecJpegCore::FreeInBuffer(BufferHandle *buffer)
 int32_t CodecJpegCore::DoDecode(BufferHandle *buffer, BufferHandle *outBuffer,
     const V2_1::CodecJpegDecInfo *decInfo)
 {
+    std::unique_lock<std::shared_mutex> lock(JpgrwMutex_);
     CHECK_AND_RETURN_RET_LOG(JpegHwi_ != nullptr, HDF_FAILURE, "JpegHwi_ is null");
     CodecJpegDecInfo *vdiDecInfo = reinterpret_cast<CodecJpegDecInfo *>(const_cast<V2_1::CodecJpegDecInfo *>(decInfo));
     return (JpegHwi_->DoJpegDecode)(buffer, outBuffer, vdiDecInfo);
