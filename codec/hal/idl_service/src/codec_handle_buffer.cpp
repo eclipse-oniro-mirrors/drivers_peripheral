@@ -32,8 +32,9 @@ sptr<ICodecBuffer> CodecHandleBuffer::UseBuffer(OMX_HANDLETYPE comp, uint32_t po
     CHECK_AND_RETURN_RET_LOG(codecBuffer.bufferhandle != nullptr, nullptr, "null nativebuffer");
     BufferHandle *bufferHandle = codecBuffer.bufferhandle->GetBufferHandle();
     CHECK_AND_RETURN_RET_LOG(bufferHandle != nullptr, nullptr, "null bufferhandle");
-
-    int32_t err = OMX_UseBuffer(comp, &header, portIndex, nullptr, codecBuffer.allocLen,
+    OMXBufferAppPrivateData priv{};
+    priv.type = USE_HANDLE;
+    int32_t err = OMX_UseBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen,
         reinterpret_cast<OMX_U8 *>(bufferHandle));
     if (err != OMX_ErrorNone) {
         CODEC_LOGE("OMX_UseBuffer ret = [%{public}x]", err);
@@ -52,6 +53,7 @@ sptr<ICodecBuffer> CodecHandleBuffer::AllocateBuffer(OMX_HANDLETYPE comp, uint32
     CHECK_AND_RETURN_RET_LOG(comp != nullptr, nullptr, "null component");
 
     OMXBufferAppPrivateData priv{};
+    priv.type = ALLOCATE_HANDLE;
     int32_t err = OMX_AllocateBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen);
     if (err != OMX_ErrorNone || header == nullptr) {
         CODEC_LOGE("OMX_AllocateBuffer error, err = %{public}x", err);
