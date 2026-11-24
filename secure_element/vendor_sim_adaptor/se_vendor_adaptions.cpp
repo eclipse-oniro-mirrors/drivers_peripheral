@@ -16,6 +16,7 @@
 #include "se_vendor_adaptions.h"
 #include <hdf_base.h>
 #include <hdf_log.h>
+#include <atomic>
 #include <vector>
 #include <iproxy_broker.h>
 
@@ -36,6 +37,8 @@ namespace SimSecureElement {
 namespace V1_0 {
 static sptr<ISecureElementCallback> g_callbackV1_0 = nullptr;
 static std::mutex g_callbackMutex {};
+static std::mutex g_initMutex {};
+static std::recursive_mutex g_channelMutex {};
 static const int RES_BUFFER_MAX_LENGTH = 512;
 static const uint16_t SW1_OFFSET = 2;
 static const uint16_t SW2_OFFSET = 1;
@@ -43,7 +46,7 @@ static const uint16_t MAX_CHANNEL_NUM = 4;
 static const uint16_t MAX_CHANNEL_SIZE = 0xFF;
 uint16_t g_openedChannelCount = 0;
 bool g_openedChannels[MAX_CHANNEL_NUM] = {false, false, false, false};
-bool g_initFuncFlag = false;
+std::atomic<bool> g_initFuncFlag{false};
 
 SimSeVendorAdaptions::SimSeVendorAdaptions()
 {
@@ -97,10 +100,18 @@ bool SimSeVendorAdaptions::DynamicLoad::CloseLib()
 void SimSeVendorAdaptions::InitFunc()
 {
     HDF_LOGE("SimSeVendorAdaptions::InitFunc enter!");
+    if (g_initFuncFlag.load(std::memory_order_acquire)) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_initMutex);
+    if (g_initFuncFlag.load(std::memory_order_relaxed)) {
+        return;
+    }
     if (!loader_) {
         loader_ = std::make_unique<DynamicLoad>(LIB_NAME);
         HDF_LOGE("SimSeVendorAdaptions::InitFunc enter %{public}s!", LIB_NAME);
         if (!loader_->LoadLib()) {
+            g_initFuncFlag.store(true, std::memory_order_release);
             return;
         }
     }
@@ -118,7 +129,7 @@ void SimSeVendorAdaptions::InitFunc()
     vendorSimSecureElementTransmitFunc_ = loader_->FindTheFunc<VendorSimSecureElementTransmitT>(SIM_TRANS_SYMBOL);
     vendorSimSecureElementSetAccessSimSlotFunc_ =
         loader_->FindTheFunc<VendorSimSecureElementSetAccessSimSlotT>(SIM_SET_SIM_SLOT_SYMBOL);
-    g_initFuncFlag = true;
+    g_initFuncFlag.store(true, std::memory_order_release);
     HDF_LOGE("SimSeVendorAdaptions::InitFunc exit!");
 }
 
@@ -134,7 +145,7 @@ void SimSeVendorAdaptions::InitFunc()
 
 int SimSeVendorAdaptions::VendorSimSecureElementInit()
 {
-    HDF_LOGE("SimSeVendorAdaptions::VendorSimSecureElementInit %{public}x", g_initFuncFlag);
+    HDF_LOGE("SimSeVendorAdaptions::VendorSimSecureElementInit %{public}x", g_initFuncFlag.load());
     SIM_FUNCTION_INVOKE_RETURN(vendorSimSecureElementInitFunc_);
 }
 
@@ -203,12 +214,16 @@ int32_t SimSeVendorAdaptions::init(
     OHOS::HDI::SecureElement::SimSecureElement::V1_0::SecureElementStatus& status)
 {
     HDF_LOGI("SimSeVendorAdaptions:init!");
+    std::lock_guard<std::recursive_mutex> lock(g_channelMutex);
     if (clientCallback == nullptr) {
         HDF_LOGE("init failed, clientCallback is null");
         status = SecureElementStatus::SE_NULL_POINTER_ERROR;
         return HDF_ERR_INVALID_PARAM;
     }
     g_openedChannelCount = 0;
+    for (size_t i = 0; i < MAX_CHANNEL_NUM; i++) {
+        g_openedChannels[i] = false;
+    }
     int ret = VendorSimSecureElementInit();
     if (ret != SIM_SECURE_ELEMENT_RET_OK) {
         HDF_LOGE("VendorSimSecureElementInit failed ret %{public}u", ret);
@@ -263,6 +278,7 @@ int32_t SimSeVendorAdaptions::openLogicalChannel(const std::vector<uint8_t>& aid
 {
     int tmpStatus;
     HDF_LOGI("SimSeVendorAdaptions:openLogicalChannel!");
+    std::lock_guard<std::recursive_mutex> lock(g_channelMutex);
     if (aid.empty()) {
         HDF_LOGE("aid is null");
         status = SecureElementStatus::SE_ILLEGAL_PARAMETER_ERROR;
@@ -303,6 +319,7 @@ int32_t SimSeVendorAdaptions::openBasicChannel(const std::vector<uint8_t>& aid, 
 {
     int tmpStatus;
     HDF_LOGI("SimSeVendorAdaptions:openBasicChannel!");
+    std::lock_guard<std::recursive_mutex> lock(g_channelMutex);
     if (aid.empty()) {
         HDF_LOGE("aid is null");
         status = SecureElementStatus::SE_ILLEGAL_PARAMETER_ERROR;
@@ -338,6 +355,7 @@ int32_t SimSeVendorAdaptions::openBasicChannel(const std::vector<uint8_t>& aid, 
 
 int32_t SimSeVendorAdaptions::closeChannel(uint8_t channelNumber, SecureElementStatus& status)
 {
+    std::lock_guard<std::recursive_mutex> lock(g_channelMutex);
     int tmpStatus;
     HDF_LOGI("SimSeVendorAdaptions:closeChannel!");
     int ret = VendorSimSecureElementCloseChannel(channelNumber, &tmpStatus);
@@ -402,6 +420,7 @@ int32_t SimSeVendorAdaptions::setAccessSimSlot(uint8_t slotId)
 void SimSeVendorAdaptions::OnRemoteDied(const wptr<IRemoteObject> &object)
 {
     HDF_LOGI("SimSeVendorAdaptions::OnRemoteDied");
+    std::lock_guard<std::recursive_mutex> lock(g_channelMutex);
     SecureElementStatus status = SecureElementStatus::SE_GENERAL_ERROR;
     for (size_t i = 0; i < MAX_CHANNEL_NUM; i++) {
         if (g_openedChannels[i]) {

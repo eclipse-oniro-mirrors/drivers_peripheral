@@ -70,6 +70,9 @@ int32_t SeVendorAdaptions::init(const sptr<ISecureElementCallback>& clientCallba
     }
 #ifdef SE_VENDOR_ADAPTION_USE_CA
     g_openedChannelCount = 0;
+    for (size_t i = 0; i < MAX_CHANNEL_NUM; i++) {
+        g_openedChannels[i] = false;
+    }
 #endif
     g_callbackV1_0 = clientCallback;
     g_callbackV1_0->OnSeStateChanged(true);
@@ -209,10 +212,9 @@ int32_t SeVendorAdaptions::openBasicChannel(const std::vector<uint8_t>& aid, uin
     return HDF_SUCCESS;
 }
 
-int32_t SeVendorAdaptions::closeChannel(uint8_t channelNumber, SecureElementStatus& status)
+static int32_t CloseChannelLocked(uint8_t channelNumber, SecureElementStatus& status)
 {
     HDF_LOGD("SeVendorAdaptions:closeChannel!");
-    std::lock_guard<std::mutex> lock(g_mutex);
 #ifdef SE_VENDOR_ADAPTION_USE_CA
     int ret = SecureElementCaProxy::GetInstance().VendorSecureElementCaCloseChannel(channelNumber);
     if (ret != SECURE_ELEMENT_CA_RET_OK) {
@@ -234,6 +236,12 @@ int32_t SeVendorAdaptions::closeChannel(uint8_t channelNumber, SecureElementStat
 #endif
     status = SecureElementStatus::SE_SUCCESS;
     return HDF_SUCCESS;
+}
+
+int32_t SeVendorAdaptions::closeChannel(uint8_t channelNumber, SecureElementStatus& status)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return CloseChannelLocked(channelNumber, status);
 }
 
 int32_t SeVendorAdaptions::transmit(const std::vector<uint8_t>& command, std::vector<uint8_t>& response,
@@ -299,18 +307,18 @@ SecureElementStatus SeVendorAdaptions::getStatusBySW(uint8_t sw1, uint8_t sw2) c
 void SeVendorAdaptions::OnRemoteDied(const wptr<IRemoteObject> &object)
 {
     HDF_LOGI("OnRemoteDied");
-    // don't lock here, lock in closeChannel
+    std::lock_guard<std::mutex> lock(g_mutex);
 #ifdef SE_VENDOR_ADAPTION_USE_CA
     SecureElementStatus status = SecureElementStatus::SE_GENERAL_ERROR;
     for (size_t i = 0; i < MAX_CHANNEL_NUM; i++) {
         if (g_openedChannels[i]) {
-            closeChannel(i, status);
+            CloseChannelLocked(i, status);
             HDF_LOGI("OnRemoteDied, close channel [%{public}zu], status = %{public}d", i, status);
         }
     }
     SecureElementCaProxy::GetInstance().VendorSecureElementCaUninit();
 #endif
-    std::lock_guard<std::mutex> lock(g_mutex);
+    RemoveSecureElementDeathRecipient(g_callbackV1_0);
     g_callbackV1_0 = nullptr;
 }
 
