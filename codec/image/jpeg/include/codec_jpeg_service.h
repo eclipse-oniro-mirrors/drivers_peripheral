@@ -52,7 +52,6 @@ private:
 private:
     uint32_t bufferId_;
     std::mutex mutex_;
-    std::mutex initMutex_;
     std::unique_ptr<CodecJpegCore> core_;
 };
 } // V2_1
