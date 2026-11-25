@@ -18,6 +18,7 @@
 
 #include "hdf_device_desc.h"
 #include "hdf_log.h"
+#include "hdf_remote_service.h"
 #include "audio_internal.h"
 #include <map>
 #include <mutex>
@@ -62,7 +63,8 @@ struct AudioInfoInAdapter {
 int32_t AudioAdapterListGetAdapter(const char *adapterName, struct AudioAdapter **adapter);
 int32_t AudioCreateRenderCheck(const char *adapterName, const int32_t priority);
 #ifdef MULTI_A2DP_ENABLED
-int32_t AudioCreateRenderCheckByAddr(const char *adapterName, const int32_t priority, const std::string &macAddress);
+int32_t AudioCreateRenderCheckByAddr(const char *adapterName, const int32_t priority, const std::string &macAddress,
+    uint32_t renderPid);
 #endif
 int32_t AudioAddRenderInfoInAdapter(const char *adapterName,
     struct AudioRender *render,
