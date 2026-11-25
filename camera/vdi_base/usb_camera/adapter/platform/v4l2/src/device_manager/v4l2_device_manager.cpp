@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -83,6 +83,7 @@ RetCode V4L2DeviceManager::Init()
 
 std::vector<CameraId> V4L2DeviceManager::GetCameraId()
 {
+    std::lock_guard<std::mutex> l(mtx_);
     std::vector<CameraId> sensor_list;
     for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
         if ((*iter).controllerId == DM_C_SENSOR) {
@@ -97,8 +98,13 @@ RetCode V4L2DeviceManager::PowerUp(CameraId cameraId)
     if (CheckCameraIdList(cameraId) == false) {
         return RC_ERROR;
     }
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
     RetCode rc = RC_OK;
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         rc = (*iter)->PowerUp(CameraIdToHardware(cameraId, (*iter)->GetManagerId()));
         if (rc == RC_ERROR) {
             return RC_ERROR;
@@ -112,8 +118,13 @@ RetCode V4L2DeviceManager::PowerDown(CameraId cameraId)
     if (CheckCameraIdList(cameraId) == false) {
         return RC_ERROR;
     }
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
     RetCode rc = RC_OK;
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         rc = (*iter)->PowerDown(CameraIdToHardware(cameraId, (*iter)->GetManagerId()));
         if (rc == RC_ERROR) {
             return RC_ERROR;
@@ -124,16 +135,29 @@ RetCode V4L2DeviceManager::PowerDown(CameraId cameraId)
 
 std::shared_ptr<ISensor> V4L2DeviceManager::GetSensor(CameraId cameraId)
 {
-    for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
-        if ((*iter).controllerId == DM_C_SENSOR && (*iter).cameraId == cameraId) {
-            return (std::static_pointer_cast<SensorManager>(GetManager(DM_M_SENSOR)))->GetSensor((*iter).hardwareName);
+    std::string hardwareName;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+            if ((*iter).controllerId == DM_C_SENSOR && (*iter).cameraId == cameraId) {
+                hardwareName = (*iter).hardwareName;
+                break;
+            }
         }
     }
-    return nullptr;
+    if (hardwareName.empty()) {
+        return nullptr;
+    }
+    std::shared_ptr<IManager> manager = GetManager(DM_M_SENSOR);
+    if (manager == nullptr) {
+        return nullptr;
+    }
+    return (std::static_pointer_cast<SensorManager>(manager))->GetSensor(hardwareName);
 }
 
 std::shared_ptr<IManager> V4L2DeviceManager::GetManager(ManagerId managerId)
 {
+    std::lock_guard<std::mutex> l(mtx_);
     for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
         if ((*iter)->GetManagerId() == managerId) {
             return (*iter);
@@ -145,7 +169,12 @@ RetCode V4L2DeviceManager::CreateManager()
 {
     RetCode rc = RC_OK;
     std::shared_ptr<IManager> manager = nullptr;
-    for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+    std::vector<HardwareConfiguration> hardwareList;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        hardwareList = hardwareList_;
+    }
+    for (auto iter = hardwareList.cbegin(); iter != hardwareList.cend(); iter++) {
         if (CheckManagerList((*iter).managerId) == false) {
             switch ((*iter).managerId) {
                 case DM_M_SENSOR:
@@ -169,6 +198,7 @@ RetCode V4L2DeviceManager::CreateManager()
             if (rc == RC_ERROR) {
                 return RC_ERROR;
             } else {
+                std::lock_guard<std::mutex> l(mtx_);
                 managerList_.push_back(manager);
             }
         }
@@ -182,7 +212,12 @@ RetCode V4L2DeviceManager::DestroyManager()
 std::shared_ptr<IController> V4L2DeviceManager::GetController(CameraId cameraId, ManagerId managerId,
     ControllerId controllerId)
 {
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         if ((*iter)->GetManagerId() == managerId) {
             return (*iter)->GetController(controllerId, CameraIdToHardware(cameraId, (*iter)->GetManagerId()));
         }
@@ -193,7 +228,12 @@ RetCode V4L2DeviceManager::CreateController(CameraId cameraId, std::shared_ptr<I
 {
     RetCode rc = RC_OK;
     (void)cameraId;
-    for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+    std::vector<HardwareConfiguration> hardwareList;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        hardwareList = hardwareList_;
+    }
+    for (auto iter = hardwareList.cbegin(); iter != hardwareList.cend(); iter++) {
         if ((*iter).managerId == managerId) {
             switch (managerId) {
                 case DM_M_SENSOR:
@@ -222,6 +262,7 @@ RetCode V4L2DeviceManager::DestroyController()
 
 bool V4L2DeviceManager::CheckCameraIdList(CameraId cameraId)
 {
+    std::lock_guard<std::mutex> l(mtx_);
     if (hardwareList_.size() == 0) {
         return false;
     }
@@ -235,6 +276,7 @@ bool V4L2DeviceManager::CheckCameraIdList(CameraId cameraId)
 
 bool V4L2DeviceManager::CheckManagerList(ManagerId managerId)
 {
+    std::lock_guard<std::mutex> l(mtx_);
     if (managerList_.size() == 0) {
         return false;
     }
@@ -248,8 +290,13 @@ bool V4L2DeviceManager::CheckManagerList(ManagerId managerId)
 
 void V4L2DeviceManager::Configure(std::shared_ptr<CameraMetadata> meta)
 {
-    if (managerList_.size() != 0) {
-        for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
+    if (managers.size() != 0) {
+        for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
             (*iter)->Configure(meta);
         }
     }
@@ -268,10 +315,15 @@ RetCode V4L2DeviceManager::SetFlashlight(FlashMode flashMode, bool enable, Camer
 
 void V4L2DeviceManager::SetMetaDataCallBack(const MetaDataCb cb, CameraId cameraId)
 {
-    if (managerList_.size() == 0) {
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
+    if (managers.size() == 0) {
         return;
     }
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         if ((*iter)->GetManagerId() == DM_M_SENSOR) {
             if (cameraId == CAMERA_MAX) {
                 (std::static_pointer_cast<SensorManager>(*iter))->SetMetaDataCallBack(cb,
@@ -288,12 +340,17 @@ void V4L2DeviceManager::SetAbilityMetaDataTag(std::vector<int32_t> abilityMetaDa
 {
     CAMERA_LOGI("V4L2DeviceManager %{public}s: line: %{public}d", __FUNCTION__, __LINE__);
     CameraId cameraId = CAMERA_FIRST;
-    if (managerList_.size() == 0) {
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
+    if (managers.size() == 0) {
         CAMERA_LOGE("%{public}s managerList_ size is 0.", __FUNCTION__);
         return;
     }
 
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         if ((*iter)->GetManagerId() == DM_M_SENSOR) {
             if (cameraId == CAMERA_MAX) {
                 (std::static_pointer_cast<SensorManager>(*iter))->SetAbilityMetaDataTag(abilityMetaDataTag,
@@ -322,6 +379,7 @@ CameraId V4L2DeviceManager::HardwareToCameraId(std::string hardwareName)
     CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
     hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
     if (hardwareName.size() != 0) {
+        std::lock_guard<std::mutex> l(mtx_);
         for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
             CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
                 (*iter).hardwareName.c_str());
@@ -416,29 +474,40 @@ void V4L2DeviceManager::UvcCallBack(const std::string hardwareName, std::vector<
         CHECK_IF_EQUAL_RETURN_VOID(id, CAMERA_MAX);
         CHECK_IF_PTR_NULL_RETURN_VOID(uvcCb_);
 
-        for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend();) {
-            if ((*iter).cameraId != id) {
-                iter++;
-                continue;
+        bool needNotify = false;
+        {
+            std::lock_guard<std::mutex> l(mtx_);
+            for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend();) {
+                if ((*iter).cameraId != id) {
+                    iter++;
+                    continue;
+                }
+                if ((*iter).hardwareName == hardwareName) {
+                    needNotify = true;
+                }
+                CAMERA_LOGD("erase %{public}s:%{public}d", (*iter).hardwareName.c_str(), (*iter).cameraId);
+                iter = hardwareList_.erase(iter);
             }
-            if ((*iter).hardwareName == hardwareName) {
+        }
+        if (needNotify) {
+            auto sensorManager = GetManager(DM_M_SENSOR);
+            if (sensorManager != nullptr) {
                 std::shared_ptr<CameraMetadata> meta =
                     std::make_shared<CameraMetadata>(ITEM_CAPACITY_SIZE, DATA_CAPACITY_SIZE);
                 CHECK_IF_PTR_NULL_RETURN_VOID(meta);
                 uvcCb_(meta, uvcState, id, hardwareName);
+                RetCode rc = sensorManager->DestroyController(DM_C_SENSOR, hardwareName);
+                CHECK_IF_EQUAL_RETURN_VOID(rc, RC_ERROR);
             }
-            {
-                std::lock_guard<std::mutex> l(mtx_);
-                iter = hardwareList_.erase(iter);
-            }
-            ClearFormatListForCamera(id);
         }
-        CAMERA_LOGI("uvc plug out %{public}s %{public}s end", uvcState ? "in" : "out", hardwareName.c_str());
+        ClearFormatListForCamera(id);
     }
+    CAMERA_LOGI("uvc plug %{public}s %{public}s end", uvcState ? "in" : "out", hardwareName.c_str());
 }
 
 CameraId V4L2DeviceManager::ReturnEnableCameraId(std::string hardwareName)
 {
+    std::lock_guard<std::mutex> l(mtx_);
     if (hardwareName.size() != 0) {
         for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
             if (hardwareName == (*iter).hardwareName) {
@@ -469,10 +538,15 @@ CameraId V4L2DeviceManager::ReturnEnableCameraId(std::string hardwareName)
 
 void V4L2DeviceManager::SetMemoryType(uint8_t &memType)
 {
-    if (managerList_.size() == 0) {
+    std::vector<std::shared_ptr<IManager>> managers;
+    {
+        std::lock_guard<std::mutex> l(mtx_);
+        managers = managerList_;
+    }
+    if (managers.size() == 0) {
         return;
     }
-    for (auto iter = managerList_.cbegin(); iter != managerList_.cend(); iter++) {
+    for (auto iter = managers.cbegin(); iter != managers.cend(); iter++) {
         if ((*iter)->GetManagerId() == DM_M_SENSOR) {
             (std::static_pointer_cast<SensorManager>(*iter))->SetMemoryType(memType);
         }

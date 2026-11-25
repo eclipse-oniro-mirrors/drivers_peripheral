@@ -217,25 +217,25 @@ void SerialDeviceManager::AddVirtualUsbDevice(std::vector<SerialDeviceInfo>& dev
     HexStrToInt(vendorId, info.vendorId);
     devices.push_back(info);
     availableDevices_[fullPath] = info;
-    HDF_LOGD("found device:%{public}s!", fullPath.c_str());
+    HDF_LOGD("found device!");
 }
 
 void SerialDeviceManager::AddNormalSerialDevice(std::vector<SerialDeviceInfo>& devices, const std::string& fullPath)
 {
     auto elem = supportTtyhws_.find(fullPath);
     if (elem == supportTtyhws_.end()) {
-        HDF_LOGD("not support this device:%{public}s!", fullPath.c_str());
+        HDF_LOGD("not support this device!");
         return;
     }
     SerialDeviceInfo info{fullPath, "", "", 0, 0};
     devices.push_back(info);
     availableDevices_[fullPath] = info;
-    HDF_LOGD("found device:%{public}s!", fullPath.c_str());
+    HDF_LOGD("found device!");
 }
 
 bool SerialDeviceManager::IsPcieSerialName(const std::string& name)
 {
-    // ttyS* is linux standard serial port - auto-detected as PCIE serial
+    // ttyS* is Linux standard serial port — auto-detected as PCIE serial
     if (name.find("ttyS") == 0) {
         return true;
     }
@@ -312,7 +312,7 @@ void SerialDeviceManager::AddPcieSerialDevice(std::vector<SerialDeviceInfo>& dev
         if (s.size() > 2 && (s[0] == '0' && (s[1] == 'x' || s[1] == 'X'))) {
             s = s.substr(2);
         }
-        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {return std::tolower(c);});
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
     };
     stripHexPrefix(vendorIdStr);
     stripHexPrefix(productIdStr);
@@ -322,8 +322,8 @@ void SerialDeviceManager::AddPcieSerialDevice(std::vector<SerialDeviceInfo>& dev
     HexStrToInt(vendorIdStr, info.vendorId);
     devices.push_back(info);
     availableDevices_[fullPath] = info;
-    HDF_LOGI("found PCIE device:%{public}s, vendorId=0x%{public}04x, productId=0x%{public}04x",
-        fullPath.c_str(), info.vendorId, info.productId);
+    HDF_LOGI("vendorId=0x%{public}04x, productId=0x%{public}04x",
+        info.vendorId, info.productId);
 }
 
 static bool IsUsbSerialName(const std::string& name)

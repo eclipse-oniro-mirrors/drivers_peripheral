@@ -154,9 +154,10 @@ static void ReleaseLinearVibratorDriver(struct HdfDeviceObject *device)
         return;
     }
 
+    device->service = NULL;
+    g_linearVibratorData = NULL;
     OsalMemFree(drvData->linearCfgData);
     OsalMemFree(drvData);
-    g_linearVibratorData = NULL;
 }
 
 struct HdfDriverEntry g_linearVibratorDriverEntry = {

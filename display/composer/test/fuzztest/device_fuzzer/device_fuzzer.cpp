@@ -26,7 +26,7 @@ namespace OHOS {
 using namespace OHOS::HDI::Display::Buffer::V1_0;
 using namespace OHOS::HDI::Display::Composer::V1_4;
 
-static sptr<Composer::V1_5::IDisplayComposerInterface> g_composerInterface = nullptr;
+static sptr<Composer::V1_6::IDisplayComposerInterface> g_composerInterface = nullptr;
 static std::shared_ptr<IDisplayBuffer> g_bufferInterface = nullptr;
 
 static bool g_isInit = false;
@@ -557,6 +557,16 @@ int TestGetDisplayClientTargetProperty(uint32_t devId)
     return ret;
 }
 
+int TestGetDisplayClientTargetPropertyInfo(uint32_t devId)
+{
+    OHOS::HDI::Display::Composer::V1_6::ClientTargetPropertyInfo property = {};
+    int32_t ret = g_composerInterface->GetDisplayClientTargetPropertyInfo(devId, property);
+    if (ret != DISPLAY_SUCCESS && ret != DISPLAY_NOT_SUPPORT) {
+        HDF_LOGE("%{public}s: failed, ret:%{public}d, devId:%{public}u", __func__, ret, devId);
+    }
+    return ret;
+}
+
 int TestSetDisplayColorGamut(uint32_t devId)
 {
     ColorGamut gamut = COLOR_GAMUT_SRGB;
@@ -603,6 +613,7 @@ TestFuncs g_testFuncs = {
     TestRegHwcEventCallback,
     TestGetDisplayConnectionType,
     TestGetDisplayClientTargetProperty,
+    TestGetDisplayClientTargetPropertyInfo,
     TestSetDisplayColorGamut,
 };
 
@@ -615,7 +626,7 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
     // initialize service
     if (!g_isInit) {
         g_isInit = true;
-        g_composerInterface = Composer::V1_5::IDisplayComposerInterface::Get();
+        g_composerInterface = Composer::V1_6::IDisplayComposerInterface::Get();
         if (g_composerInterface == nullptr) {
             HDF_LOGE("%{public}s: get IDisplayComposerInterface failed", __func__);
             return false;

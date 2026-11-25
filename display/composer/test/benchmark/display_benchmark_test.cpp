@@ -21,7 +21,7 @@
 #include <benchmark/benchmark.h>
 #include <thread>
 #include "gtest/gtest.h"
-#include "v1_5/include/idisplay_composer_interface.h"
+#include "v1_6/include/idisplay_composer_interface.h"
 #include "v1_1/display_composer_type.h"
 #include "v1_0/display_buffer_type.h"
 #include "display_test.h"
@@ -37,7 +37,7 @@ using namespace OHOS::HDI::Display::Composer::V1_4;
 using namespace OHOS::HDI::Display::TEST;
 using namespace testing::ext;
 
-static sptr<Composer::V1_5::IDisplayComposerInterface> g_composerDevice = nullptr;
+static sptr<Composer::V1_6::IDisplayComposerInterface> g_composerDevice = nullptr;
 static std::shared_ptr<IDisplayBuffer> g_gralloc = nullptr;
 static std::vector<uint32_t> g_displayIds;
 const int SLEEP_CONT_100 = 100;
@@ -943,6 +943,26 @@ BENCHMARK_F(DisplayBenchmarkTest, GetDisplayClientTargetPropertyTest)(benchmark:
 }
 
 BENCHMARK_REGISTER_F(DisplayBenchmarkTest, GetDisplayClientTargetPropertyTest)->
+    Iterations(30)->Repetitions(3)->ReportAggregatesOnly();
+
+/**
+  * @tc.name: GetDisplayClientTargetPropertyInfoTest
+  * @tc.desc: Benchmarktest for interface GetDisplayClientTargetPropertyInfo.
+  */
+BENCHMARK_F(DisplayBenchmarkTest, GetDisplayClientTargetPropertyInfoTest)(benchmark::State &state)
+{
+    int32_t ret = 0;
+    OHOS::HDI::Display::Composer::V1_6::ClientTargetPropertyInfo property = {};
+    for (auto _ : state) {
+        ret = g_composerDevice->GetDisplayClientTargetPropertyInfo(g_displayIds[0], property);
+    }
+    if (ret == DISPLAY_NOT_SUPPORT) {
+        return;
+    }
+    EXPECT_EQ(DISPLAY_SUCCESS, ret);
+}
+
+BENCHMARK_REGISTER_F(DisplayBenchmarkTest, GetDisplayClientTargetPropertyInfoTest)->
     Iterations(30)->Repetitions(3)->ReportAggregatesOnly();
 
 /**
