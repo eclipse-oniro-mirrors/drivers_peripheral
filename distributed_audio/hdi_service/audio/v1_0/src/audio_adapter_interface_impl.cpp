@@ -216,7 +216,7 @@ sptr<IDAudioCallback> AudioAdapterInterfaceImpl::MatchStreamCallback(const Audio
             if (extCallbackMap_.find(OFFLOAD_RENDER_ID) != extCallbackMap_.end()) {
                 dhId = OFFLOAD_RENDER_ID;
             }
-        } else if(attrs.type == AUDIO_IN_COMMUNICATION) {
+        } else if (attrs.type == AUDIO_IN_COMMUNICATION) {
             std::lock_guard<std::mutex> callbackLck(extCallbackMtx_);
             if (extCallbackMap_.find(VOIP_RENDER_ID) != extCallbackMap_.end()) {
                 dhId = VOIP_RENDER_ID;
@@ -778,7 +778,7 @@ int32_t AudioAdapterInterfaceImpl::AddAudioDevice(const uint32_t devId, const st
     if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
         DHLOGI("Add deivce offload/voip_render/IMS_render devId: %{public}d.", devId);
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
-    } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
+    } else if (devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
         DHLOGI("Add deivce voip/IMS capture devId: %{public}d.", devId);
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
     }
@@ -816,7 +816,7 @@ int32_t AudioAdapterInterfaceImpl::HandleTokenIdFromCapability(const uint32_t de
     std::string key = adpDescriptor_.adapterName + std::to_string(devId);
     if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
-    } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID){
+    } else if (devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
     }
     {
@@ -896,7 +896,7 @@ int32_t AudioAdapterInterfaceImpl::RemoveAudioDevice(const uint32_t devId)
         std::string key = adpDescriptor_.adapterName + std::to_string(devId);
         if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
             key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
-        } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
+        } else if (devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
             key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
         }
         capabilityMap_.erase(key);

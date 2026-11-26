@@ -206,7 +206,7 @@ int32_t AudioManagerInterfaceImpl::AddAudioDeviceInner(const uint32_t dhId, DAud
     if (dhId != LOW_LATENCY_RENDER_ID) {
         if (dhId == OFFLOAD_RENDER_ID || dhId == VOIP_RENDER_ID || dhId == IMS_RENDER_ID) {
             event.dhId = DEFAULT_RENDER_ID;
-        } else if(dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
+        } else if (dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
             event.dhId = DEFAULT_CAPTURE_ID;
         }
         int32_t ret = NotifyFwk(event);
@@ -226,7 +226,7 @@ int32_t AudioManagerInterfaceImpl::RemoveAudioDevice(const std::string &adpName,
     DAudioDevEvent event = { adpName, dhId, HDF_AUDIO_DEVICE_REMOVE, 0, 0, 0 };
     if (dhId == OFFLOAD_RENDER_ID || dhId == VOIP_RENDER_ID || dhId == IMS_RENDER_ID) {
         event.dhId = DEFAULT_RENDER_ID;
-    } else if(dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
+    } else if (dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
         event.dhId = DEFAULT_CAPTURE_ID;
     }
     {
