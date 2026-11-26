@@ -107,6 +107,10 @@ constexpr int32_t LOW_LATENCY_RENDER_ID = 1 << 1 | 1 << 0;
 constexpr int32_t DEFAULT_RENDER_ID = 1;
 constexpr int32_t DEFAULT_CAPTURE_ID = 1 << 27 | 1 << 0;
 constexpr int32_t OFFLOAD_RENDER_ID = 1 << 2 | 1 << 0;
+constexpr int32_t VOIP_RENDER_ID = 1 << 1 | 1 << 2;
+constexpr int32_t IMS_RENDER_ID = 1 << 0 | 1 << 1 | 1 << 2;
+constexpr int32_t VOIP_CAPTURE_ID = 1 << 27 | 1 << 1;
+constexpr int32_t IMS_CAPTURE_ID = 1 << 27 | 1 << 2;
 } // DistributeHardware
 } // OHOS
 #endif // OHOS_DAUDIO_CONSTANTS_H

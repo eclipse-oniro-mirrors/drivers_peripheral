@@ -204,8 +204,10 @@ int32_t AudioManagerInterfaceImpl::AddAudioDeviceInner(const uint32_t dhId, DAud
 {
     int32_t ret = DH_SUCCESS;
     if (dhId != LOW_LATENCY_RENDER_ID) {
-        if (dhId == OFFLOAD_RENDER_ID) {
+        if (dhId == OFFLOAD_RENDER_ID || dhId == VOIP_RENDER_ID || dhId == IMS_RENDER_ID) {
             event.dhId = DEFAULT_RENDER_ID;
+        } else if(dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
+            event.dhId = DEFAULT_CAPTURE_ID;
         }
         int32_t ret = NotifyFwk(event);
         if (ret != DH_SUCCESS) {
@@ -222,8 +224,10 @@ int32_t AudioManagerInterfaceImpl::RemoveAudioDevice(const std::string &adpName,
     CHECK_AND_RETURN_RET_LOG(dhId == LOW_LATENCY_RENDER_ID, DH_SUCCESS, "Not support low latency id");
     activeOpCount_.fetch_add(1);
     DAudioDevEvent event = { adpName, dhId, HDF_AUDIO_DEVICE_REMOVE, 0, 0, 0 };
-    if (dhId == OFFLOAD_RENDER_ID) {
+    if (dhId == OFFLOAD_RENDER_ID || dhId == VOIP_RENDER_ID || dhId == IMS_RENDER_ID) {
         event.dhId = DEFAULT_RENDER_ID;
+    } else if(dhId == VOIP_CAPTURE_ID || dhId == IMS_CAPTURE_ID) {
+        event.dhId = DEFAULT_CAPTURE_ID;
     }
     {
         std::lock_guard<std::mutex> lock(removeDeviceMtx_);
@@ -405,7 +409,8 @@ int32_t AudioManagerInterfaceImpl::CreateAdapter(const std::string &adpName, con
         return ERR_DH_AUDIO_HDF_NULLPTR;
     }
     if (devId != DEFAULT_RENDER_ID && devId != DEFAULT_CAPTURE_ID && devId != LOW_LATENCY_RENDER_ID &&
-        devId != OFFLOAD_RENDER_ID) {
+        devId != OFFLOAD_RENDER_ID && devId != VOIP_RENDER_ID && devId != IMS_RENDER_ID &&
+        devId != VOIP_CAPTURE_ID && devId != IMS_CAPTURE_ID) {
         DHLOGE("Pin is not default, can not create audio adapter.");
         return ERR_DH_AUDIO_HDF_FAIL;
     }

@@ -216,6 +216,21 @@ sptr<IDAudioCallback> AudioAdapterInterfaceImpl::MatchStreamCallback(const Audio
             if (extCallbackMap_.find(OFFLOAD_RENDER_ID) != extCallbackMap_.end()) {
                 dhId = OFFLOAD_RENDER_ID;
             }
+        } else if(attrs.type == AUDIO_IN_COMMUNICATION) {
+            std::lock_guard<std::mutex> callbackLck(extCallbackMtx_);
+            if (extCallbackMap_.find(VOIP_RENDER_ID) != extCallbackMap_.end()) {
+                dhId = VOIP_RENDER_ID;
+            }
+        }
+    }
+    if (desc.pins == DEFAULT_CAPTURE_ID) {
+        if (attrs.type == AUDIO_IN_COMMUNICATION) {
+            std::lock_guard<std::mutex> callbackLck(extCallbackMtx_);
+            if (extCallbackMap_.find(VOIP_CAPTURE_ID) != extCallbackMap_.end()) {
+                dhId = VOIP_CAPTURE_ID;
+            } else {
+                DHLOGI("voip capture callback not found dhId: %{public}d.", dhId);
+            }
         }
     }
 
@@ -320,7 +335,19 @@ bool AudioAdapterInterfaceImpl::CheckDevCapability(const AudioDeviceDescriptor &
                 return true;
             }
         }
-        DHLOGE("Can not find device, create render failed.");
+        if (desc.pins == DEFAULT_RENDER_ID && attrs.type == AUDIO_IN_COMMUNICATION) {
+            if (extCallbackMap_.find(VOIP_RENDER_ID) != extCallbackMap_.end() &&
+                mapAudioDevice_.find(static_cast<uint32_t>(VOIP_RENDER_ID)) != mapAudioDevice_.end()) {
+                return true;
+            }
+        }
+        if (desc.pins == DEFAULT_CAPTURE_ID && attrs.type == AUDIO_IN_COMMUNICATION) {
+            if (extCallbackMap_.find(VOIP_CAPTURE_ID) != extCallbackMap_.end() &&
+                mapAudioDevice_.find(static_cast<uint32_t>(VOIP_CAPTURE_ID)) != mapAudioDevice_.end()) {
+                return true;
+            }
+        }
+        DHLOGE("Can not find device, create render/capture failed.");
         return false;
     }
     return true;
@@ -748,8 +775,12 @@ int32_t AudioAdapterInterfaceImpl::AddAudioDevice(const uint32_t devId, const st
     }
     mapAudioDevice_.insert(std::make_pair(devId, caps));
     std::string key = adpDescriptor_.adapterName + std::to_string(devId);
-    if (devId == OFFLOAD_RENDER_ID) {
+    if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
+        DHLOGI("Add deivce offload/voip_render/IMS_render devId: %{public}d.", devId);
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
+    } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
+        DHLOGI("Add deivce voip/IMS capture devId: %{public}d.", devId);
+        key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
     }
     {
         std::lock_guard<std::mutex> devLck(capsMapMtx_);
@@ -783,8 +814,10 @@ int32_t AudioAdapterInterfaceImpl::HandleTokenIdFromCapability(const uint32_t de
         }
     }
     std::string key = adpDescriptor_.adapterName + std::to_string(devId);
-    if (devId == OFFLOAD_RENDER_ID) {
+    if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
         key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
+    } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID){
+        key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
     }
     {
         std::lock_guard<std::mutex> devLck(capsMapMtx_);
@@ -815,7 +848,7 @@ int32_t AudioAdapterInterfaceImpl::HandleTokenIdFromCapability(const uint32_t de
 void AudioAdapterInterfaceImpl::ClearSpkPinInUse(const uint32_t devId)
 {
     DHLOGE("ClearSpkPinInUse enter.");
-    if (devId == DEFAULT_RENDER_ID || devId == OFFLOAD_RENDER_ID) {
+    if (devId == DEFAULT_RENDER_ID || devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID) {
         for (uint32_t i = 0; i < MAX_AUDIO_STREAM_NUM; i++) {
             DestroyRender(i);
         }
@@ -825,7 +858,7 @@ void AudioAdapterInterfaceImpl::ClearSpkPinInUse(const uint32_t devId)
 void AudioAdapterInterfaceImpl::ClearMicPinInUse(const uint32_t devId)
 {
     DHLOGE("ClearMicPinInUse enter.");
-    if (devId == DEFAULT_CAPTURE_ID) {
+    if (devId == DEFAULT_CAPTURE_ID || devId == VOIP_CAPTURE_ID) {
         for (uint32_t capId = 0; capId < MAX_AUDIO_STREAM_NUM; capId++) {
             DestroyCapture(capId);
         }
@@ -861,8 +894,10 @@ int32_t AudioAdapterInterfaceImpl::RemoveAudioDevice(const uint32_t devId)
     {
         std::lock_guard<std::mutex> devLck(capsMapMtx_);
         std::string key = adpDescriptor_.adapterName + std::to_string(devId);
-        if (devId == OFFLOAD_RENDER_ID) {
+        if (devId == OFFLOAD_RENDER_ID || devId == VOIP_RENDER_ID || devId == IMS_RENDER_ID) {
             key = adpDescriptor_.adapterName + std::to_string(DEFAULT_RENDER_ID);
+        } else if(devId == VOIP_CAPTURE_ID || devId == IMS_CAPTURE_ID) {
+            key = adpDescriptor_.adapterName + std::to_string(DEFAULT_CAPTURE_ID);
         }
         capabilityMap_.erase(key);
     }
