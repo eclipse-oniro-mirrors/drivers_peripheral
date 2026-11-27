@@ -16,6 +16,7 @@
 #include "sensor_impl.h"
 #include <cinttypes>
 #include <unordered_map>
+
 #include <mutex>
 #include <iproxy_broker.h>
 #include "sensor_uhdf_log.h"
@@ -34,14 +35,19 @@ namespace {
     using GroupIdCallBackMap = std::unordered_map<int32_t, std::vector<sptr<ISensorCallbackVdi>>>;
     GroupIdCallBackMap g_groupIdCallBackMap;
     std::mutex g_mutex;
+    std::mutex g_registerMutex;
 } // namespace
 
 int32_t ReportSensorEventsData(int32_t sensorType, const struct SensorEvents *event)
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    auto groupCallBackIter = g_groupIdCallBackMap.find(sensorType);
-    if (groupCallBackIter == g_groupIdCallBackMap.end()) {
-        return SENSOR_SUCCESS;
+    std::vector<sptr<ISensorCallbackVdi>> callBacks;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto groupCallBackIter = g_groupIdCallBackMap.find(sensorType);
+        if (groupCallBackIter == g_groupIdCallBackMap.end()) {
+            return SENSOR_SUCCESS;
+        }
+        callBacks = groupCallBackIter->second;
     }
 
     HdfSensorEventsVdi hdfSensorEvents;
@@ -59,7 +65,7 @@ int32_t ReportSensorEventsData(int32_t sensorType, const struct SensorEvents *ev
         tmp++;
     }
 
-    for (auto callBack : g_groupIdCallBackMap[sensorType]) {
+    for (auto callBack : callBacks) {
         callBack->OnDataEventVdi(hdfSensorEvents);
     }
 
@@ -251,6 +257,7 @@ int32_t SensorImpl::SetOption(int32_t sensorId, uint32_t option)
     return ret;
 }
 
+
 int32_t SensorImpl::Register(int32_t groupId, const sptr<ISensorCallbackVdi> &callbackObj)
 {
     HDF_LOGI("%{public}s: Enter the Register function, groupId is %{public}d", __func__, groupId);
@@ -264,30 +271,21 @@ int32_t SensorImpl::Register(int32_t groupId, const sptr<ISensorCallbackVdi> &ca
         return SENSOR_INVALID_PARAM;
     }
 
-    // Fix FCT bug1 (AB-BA deadlock):
-    // T1(IPC): this function held g_mutex while calling sensorInterface->Register,
-    //          which locks hal eventMutex (sensor_channel.c:230).
-    // T2(data): OnSensorEventReceived (holds eventMutex) -> TradtionalSensorDataCallback
-    //          -> ReportSensorEventsData (locks g_mutex).
-    // Lock order is reversed -> deadlock. Fix: look up the map under g_mutex, release it,
-    // then call hal Register outside the lock.
-    bool alreadyRegistered = false;
+    std::lock_guard<std::mutex> registerLock(g_registerMutex);
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         auto groupCallBackIter = g_groupIdCallBackMap.find(groupId);
         if (groupCallBackIter != g_groupIdCallBackMap.end()) {
+            const auto &registered = groupCallBackIter->second;
             auto callBackIter =
-                find_if(g_groupIdCallBackMap[groupId].begin(), g_groupIdCallBackMap[groupId].end(),
+                find_if(registered.begin(), registered.end(),
                 [&callbackObj](const sptr<ISensorCallbackVdi> &callbackRegistered) {
                     const sptr<IRemoteObject> &lhs = callbackObj->HandleCallbackDeath();
                     const sptr<IRemoteObject> &rhs = callbackRegistered->HandleCallbackDeath();
                     return lhs == rhs;
                 });
-            if (callBackIter != g_groupIdCallBackMap[groupId].end()) {
-                alreadyRegistered = true;
-            }
-            if (!alreadyRegistered) {
-                g_groupIdCallBackMap[groupId].push_back(callbackObj);
+            if (callBackIter == registered.end()) {
+                groupCallBackIter->second.push_back(callbackObj);
             }
             return SENSOR_SUCCESS;
         }
@@ -308,9 +306,7 @@ int32_t SensorImpl::Register(int32_t groupId, const sptr<ISensorCallbackVdi> &ca
     }
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        std::vector<sptr<ISensorCallbackVdi>> remoteVec;
-        remoteVec.push_back(callbackObj);
-        g_groupIdCallBackMap[groupId] = remoteVec;
+        g_groupIdCallBackMap[groupId].push_back(callbackObj);
     }
     return ret;
 }
@@ -322,9 +318,6 @@ int32_t SensorImpl::Unregister(int32_t groupId, const sptr<ISensorCallbackVdi> &
         HDF_LOGE("%{public}s: get sensor Module instance failed", __func__);
         return HDF_FAILURE;
     }
-    // Fix FCT bug1 (AB-BA deadlock): UnregisterImpl now manages g_mutex itself in
-    // sections, so that sensorInterface->Unregister (hal eventMutex) is never called
-    // while holding g_mutex.
     const sptr<IRemoteObject> &remote = callbackObj->HandleCallbackDeath();
     StartTrace(HITRACE_TAG_SENSORS, "Unregister");
     int32_t ret = UnregisterImpl(groupId, remote.GetRefPtr());
@@ -349,10 +342,7 @@ int32_t SensorImpl::UnregisterImpl(int32_t groupId, IRemoteObject *callbackObj)
         return SENSOR_INVALID_PARAM;
     }
 
-    // Fix FCT bug1 (AB-BA deadlock): map access is done under g_mutex, but
-    // sensorInterface->Unregister (hal eventMutex) is called outside g_mutex,
-    // avoiding the inverted lock order against the data-report path.
-    bool needHalUnregister = false;
+    std::lock_guard<std::mutex> registerLock(g_registerMutex);
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         auto groupIdCallBackIter = g_groupIdCallBackMap.find(groupId);
@@ -361,12 +351,13 @@ int32_t SensorImpl::UnregisterImpl(int32_t groupId, IRemoteObject *callbackObj)
             return HDF_FAILURE;
         }
 
+        auto &registered = groupIdCallBackIter->second;
         auto callBackIter =
-            find_if(g_groupIdCallBackMap[groupId].begin(), g_groupIdCallBackMap[groupId].end(),
+            find_if(registered.begin(), registered.end(),
             [&callbackObj](const sptr<ISensorCallbackVdi> &callbackRegistered) {
                 return callbackObj == (callbackRegistered->HandleCallbackDeath()).GetRefPtr();
             });
-        if (callBackIter == g_groupIdCallBackMap[groupId].end()) {
+        if (callBackIter == registered.end()) {
             HDF_LOGE("%{public}s: groupId [%{public}d] callbackObj not registered", __func__, groupId);
             return HDF_FAILURE;
         }
@@ -376,15 +367,10 @@ int32_t SensorImpl::UnregisterImpl(int32_t groupId, IRemoteObject *callbackObj)
          * when there is more than one item in the vector, only need to remove the  callbackObj
          * from the vector
          */
-        if (g_groupIdCallBackMap[groupId].size() > CALLBACK_CTOUNT_THRESHOLD) {
-            g_groupIdCallBackMap[groupId].erase(callBackIter);
+        if (registered.size() > CALLBACK_CTOUNT_THRESHOLD) {
+            registered.erase(callBackIter);
             return SENSOR_SUCCESS;
         }
-        needHalUnregister = true;
-    }
-
-    if (!needHalUnregister) {
-        return HDF_FAILURE;
     }
 
     int32_t ret = HDF_FAILURE;
