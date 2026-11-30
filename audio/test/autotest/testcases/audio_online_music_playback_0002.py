@@ -138,11 +138,11 @@ class AudioOnlineMusicPlayback0002(TestCase):
             "VP5 音量调整",
             "VP6 上/下一首切换",
         ]
-        core_pass = all(results[item] for item in core_items)
+        core_pass = all(results.get(item, False) for item in core_items)
         if core_pass:
             MESSAGE("核心验证通过: 在线音乐播放/暂停/拖动/音量/切歌均正常")
         else:
-            fail_items = [item for item in core_items if not results[item]]
+            fail_items = [item for item in core_items if not results.get(item, False)]
             MESSAGE(f"核心验证失败项: {fail_items}")
             raise ValueError(f"核心验证失败，未通过项： {fail_items}")
 
@@ -441,7 +441,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
 
     def _ensure_paused(self):
         """确保处于暂停态,返回是否成功"""
-        if self.audio.get_render_stream_status()== "PAUSED":
+        if self.audio.get_render_stream_status() == "PAUSED":
             return True
         self._open_player_page()
         play_btn = self._find_component_retry("play_button_layout")
