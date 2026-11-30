@@ -63,7 +63,7 @@ MUSIC_ABILITY = "MainAbility"
 POPUP_BUTTONS = ["同意", "允许", "取消", "跳过", "我知道了", "以后再说"]
 
 # 活动弹窗（如“免费领1个月超钻会员”）会遮挡底部tab和歌曲列表，需先关闭
-ACTIVITY_POPUP_TEXTS = [
+PROMO_POPUP_TEXTS = [
     "点击领取", "免费领1个月超钻会员", "立即领取",
     "超钻会员低至9.9元/月", "加送周卡享不停", "立即查看",
 ]
@@ -101,7 +101,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
         baseline_render = self.audio.get_baseline_dump("render")
         if baseline_render:
             MESSAGE(f"[预置] AudioPolicyService(SA3009)可用,基线dump长度={len(baseline_render)}")
-        esle:
+        else:
             MESSAGE("[ERROR] AudioPolicyService(SA3009)无输出！基线采集失败")
 
     def process(self):
@@ -113,7 +113,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
         vp6_switch = self._vp6_switch_song()
 
         Step("步骤8: 结果汇总")
-        result = {
+        results = {
             "VP1 华为音乐启动成功(首页可见)": vp1_launch,
             "VP1b 华为账号已登录(辅助)": vp1_login,
             "VP2 音乐播放(RENDER流STARTED)": vp2_play,
@@ -125,7 +125,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
 
         MESSAGE("=" * 50)
         MESSAGE("audio_test_0002 验证结果汇总:")
-        for item, result in result.item():
+        for item, result in results.item():
             status = "PASS" if result else "FAIL"
             MESSAGE(f"  [{status}] {item}")
         MESSAGE("=" * 50)
@@ -254,9 +254,9 @@ class AudioOnlineMusicPlayback0002(TestCase):
             self._ensure_playing()
 
         MESSAGE("监测播放期间的RENDER流(对比空闲态基线)")
-        palying = self.audio.monitor_render_stream(duration=8, interval=0.5, break_on_found=True)
+        playing = self.audio.monitor_render_stream(duration=8, interval=0.5, break_on_found=True)
         status = self.audio.get_render_stream_status()
-        if palying and status == "STARTED":
+        if playing and status == "STARTED":
             MESSAGE("[VP2] 音乐正在播放(RENDER流STARTED)")
             return True
         MESSAGE(f"[VP2] 未检测到播放中(RENDER流={status})")
@@ -285,7 +285,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
             return
 
         # 可能被活动弹窗遮挡或仍停留在“我的”页，关闭弹窗并切回首页
-        self._dismiss_activity_popup()
+        self._dismiss_promo_popup()
         self._switch_to_home()
         song = self._find_component_retry("SlideImageCard.Text.name", retries=3, interval=2)
         if song:
@@ -461,17 +461,17 @@ class AudioOnlineMusicPlayback0002(TestCase):
         play_btn.click()
         return self._wait_stream_status("STARTED")
 
-    def _has_activity_popup(self):
+    def _has_promo_popup(self):
         """判断当前是否有活动弹窗(会遮挡底部tab和歌曲列表)"""
-        for text in ACTIVITY_POPUP_TEXTS:
+        for text in PROMO_POPUP_TEXTS:
             if self.driver.find_component(BY.text(text)):
                 return True
         return False
 
-    def _dismiss_activity_popup(self):
+    def _dismiss_promo_popup(self):
         """关闭活动弹窗:优先点关闭按钮,兜底按返回键"""
         for _ in range(2):
-            if not self._has_activity_popup():
+            if not self._has_promo_popup():
                 return
             closed = False
             for text in POPUP_CLOSE_TEXTS:
@@ -495,7 +495,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
         for _ in range(3):
             if self.driver.find_component(BY.key("SlideImageCard.Text.name")):
                 return True
-            self._dismiss_activity_popup()
+            self._dismiss_promo_popup()
             home_tab = self.driver.find_component(BY.text("首页"))
             if home_tab:
                 try:
@@ -503,7 +503,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
                 except Exception as e:
                     MESSAGE(f"[首页] 点击首页tab异常: {e}")
                 self.driver.wait(3)
-            if (self.driver.find_component(BY.key("SlideImageCard.Text,name"))
+            if (self.driver.find_component(BY.key("SlideImageCard.Text.name"))
                     and not self.driver.find_component(BY.key("paf_mine_user_name"))):
                 return True
         return bool(self.driver.find_component(BY.key("SlideImageCard.Text.name")))
@@ -512,7 +512,7 @@ class AudioOnlineMusicPlayback0002(TestCase):
         """按key查找组件,失败时重试(UI渲染/切换存在延迟)"""
         for _ in range(retries):
             comp = self.driver.find_component(BY.key(key))
-            if com:
+            if comp:
                 return comp
             self.driver.wait(interval)
         return None
