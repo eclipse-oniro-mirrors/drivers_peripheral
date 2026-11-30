@@ -118,6 +118,15 @@ static int32_t ReadCreateRenderReq(struct HdfSBuf *data, const char **adapterNam
     if (!HdfSbufReadUint32(data, renderPid)) {
         return AUDIO_HAL_ERR_INTERNAL;
     }
+#ifdef MULTI_A2DP_ENABLED
+    pid_t callingPid = HdfRemoteGetCallingPid();
+    if (callingPid <= 0) {
+        HDF_LOGE("%{public}s: invalid calling pid %{public}d", __func__, callingPid);
+        return AUDIO_HAL_ERR_INTERNAL;
+    }
+    HDF_LOGI("%{public}s: reported pid = %{public}u, calling pid = %{public}d", __func__, *renderPid, callingPid);
+    *renderPid = static_cast<uint32_t>(callingPid);
+#endif
     HDF_LOGE("HdiServiceCreateRender: renderPid = %{public}u", *renderPid);
     int32_t ret = GetInitRenderPara(data, devDesc, attrs);
     if (ret < 0) {
@@ -127,10 +136,16 @@ static int32_t ReadCreateRenderReq(struct HdfSBuf *data, const char **adapterNam
     return AUDIO_HAL_SUCCESS;
 }
 
-static int32_t GetAdapterAndCheckRenderCreate(struct HdfSBuf *data, const char *adapterName,
-    int32_t priority, struct AudioAdapter **adapter, const char **macAddress)
+struct RenderCreateCheckInfo {
+    const char *adapterName;
+    int32_t priority;
+    uint32_t renderPid;
+};
+
+static int32_t GetAdapterAndCheckRenderCreate(struct HdfSBuf *data, const struct RenderCreateCheckInfo &info,
+    struct AudioAdapter **adapter, const char **macAddress)
 {
-    if (AudioAdapterListGetAdapter(adapterName, adapter)) {
+    if (AudioAdapterListGetAdapter(info.adapterName, adapter)) {
         HDF_LOGE("%{public}s: fail", __func__);
         return AUDIO_HAL_ERR_INTERNAL;
     }
@@ -145,10 +160,10 @@ static int32_t GetAdapterAndCheckRenderCreate(struct HdfSBuf *data, const char *
         return AUDIO_HAL_ERR_INTERNAL;
     }
     *macAddress = macAddr;
-    int32_t ret = AudioCreateRenderCheckByAddr(adapterName, priority, macAddr);
+    int32_t ret = AudioCreateRenderCheckByAddr(info.adapterName, info.priority, macAddr, info.renderPid);
 #else
     (void)macAddress;
-    int32_t ret = AudioCreateRenderCheck(adapterName, priority);
+    int32_t ret = AudioCreateRenderCheck(info.adapterName, info.priority);
 #endif
     if (ret < 0) {
         HDF_LOGE("%{public}s: AudioCreateRenderCheck: Render is working can not replace!", __func__);
@@ -175,7 +190,8 @@ int32_t HdiServiceCreateRender(const struct HdfDeviceIoClient *client,
     }
     const int32_t priority = attrs.type;
     const char *macAddress = nullptr;
-    ret = GetAdapterAndCheckRenderCreate(data, adapterName, priority, &adapter, &macAddress);
+    const struct RenderCreateCheckInfo checkInfo = {adapterName, priority, renderPid};
+    ret = GetAdapterAndCheckRenderCreate(data, checkInfo, &adapter, &macAddress);
     if (ret < 0) {
         return ret;
     }

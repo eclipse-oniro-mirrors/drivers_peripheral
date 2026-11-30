@@ -173,6 +173,12 @@ int32_t HdiServiceRenderCaptureReadDataByAddr(struct HdfSBuf *data,
         HDF_LOGE("%{public}s: read buf fail ", __func__);
         return HDF_FAILURE;
     }
+    pid_t callingPid = HdfRemoteGetCallingPid();
+    if (callingPid <= 0) {
+        HDF_LOGE("%{public}s: invalid calling pid %{public}d", __func__, callingPid);
+        return HDF_FAILURE;
+    }
+    *pid = static_cast<uint32_t>(callingPid);
     if ((*macAddress = HdfSbufReadString(data)) == nullptr) {
         HDF_LOGE("%{public}s: read macAddress fail", __func__);
         return HDF_FAILURE;
@@ -446,11 +452,108 @@ int32_t AudioCreateRenderCheck(const char *adapterName, const int32_t priority)
 }
 
 #ifdef MULTI_A2DP_ENABLED
-int32_t AudioCreateRenderCheckByAddr(const char *adapterName, const int32_t priority, const std::string &macAddress)
+static void SetMultiRenderDestroyFlag(struct AudioInfoInAdapter *renderManage, const std::string &macAddress,
+    bool renderDestroy)
+{
+    std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+    auto it = renderManage->renderMap.find(macAddress);
+    if (it != renderManage->renderMap.end()) {
+        it->second.renderDestroy = renderDestroy;
+    }
+}
+
+static bool IsMultiRenderBusy(struct AudioInfoInAdapter *renderManage, const std::string &macAddress)
+{
+    std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+    auto it = renderManage->renderMap.find(macAddress);
+    return it != renderManage->renderMap.end() && it->second.renderBusy;
+}
+
+static int32_t AudioDestroyFormerRenderByAddr(struct AudioInfoInAdapter *renderManage, const std::string &macAddress)
+{
+    LOG_FUN_INFO();
+    if (renderManage == nullptr || renderManage->adapter == nullptr) {
+        HDF_LOGE("%{public}s: input para is NULL. ", __func__);
+        return HDF_FAILURE;
+    }
+    struct AudioRender *formerRender = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+        auto it = renderManage->renderMap.find(macAddress);
+        if (it == renderManage->renderMap.end()) {
+            return HDF_SUCCESS;
+        }
+        if (it->second.renderDestroy) {
+            HDF_LOGE("%{public}s: former render is being destroyed by another request", __func__);
+            return AUDIO_HAL_ERR_AO_BUSY;
+        }
+        it->second.renderDestroy = true;
+        formerRender = it->second.render;
+    }
+    int count = 0;
+    while (IsMultiRenderBusy(renderManage, macAddress)) {
+        if (count > 1000) { // Less than 1000
+            HDF_LOGE("%{public}s: wait render busy timeout, count = %{public}d", __func__, count);
+            SetMultiRenderDestroyFlag(renderManage, macAddress, false);
+            return AUDIO_HAL_ERR_AO_BUSY; // render is busy now
+        }
+        usleep(500); // sleep 500us
+        count++;
+    }
+    if (renderManage->adapter->DestroyRender(renderManage->adapter, formerRender)) {
+        HDF_LOGE("%{public}s: DestroyRender failed", __func__);
+        SetMultiRenderDestroyFlag(renderManage, macAddress, false);
+        return HDF_FAILURE;
+    }
+    std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+    auto it = renderManage->renderMap.find(macAddress);
+    if (it != renderManage->renderMap.end() && it->second.render == formerRender) {
+        renderManage->renderMap.erase(it);
+    }
+    return HDF_SUCCESS;
+}
+
+static int32_t AudioCheckMultiRenderCreate(struct AudioInfoInAdapter *renderManage, const std::string &macAddress,
+    uint32_t renderPid)
+{
+    bool exist = false;
+    uint32_t formerPid = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+        auto it = renderManage->renderMap.find(macAddress);
+        if (it != renderManage->renderMap.end()) {
+            exist = true;
+            formerPid = it->second.renderPid;
+        }
+    }
+    if (exist) {
+        if (formerPid == renderPid) {
+            HDF_LOGE("%{public}s: render for mac already exists", __func__);
+            return AUDIO_HAL_ERR_AO_BUSY;
+        }
+        HDF_LOGI("%{public}s: replace stale render, formerPid = %{public}u, renderPid = %{public}u",
+            __func__, formerPid, renderPid);
+        int32_t ret = AudioDestroyFormerRenderByAddr(renderManage, macAddress);
+        if (ret != HDF_SUCCESS) {
+            HDF_LOGE("%{public}s: AudioDestroyFormerRenderByAddr fail, ret = %{public}d", __func__, ret);
+            return ret;
+        }
+    }
+    std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
+    if (renderManage->renderMap.size() < MAX_MULTI_A2DP_RENDER) {
+        return HDF_SUCCESS;
+    }
+    HDF_LOGE("%{public}s: multi A2DP render map full", __func__);
+    return AUDIO_HAL_ERR_AO_BUSY;
+}
+
+int32_t AudioCreateRenderCheckByAddr(const char *adapterName, const int32_t priority, const std::string &macAddress,
+    uint32_t renderPid)
 {
     int32_t i;
 
     LOG_FUN_INFO();
+    (void)priority;
     if (adapterName == nullptr || g_renderAndCaptureManage == nullptr || macAddress.empty()) {
         HDF_LOGE("%{public}s: invalid param! adapterName null:%{public}d, manage null:%{public}d, "
             "macAddress empty:%{public}d",
@@ -465,17 +568,7 @@ int32_t AudioCreateRenderCheckByAddr(const char *adapterName, const int32_t prio
             return HDF_FAILURE;
         }
         if (!strcmp(g_renderAndCaptureManage[i].adapterName, adapterName)) {
-            std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
-            auto& renderMap = g_renderAndCaptureManage[i].renderMap;
-            if (renderMap.find(macAddress) != renderMap.end()) {
-                HDF_LOGE("%{public}s: render for mac already exists", __func__);
-                return AUDIO_HAL_ERR_AO_BUSY;
-            }
-            if (renderMap.size() < MAX_MULTI_A2DP_RENDER) {
-                return HDF_SUCCESS;
-            }
-            HDF_LOGE("%{public}s: multi A2DP render map full", __func__);
-            return AUDIO_HAL_ERR_AO_BUSY;
+            return AudioCheckMultiRenderCreate(&g_renderAndCaptureManage[i], macAddress, renderPid);
         }
     }
     HDF_LOGE("%{public}s: Can not find Adapter! ", __func__);
@@ -1003,12 +1096,17 @@ int32_t AudioAdapterListGetRenderByAddr(const char *adapterName,
         if (!strcmp(g_renderAndCaptureManage[i].adapterName, adapterName)) {
             std::lock_guard<std::mutex> lock(g_dualRenderMapMutex);
             auto it = g_renderAndCaptureManage[i].renderMap.find(macAddress);
-            if (it != g_renderAndCaptureManage[i].renderMap.end()) {
-                *render = it->second.render;
-                return HDF_SUCCESS;
+            if (it == g_renderAndCaptureManage[i].renderMap.end()) {
+                HDF_LOGE("%{public}s: render not found for mac", __func__);
+                return AUDIO_HAL_ERR_INVALID_OBJECT;
             }
-            HDF_LOGE("%{public}s: render not found for mac", __func__);
-            return AUDIO_HAL_ERR_INVALID_OBJECT;
+            if (it->second.renderPid != pid) {
+                HDF_LOGE("%{public}s: renderPid != pid renderPid = %{public}u, pid = %{public}u",
+                    __func__, it->second.renderPid, pid);
+                return AUDIO_HAL_ERR_INVALID_OBJECT;
+            }
+            *render = it->second.render;
+            return HDF_SUCCESS;
         }
     }
     return HDF_ERR_INVALID_PARAM;
