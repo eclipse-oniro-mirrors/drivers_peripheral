@@ -3135,7 +3135,7 @@ HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_020, TestSize.Level1)
 
 /**
  * @tc.name: AddAudioDevice_021
- * @tc.desc: Verify the AddAudioDevice function with VOIP_RENDER_ID key mapping.
+ * @tc.desc: Verify the AddAudioDevice function with VOIP/IMS_RENDER_ID and VOIP/IMS_CAPTURE_ID key mapping.
  * @tc.type: FUNC
  * @tc.require: AR000H0E6H
  */
@@ -3144,78 +3144,29 @@ HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_021, TestSize.Level1)
     AudioAdapterDescriptor adaDesc;
     adaDesc.adapterName = "testAdp";
     AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
-
-    uint32_t devId = static_cast<uint32_t>(VOIP_RENDER_ID);
-    std::string caps = "caps_voip_render";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_RENDER_ID);
-    EXPECT_EQ(caps, AdapterTest_->capabilityMap_[expectedKey]);
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
-}
-
-/**
- * @tc.name: AddAudioDevice_022
- * @tc.desc: Verify the AddAudioDevice function with IMS_RENDER_ID key mapping.
- * @tc.type: FUNC
- * @tc.require: AR000H0E6H
- */
-HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_022, TestSize.Level1)
-{
-    AudioAdapterDescriptor adaDesc;
-    adaDesc.adapterName = "testAdp";
-    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
-
-    uint32_t devId = static_cast<uint32_t>(IMS_RENDER_ID);
-    std::string caps = "caps_ims_render";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_RENDER_ID);
-    EXPECT_EQ(caps, AdapterTest_->capabilityMap_[expectedKey]);
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
-}
-
-/**
- * @tc.name: AddAudioDevice_023
- * @tc.desc: Verify the AddAudioDevice function with VOIP_CAPTURE_ID key mapping.
- * @tc.type: FUNC
- * @tc.require: AR000H0E6H
- */
-HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_023, TestSize.Level1)
-{
-    AudioAdapterDescriptor adaDesc;
-    adaDesc.adapterName = "testAdp";
-    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
-
-    uint32_t devId = static_cast<uint32_t>(VOIP_CAPTURE_ID);
-    std::string caps = "caps_voip_capture";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
-    EXPECT_EQ(caps, AdapterTest_->capabilityMap_[expectedKey]);
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
-}
-
-/**
- * @tc.name: AddAudioDevice_024
- * @tc.desc: Verify the AddAudioDevice function with IMS_CAPTURE_ID key mapping.
- * @tc.type: FUNC
- * @tc.require: AR000H0E6H
- */
-HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_024, TestSize.Level1)
-{
-    AudioAdapterDescriptor adaDesc;
-    adaDesc.adapterName = "testAdp";
-    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
-
-    uint32_t devId = static_cast<uint32_t>(IMS_CAPTURE_ID);
-    std::string caps = "caps_ims_capture";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
-    EXPECT_EQ(caps, AdapterTest_->capabilityMap_[expectedKey]);
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+    std::string renderKey = "testAdp" + std::to_string(DEFAULT_RENDER_ID);
+    std::string captureKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
+    std::vector<uint32_t> renderIds = {static_cast<uint32_t>(VOIP_RENDER_ID),
+        static_cast<uint32_t>(IMS_RENDER_ID)};
+    for (uint32_t devId : renderIds) {
+        std::string caps = "caps_render_" + std::to_string(devId);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+        EXPECT_EQ(caps, AdapterTest_->capabilityMap_[renderKey]);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+    }
+    std::vector<uint32_t> captureIds = {static_cast<uint32_t>(VOIP_CAPTURE_ID),
+        static_cast<uint32_t>(IMS_CAPTURE_ID)};
+    for (uint32_t devId : captureIds) {
+        std::string caps = "caps_capture_" + std::to_string(devId);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+        EXPECT_EQ(caps, AdapterTest_->capabilityMap_[captureKey]);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+    }
 }
 
 /**
  * @tc.name: HandleTokenIdFromCapability_022
- * @tc.desc: Verify the HandleTokenIdFromCapability function with VOIP_CAPTURE_ID mapping.
+ * @tc.desc: Verify the HandleTokenIdFromCapability function with VOIP/IMS_CAPTURE_ID mapping.
  * @tc.type: FUNC
  * @tc.require: AR000H0E6H
  */
@@ -3224,28 +3175,13 @@ HWTEST_F(AudioAdapterInterfaceImpTest, HandleTokenIdFromCapability_022, TestSize
     AudioAdapterDescriptor adaDesc;
     adaDesc.adapterName = "testAdp";
     AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
     uint32_t devId = static_cast<uint32_t>(VOIP_CAPTURE_ID);
-    std::string capability = "{\"tokenId\":100}";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, capability));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, "{\"tokenId\":100}"));
     EXPECT_FALSE(AdapterTest_->capabilityMap_[expectedKey].empty());
-}
-
-/**
- * @tc.name: HandleTokenIdFromCapability_023
- * @tc.desc: Verify the HandleTokenIdFromCapability function with IMS_CAPTURE_ID mapping.
- * @tc.type: FUNC
- * @tc.require: AR000H0E6H
- */
-HWTEST_F(AudioAdapterInterfaceImpTest, HandleTokenIdFromCapability_023, TestSize.Level1)
-{
-    AudioAdapterDescriptor adaDesc;
-    adaDesc.adapterName = "testAdp";
-    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
-    uint32_t devId = static_cast<uint32_t>(IMS_CAPTURE_ID);
-    std::string capability = "{\"tokenId\":200}";
-    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, capability));
-    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
+    AdapterTest_->capabilityMap_.erase(expectedKey);
+    devId = static_cast<uint32_t>(IMS_CAPTURE_ID);
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, "{\"tokenId\":200}"));
     EXPECT_FALSE(AdapterTest_->capabilityMap_[expectedKey].empty());
 }
 

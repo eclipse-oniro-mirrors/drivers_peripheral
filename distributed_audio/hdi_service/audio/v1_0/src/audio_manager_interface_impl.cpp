@@ -202,6 +202,7 @@ int32_t AudioManagerInterfaceImpl::AddAudioDevice(const std::string &adpName, co
 
 int32_t AudioManagerInterfaceImpl::AddAudioDeviceInner(const uint32_t dhId, DAudioDevEvent &event)
 {
+    DHLOGI("Add audio deviceInner %{public}s.", GetAnonyString(std::to_string(dhId)).c_str());
     int32_t ret = DH_SUCCESS;
     if (dhId != LOW_LATENCY_RENDER_ID) {
         if (dhId == OFFLOAD_RENDER_ID || dhId == VOIP_RENDER_ID || dhId == IMS_RENDER_ID) {
@@ -220,7 +221,8 @@ int32_t AudioManagerInterfaceImpl::AddAudioDeviceInner(const uint32_t dhId, DAud
 
 int32_t AudioManagerInterfaceImpl::RemoveAudioDevice(const std::string &adpName, const uint32_t dhId)
 {
-    DHLOGI("Remove audio device name: %{public}s, device: %{public}d.", GetAnonyString(adpName).c_str(), dhId);
+    DHLOGI("Remove audio device name: %{public}s, device: %{public}s.", GetAnonyString(adpName).c_str(),
+        GetAnonyString(std::to_string(dhId)).c_str());
     CHECK_AND_RETURN_RET_LOG(dhId == LOW_LATENCY_RENDER_ID, DH_SUCCESS, "Not support low latency id");
     activeOpCount_.fetch_add(1);
     DAudioDevEvent event = { adpName, dhId, HDF_AUDIO_DEVICE_REMOVE, 0, 0, 0 };
@@ -403,7 +405,8 @@ int32_t AudioManagerInterfaceImpl::NotifyFwk(const DAudioDevEvent &event)
 int32_t AudioManagerInterfaceImpl::CreateAdapter(const std::string &adpName, const uint32_t devId,
     const sptr<IDAudioCallback> &callback)
 {
-    DHLOGI("Create adapter, pin id: %{public}s.", GetChangeDevIdMap(static_cast<int32_t>(devId)).c_str());
+    DHLOGI("Create adapter, pin id: %{public}s devId: %{public}u.",
+        GetChangeDevIdMap(static_cast<int32_t>(devId)).c_str(), devId);
     if (callback == nullptr) {
         DHLOGE("Adapter callback is null.");
         return ERR_DH_AUDIO_HDF_NULLPTR;
