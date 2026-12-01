@@ -54,7 +54,7 @@ const uint32_t DEGREE_240 = 240;
 
 const uint32_t INGNORE_STR_LEN = 2;
 
-const uint32_t WAIT_OPEN_TIMEOUT_SEC = 5;
+const uint32_t WAIT_OPEN_TIMEOUT_SEC = 8;
 const uint32_t BUFFER_SYNC_FENCE_TIMEOUT = 100;
 const int32_t GET_FULL_WAIT_SECONDS = 10;
 
