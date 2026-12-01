@@ -182,10 +182,10 @@ sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByAlloc(ZBufferId& id)
  
 sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
 {
-    static constexpr uint32_t YUV420_BYTES_PER_PIXEL_NUM = 3;
-    static constexpr uint32_t YUV420_BYTES_PER_PIXEL_DEN = 2;
+    static constexpr uint32_t yuv420BytesPerPixelNum = 3;
+    static constexpr uint32_t yuv420BytesPerPixelDen = 2;
     sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(
-        opt_.w * opt_.h * YUV420_BYTES_PER_PIXEL_NUM / YUV420_BYTES_PER_PIXEL_DEN);
+        opt_.w * opt_.h * yuv420BytesPerPixelNum / yuv420BytesPerPixelDen);
     if (buf == nullptr) {
         CODEC_LOGE("create stream buffer failed");
         return nullptr;
@@ -199,12 +199,12 @@ sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
 bool TestZDecoder::AllocateInputBuffer()
 {
     static constexpr uint32_t INPUT_BUFFER_CNT = 4;
-    bool enableBindByUse = false;
+    static constexpr uint32_t inputBufferCnt = 4;
     if (opt_.decEnableInputBindByUse.has_value() && opt_.decEnableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse");
     }
-    for (uint32_t i = 0; i < INPUT_BUFFER_CNT; ++i) {
+    for (uint32_t i = 0; i < inputBufferCnt; ++i) {
         ZBufferId id;
         sptr<ParcelableBuffer> buf;
         if (enableBindByUse) {
@@ -214,7 +214,7 @@ bool TestZDecoder::AllocateInputBuffer()
         }
         if (buf == nullptr) {
             CODEC_LOGE("[inst_%{public}u] AllocateInputBuffer(%{public}u/%{public}u) failed",
-                instanceId_, (i + 1), INPUT_BUFFER_CNT);
+                instanceId_, (i + 1), inputBufferCnt);
             inputBufferPool_.clear();
             return false;
         }
@@ -222,7 +222,7 @@ bool TestZDecoder::AllocateInputBuffer()
         inputBufferPool_[id] = buf;
         inAvaliableBuffers_.push_back(id);
     }
-    CODEC_LOGI("[inst_%{public}u] AllocateInputBuffer(%{public}u) succeed", instanceId_, INPUT_BUFFER_CNT);
+    CODEC_LOGI("[inst_%{public}u] AllocateInputBuffer(%{public}u) succeed", instanceId_, inputBufferCnt);
     return true;
 }
 
@@ -235,8 +235,8 @@ bool TestZDecoder::AllocateOutputBuffer()
  
     int32_t ret;
     CODEC_LOGI("enbale output buffer bind byuse");
-    static constexpr uint32_t OUTPUT_BUFFER_CNT = 5;
-    for (int32_t index = 0; index < OUTPUT_BUFFER_CNT; ++index) {
+    static constexpr uint32_t outputBufferCnt = 5;
+    for (int32_t index = 0; index < outputBufferCnt; ++index) {
         uint64_t usage = OHOS::BUFFER_USAGE_CPU_READ | OHOS::BUFFER_USAGE_CPU_WRITE | OHOS::BUFFER_USAGE_MEM_DMA |
             OHOS::BUFFER_USAGE_VIDEO_DECODER;
         OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
