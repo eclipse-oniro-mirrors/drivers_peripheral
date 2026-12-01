@@ -153,9 +153,9 @@ int32_t TestZEncoder::AllocOutputBuffers()
     // 只有使能输出bufferr bind byuse的时候才申请buffer, 否则encoder启动之后内部申请输出buffer
     if (mOpt.encEnableOutputBindByUse.has_value() && mOpt.encEnableOutputBindByUse.value()) {
         CODEC_LOGI("enbale output buffer bind byuse");
-        static constexpr uint32_t OUTPUT_BUFFER_CNT = 5;
+        static constexpr uint32_t outputBufferCnt = 5;
         uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
-        for (int32_t index = 0; index < OUTPUT_BUFFER_CNT; ++index) {
+        for (int32_t index = 0; index < outputBufferCnt; ++index) {
             ZBufferId id;
             sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(bufferSize);
             if (buf == nullptr) {
@@ -438,7 +438,8 @@ sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByAlloc(ZBufferId& id)
 sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByUse(ZBufferId& id)
 {
     OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
-    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(mOpt.w, mOpt.h, surfaceBuf, mOpt.pixfmt);
+    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(mOpt.w, mOpt.h, surfaceBuf,
+        mOpt.pixfmt);
     if (buf == nullptr) {
         CODEC_LOGE("TestCreateImageBuffer failed");
         return nullptr;
