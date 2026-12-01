@@ -2702,6 +2702,670 @@ HWTEST_F(AudioAdapterInterfaceImpTest, NotifyForDestruct_001, TestSize.Level1)
     EXPECT_TRUE(AdapterTest_->spkNotifyFlag_);
     EXPECT_TRUE(AdapterTest_->micNotifyFlag_);
 }
+
+/**
+ * @tc.name: CreateCognitionStream_001
+ * @tc.desc: Verify the CreateCognitionStream function.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, CreateCognitionStream_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioSampleAttributes attrs;
+    int32_t cogStreamId = 0;
+    AudioMmapBufferDescriptor desc;
+    EXPECT_EQ(HDF_SUCCESS, AdapterTest_->CreateCognitionStream(attrs, cogStreamId, desc));
+}
+
+/**
+ * @tc.name: DestroyCognitionStream_001
+ * @tc.desc: Verify the DestroyCognitionStream function.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, DestroyCognitionStream_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    int32_t cogStreamId = 0;
+    EXPECT_EQ(HDF_SUCCESS, AdapterTest_->DestroyCognitionStream(cogStreamId));
+}
+
+/**
+ * @tc.name: NotifyCognitionData_001
+ * @tc.desc: Verify the NotifyCognitionData function.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, NotifyCognitionData_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    int32_t cogStreamId = 0;
+    uint32_t size = 1024;
+    uint32_t offset = 0;
+    EXPECT_EQ(HDF_SUCCESS, AdapterTest_->NotifyCognitionData(cogStreamId, size, offset));
+}
+
+/**
+ * @tc.name: HandleWaudioEnable_001
+ * @tc.desc: Verify the HandleWaudioEnable function when paramCallback is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleWaudioEnable_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    DAudioEvent event = {HDF_AUDIO_EVENT_WAUDIO_ENABLE,
+        "{\"AUDIO_DEVICE_TYPE\":\"1\",\"ROUTE_ENABLE\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, AdapterTest_->HandleWaudioEnable(event));
+}
+
+/**
+ * @tc.name: HandleWaudioEnable_002
+ * @tc.desc: Verify the HandleWaudioEnable function when ParamCallback returns success.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleWaudioEnable_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AdapterTest_->paramCallback_ = sptr<IAudioCallback>(new MockIAudioParamCallback());
+    DAudioEvent event = {HDF_AUDIO_EVENT_WAUDIO_ENABLE,
+        "{\"AUDIO_DEVICE_TYPE\":\"1\",\"ROUTE_ENABLE\":\"1\"}"};
+    EXPECT_EQ(HDF_SUCCESS, AdapterTest_->HandleWaudioEnable(event));
+}
+
+/**
+ * @tc.name: HandleWaudioEnable_003
+ * @tc.desc: Verify the HandleWaudioEnable function when ParamCallback failed.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleWaudioEnable_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AdapterTest_->paramCallback_ = sptr<IAudioCallback>(new MockRevertIAudioParamCallback());
+    DAudioEvent event = {HDF_AUDIO_EVENT_WAUDIO_ENABLE,
+        "{\"AUDIO_DEVICE_TYPE\":\"1\",\"ROUTE_ENABLE\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->HandleWaudioEnable(event));
+}
+
+/**
+ * @tc.name: Notify_005
+ * @tc.desc: Verify the Notify function with WAUDIO_ENABLE event.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, Notify_005, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    DAudioEvent event;
+    event.type = HDF_AUDIO_EVENT_WAUDIO_ENABLE;
+    event.content = "{\"AUDIO_DEVICE_TYPE\":\"1\",\"ROUTE_ENABLE\":\"1\"}";
+    uint32_t devId = 64;
+    uint32_t streamId = 0;
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, AdapterTest_->Notify(devId, streamId, event));
+
+    AdapterTest_->paramCallback_ = sptr<IAudioCallback>(new MockIAudioParamCallback());
+    EXPECT_EQ(HDF_SUCCESS, AdapterTest_->Notify(devId, streamId, event));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_001
+ * @tc.desc: Verify the SetStreamStatusChange function when condition not match.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "unknown_condition";
+    std::string value = "0-info";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_002
+ * @tc.desc: Verify the SetStreamStatusChange function when value is not parseable.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "abc";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_003
+ * @tc.desc: Verify the SetStreamStatusChange function when renderId is invalid.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "99-info";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_004
+ * @tc.desc: Verify the SetStreamStatusChange function when render is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_004, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "0-info";
+    int32_t dhId = 1;
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId, nullptr);
+    AdapterTest_->extCallbackMap_[dhId] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_005
+ * @tc.desc: Verify the SetStreamStatusChange function when callback is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_005, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "0-info";
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_006
+ * @tc.desc: Verify the SetStreamStatusChange function when NotifyEvent failed.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_006, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "0-info";
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    AdapterTest_->extCallbackMap_[dhId] = sptr<IDAudioCallback>(new MockRevertIDAudioCallback());
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_007
+ * @tc.desc: Verify the SetStreamStatusChange function when success with stream_type_change.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_007, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_type_change";
+    std::string value = "0-info";
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    AdapterTest_->extCallbackMap_[dhId] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: SetStreamStatusChange_008
+ * @tc.desc: Verify the SetStreamStatusChange function when success with stream_usage_change.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetStreamStatusChange_008, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "stream_usage_change";
+    std::string value = "0-info";
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    AdapterTest_->extCallbackMap_[dhId] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->SetStreamStatusChange(condition, value));
+}
+
+/**
+ * @tc.name: HandleMuteSetEvent_003
+ * @tc.desc: Verify the HandleMuteSetEvent function when render is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleMuteSetEvent_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    DAudioEvent event = {HDF_AUDIO_EVNET_MUTE_SET, "{\"dhId\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, AdapterTest_->HandleMuteSetEvent(event));
+}
+
+/**
+ * @tc.name: HandleMuteSetEvent_004
+ * @tc.desc: Verify the HandleMuteSetEvent function when GetVolFromEvent failed.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleMuteSetEvent_004, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    DAudioEvent event = {HDF_AUDIO_EVNET_MUTE_SET, "{\"dhId\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->HandleMuteSetEvent(event));
+}
+
+/**
+ * @tc.name: HandleMuteSetEvent_005
+ * @tc.desc: Verify the HandleMuteSetEvent function when paramCallback is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleMuteSetEvent_005, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    DAudioEvent event = {HDF_AUDIO_EVNET_MUTE_SET,
+        "{\"dhId\":\"1\",\"STREAM_MUTE_STATUS\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, AdapterTest_->HandleMuteSetEvent(event));
+}
+
+/**
+ * @tc.name: HandleMuteSetEvent_006
+ * @tc.desc: Verify the HandleMuteSetEvent function when success.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleMuteSetEvent_006, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    AdapterTest_->paramCallback_ = sptr<IAudioCallback>(new MockIAudioParamCallback());
+    DAudioEvent event = {HDF_AUDIO_EVNET_MUTE_SET,
+        "{\"dhId\":\"1\",\"STREAM_MUTE_STATUS\":\"1\"}"};
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleMuteSetEvent(event));
+}
+
+/**
+ * @tc.name: HandleMuteSetEvent_007
+ * @tc.desc: Verify the HandleMuteSetEvent function when ParamCallback failed.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleMuteSetEvent_007, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string adpterName = "adbcef";
+    AudioDeviceDescriptor desc;
+    AudioSampleAttributes attrs;
+    int32_t dhId = 1;
+    sptr<IDAudioCallback> callback = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->renderDevs_[0] = std::make_pair(dhId,
+        sptr<AudioRenderInterfaceImpl>(new AudioRenderInterfaceImpl(adpterName, desc, attrs, callback, 0)));
+    AdapterTest_->paramCallback_ = sptr<IAudioCallback>(new MockRevertIAudioParamCallback());
+    DAudioEvent event = {HDF_AUDIO_EVNET_MUTE_SET,
+        "{\"dhId\":\"1\",\"STREAM_MUTE_STATUS\":\"1\"}"};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, AdapterTest_->HandleMuteSetEvent(event));
+}
+
+/**
+ * @tc.name: SetUsualParamChange_002
+ * @tc.desc: Verify the SetUsualParamChange function when callback is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, SetUsualParamChange_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    std::string condition = "zone_id_change";
+    std::string param = "zone1";
+    int32_t dhId = 1;
+    AdapterTest_->sinkDhId_ = dhId;
+    AdapterTest_->extCallbackMap_[dhId] = nullptr;
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, AdapterTest_->SetUsualParamChange(condition, param));
+}
+
+/**
+ * @tc.name: AddAudioDevice_020
+ * @tc.desc: Verify the AddAudioDevice function with OFFLOAD_RENDER_ID key mapping.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_020, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    adaDesc.adapterName = "testAdp";
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    uint32_t devId = static_cast<uint32_t>(OFFLOAD_RENDER_ID);
+    std::string caps = "caps_offload";
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_RENDER_ID);
+    EXPECT_EQ(caps, AdapterTest_->capabilityMap_[expectedKey]);
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+}
+
+/**
+ * @tc.name: AddAudioDevice_021
+ * @tc.desc: Verify the AddAudioDevice function with VOIP/IMS_RENDER_ID and VOIP/IMS_CAPTURE_ID key mapping.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, AddAudioDevice_021, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    adaDesc.adapterName = "testAdp";
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+    std::string renderKey = "testAdp" + std::to_string(DEFAULT_RENDER_ID);
+    std::string captureKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
+    std::vector<uint32_t> renderIds = {static_cast<uint32_t>(VOIP_RENDER_ID),
+        static_cast<uint32_t>(IMS_RENDER_ID)};
+    for (uint32_t devId : renderIds) {
+        std::string caps = "caps_render_" + std::to_string(devId);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+        EXPECT_EQ(caps, AdapterTest_->capabilityMap_[renderKey]);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+    }
+    std::vector<uint32_t> captureIds = {static_cast<uint32_t>(VOIP_CAPTURE_ID),
+        static_cast<uint32_t>(IMS_CAPTURE_ID)};
+    for (uint32_t devId : captureIds) {
+        std::string caps = "caps_capture_" + std::to_string(devId);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+        EXPECT_EQ(caps, AdapterTest_->capabilityMap_[captureKey]);
+        EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+    }
+}
+
+/**
+ * @tc.name: HandleTokenIdFromCapability_022
+ * @tc.desc: Verify the HandleTokenIdFromCapability function with VOIP/IMS_CAPTURE_ID mapping.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, HandleTokenIdFromCapability_022, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    adaDesc.adapterName = "testAdp";
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+    std::string expectedKey = "testAdp" + std::to_string(DEFAULT_CAPTURE_ID);
+    uint32_t devId = static_cast<uint32_t>(VOIP_CAPTURE_ID);
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, "{\"tokenId\":100}"));
+    EXPECT_FALSE(AdapterTest_->capabilityMap_[expectedKey].empty());
+    AdapterTest_->capabilityMap_.erase(expectedKey);
+    devId = static_cast<uint32_t>(IMS_CAPTURE_ID);
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->HandleTokenIdFromCapability(devId, "{\"tokenId\":200}"));
+    EXPECT_FALSE(AdapterTest_->capabilityMap_[expectedKey].empty());
+}
+
+/**
+ * @tc.name: RemoveAudioDevice_002
+ * @tc.desc: Verify the ClearSpkPinInUse branch when removing DEFAULT_RENDER_ID device.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, RemoveAudioDevice_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    uint32_t devId = static_cast<uint32_t>(DEFAULT_RENDER_ID);
+    std::string caps = "caps";
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+}
+
+/**
+ * @tc.name: RemoveAudioDevice_003
+ * @tc.desc: Verify the ClearMicPinInUse branch when removing DEFAULT_CAPTURE_ID device.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, RemoveAudioDevice_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    uint32_t devId = static_cast<uint32_t>(DEFAULT_CAPTURE_ID);
+    std::string caps = "caps";
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->AddAudioDevice(devId, caps));
+    EXPECT_EQ(DH_SUCCESS, AdapterTest_->RemoveAudioDevice(devId));
+}
+
+/**
+ * @tc.name: MatchStreamCallback_001
+ * @tc.desc: Verify the MatchStreamCallback function with AUDIO_OFFLOAD type.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, MatchStreamCallback_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_RENDER_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_OFFLOAD;
+    int32_t dhId = 0;
+    AdapterTest_->extCallbackMap_[OFFLOAD_RENDER_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    auto callback = AdapterTest_->MatchStreamCallback(attrs, desc, dhId);
+    EXPECT_NE(nullptr, callback);
+    EXPECT_EQ(OFFLOAD_RENDER_ID, dhId);
+}
+
+/**
+ * @tc.name: MatchStreamCallback_002
+ * @tc.desc: Verify the MatchStreamCallback function with AUDIO_IN_COMMUNICATION render type.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, MatchStreamCallback_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_RENDER_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_IN_COMMUNICATION;
+    int32_t dhId = 0;
+    AdapterTest_->extCallbackMap_[VOIP_RENDER_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    auto callback = AdapterTest_->MatchStreamCallback(attrs, desc, dhId);
+    EXPECT_NE(nullptr, callback);
+    EXPECT_EQ(VOIP_RENDER_ID, dhId);
+}
+
+/**
+ * @tc.name: MatchStreamCallback_003
+ * @tc.desc: Verify the MatchStreamCallback function with AUDIO_IN_COMMUNICATION capture type.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, MatchStreamCallback_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_CAPTURE_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_IN_COMMUNICATION;
+    int32_t dhId = static_cast<int32_t>(DEFAULT_CAPTURE_ID);
+    AdapterTest_->extCallbackMap_[VOIP_CAPTURE_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    auto callback = AdapterTest_->MatchStreamCallback(attrs, desc, dhId);
+    EXPECT_NE(nullptr, callback);
+    EXPECT_EQ(VOIP_CAPTURE_ID, dhId);
+}
+
+/**
+ * @tc.name: MatchStreamCallback_004
+ * @tc.desc: Verify the MatchStreamCallback function with AUDIO_IN_COMMUNICATION capture but no callback.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, MatchStreamCallback_004, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_CAPTURE_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_IN_COMMUNICATION;
+    int32_t dhId = static_cast<int32_t>(DEFAULT_CAPTURE_ID);
+    AdapterTest_->extCallbackMap_[dhId] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    auto callback = AdapterTest_->MatchStreamCallback(attrs, desc, dhId);
+    EXPECT_NE(nullptr, callback);
+    EXPECT_EQ(static_cast<int32_t>(DEFAULT_CAPTURE_ID), dhId);
+}
+
+/**
+ * @tc.name: CheckDevCapability_001
+ * @tc.desc: Verify the CheckDevCapability function with AUDIO_OFFLOAD and offload device.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, CheckDevCapability_001, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_RENDER_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_OFFLOAD;
+    AdapterTest_->extCallbackMap_[OFFLOAD_RENDER_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->mapAudioDevice_.insert(std::make_pair(static_cast<uint32_t>(OFFLOAD_RENDER_ID), "caps"));
+    EXPECT_TRUE(AdapterTest_->CheckDevCapability(desc, attrs));
+}
+
+/**
+ * @tc.name: CheckDevCapability_002
+ * @tc.desc: Verify the CheckDevCapability function with AUDIO_IN_COMMUNICATION and voip render.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, CheckDevCapability_002, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_RENDER_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_IN_COMMUNICATION;
+    AdapterTest_->extCallbackMap_[VOIP_RENDER_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->mapAudioDevice_.insert(std::make_pair(static_cast<uint32_t>(VOIP_RENDER_ID), "caps"));
+    EXPECT_TRUE(AdapterTest_->CheckDevCapability(desc, attrs));
+}
+
+/**
+ * @tc.name: CheckDevCapability_003
+ * @tc.desc: Verify the CheckDevCapability function with AUDIO_IN_COMMUNICATION and voip capture.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioAdapterInterfaceImpTest, CheckDevCapability_003, TestSize.Level1)
+{
+    AudioAdapterDescriptor adaDesc;
+    AdapterTest_ = std::make_shared<AudioAdapterInterfaceImpl>(adaDesc);
+
+    AudioDeviceDescriptor desc;
+    desc.pins = static_cast<AudioPortPin>(DEFAULT_CAPTURE_ID);
+    AudioSampleAttributes attrs;
+    attrs.type = AUDIO_IN_COMMUNICATION;
+    AdapterTest_->extCallbackMap_[VOIP_CAPTURE_ID] = sptr<IDAudioCallback>(new MockIDAudioCallback());
+    AdapterTest_->mapAudioDevice_.insert(std::make_pair(static_cast<uint32_t>(VOIP_CAPTURE_ID), "caps"));
+    EXPECT_TRUE(AdapterTest_->CheckDevCapability(desc, attrs));
+}
 } // namespace V2_0
 } // namespace Audio
 } // namespace DistributedAudio

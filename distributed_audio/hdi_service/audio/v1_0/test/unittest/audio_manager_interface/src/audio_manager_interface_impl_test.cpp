@@ -359,6 +359,177 @@ HWTEST_F(AudioManagerInterfaceImplTest, Destruct_002, TestSize.Level1)
     audioManagerInterfaceImpl_.reset();
     SUCCEED();
 }
+
+/**
+ * @tc.name: AddAudioDeviceInner_001
+ * @tc.desc: Verify the AddAudioDeviceInner function with LOW_LATENCY_RENDER_ID (skip NotifyFwk).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_001, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(LOW_LATENCY_RENDER_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(DH_SUCCESS, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_002
+ * @tc.desc: Verify the AddAudioDeviceInner function with OFFLOAD_RENDER_ID (mapped to DEFAULT_RENDER_ID).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_002, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(OFFLOAD_RENDER_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_RENDER_ID), event.dhId);
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_003
+ * @tc.desc: Verify the AddAudioDeviceInner function with VOIP_RENDER_ID (mapped to DEFAULT_RENDER_ID).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_003, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(VOIP_RENDER_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_RENDER_ID), event.dhId);
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_004
+ * @tc.desc: Verify the AddAudioDeviceInner function with IMS_RENDER_ID (mapped to DEFAULT_RENDER_ID).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_004, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(IMS_RENDER_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_RENDER_ID), event.dhId);
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_005
+ * @tc.desc: Verify the AddAudioDeviceInner function with VOIP_CAPTURE_ID (mapped to DEFAULT_CAPTURE_ID).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_005, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(VOIP_CAPTURE_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_CAPTURE_ID), event.dhId);
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_006
+ * @tc.desc: Verify the AddAudioDeviceInner function with IMS_CAPTURE_ID (mapped to DEFAULT_CAPTURE_ID).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_006, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(IMS_CAPTURE_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_CAPTURE_ID), event.dhId);
+}
+
+/**
+ * @tc.name: AddAudioDeviceInner_007
+ * @tc.desc: Verify the AddAudioDeviceInner function with DEFAULT_RENDER_ID (no mapping, NotifyFwk called).
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, AddAudioDeviceInner_007, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    uint32_t dhId = static_cast<uint32_t>(DEFAULT_RENDER_ID);
+    DAudioDevEvent event = {"adpName", dhId, HDF_AUDIO_DEVICE_ADD, 0, 0, 0, ""};
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_FAIL, audioManagerInterfaceImpl_->AddAudioDeviceInner(dhId, event));
+    EXPECT_EQ(static_cast<uint32_t>(DEFAULT_RENDER_ID), event.dhId);
+}
+
+/**
+ * @tc.name: RemoveAudioDevice_002
+ * @tc.desc: Verify the RemoveAudioDevice function with OFFLOAD_RENDER_ID mapping branch.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, RemoveAudioDevice_002, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    std::string adpName = "adpName";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_INVALID_OPERATION,
+        audioManagerInterfaceImpl_->RemoveAudioDevice(adpName, static_cast<uint32_t>(OFFLOAD_RENDER_ID)));
+}
+
+/**
+ * @tc.name: RemoveAudioDevice_003
+ * @tc.desc: Verify the RemoveAudioDevice function with VOIP_CAPTURE_ID mapping branch.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, RemoveAudioDevice_003, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    std::string adpName = "adpName";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_INVALID_OPERATION,
+        audioManagerInterfaceImpl_->RemoveAudioDevice(adpName, static_cast<uint32_t>(VOIP_CAPTURE_ID)));
+}
+
+/**
+ * @tc.name: GetAudioMgrState_001
+ * @tc.desc: Verify the GetAudioMgrState function.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, GetAudioMgrState_001, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    EXPECT_FALSE(audioManagerInterfaceImpl_->GetAudioMgrState());
+}
+
+/**
+ * @tc.name: UnRegisterAudioHdfListener_001
+ * @tc.desc: Verify the UnRegisterAudioHdfListener function when callback not found.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, UnRegisterAudioHdfListener_001, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    std::string serviceName = "serviceNotExist";
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, audioManagerInterfaceImpl_->UnRegisterAudioHdfListener(serviceName));
+}
+
+/**
+ * @tc.name: UnRegisterAudioHdfListener_002
+ * @tc.desc: Verify the UnRegisterAudioHdfListener function when callback is nullptr.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6H
+ */
+HWTEST_F(AudioManagerInterfaceImplTest, UnRegisterAudioHdfListener_002, TestSize.Level1)
+{
+    audioManagerInterfaceImpl_ = std::make_shared<AudioManagerInterfaceImpl>();
+    std::string serviceName = "serviceNull";
+    audioManagerInterfaceImpl_->mapAudioHdfCallback_[serviceName] = nullptr;
+    EXPECT_EQ(ERR_DH_AUDIO_HDF_NULLPTR, audioManagerInterfaceImpl_->UnRegisterAudioHdfListener(serviceName));
+}
 } // V2_0
 } // Audio
 } // Distributedaudio

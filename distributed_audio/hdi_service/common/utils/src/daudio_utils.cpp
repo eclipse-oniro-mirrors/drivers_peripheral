@@ -84,6 +84,18 @@ std::string GetChangeDevIdMap(int32_t devId)
         case OFFLOAD_RENDER_ID:
             result = PRINT_SPK;
             break;
+        case VOIP_RENDER_ID:
+            result = PRINT_SPK;
+            break;
+        case IMS_RENDER_ID:
+            result = PRINT_SPK;
+            break;
+        case VOIP_CAPTURE_ID:
+            result = PRINT_MIC;
+            break;
+        case IMS_CAPTURE_ID:
+            result = PRINT_MIC;
+            break;
         default:
             break;
     }
