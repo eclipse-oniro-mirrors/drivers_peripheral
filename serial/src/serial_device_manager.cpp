@@ -29,7 +29,6 @@
 #include "serial_hcb_util.h"
 
 
-
 #undef LOG_TAG
 #define LOG_TAG "SERIAL_IMPL"
 #undef LOG_DOMAIN
