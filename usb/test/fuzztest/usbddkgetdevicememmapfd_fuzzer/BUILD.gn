@@ -32,6 +32,7 @@ ohos_fuzztest("UsbDdkGetDeviceMemMapFdFuzzTest") {
   sources = [ "usbddkgetdevicememmapfd_fuzzer.cpp" ]
 
   external_deps = [
+    "bounds_checking_function:libsec_shared",
     "c_utils:utils",
     "drivers_interface_usb:libusb_ddk_proxy_1.0",
     "drivers_interface_usb:usb_ddk_idl_headers",
