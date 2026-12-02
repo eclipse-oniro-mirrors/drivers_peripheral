@@ -30,7 +30,6 @@ namespace Pcie {
 namespace V1_0 {
 using namespace testing::ext;
 
-using OHOS::HDI::Pcie::Driver::PcieDeviceInfo;
 using OHOS::HDI::Pcie::Driver::PcieDriverHostExecutionResult;
 
 namespace {
@@ -67,7 +66,7 @@ HWTEST_F(PcieDdkServiceTest, PcieInterfaceImplGetInstanceTest, TestSize.Level1)
 HWTEST_F(PcieDdkServiceTest, GetPcieDevicesScanFailedTest, TestSize.Level1)
 {
     PcieDdkServiceDeps deps;
-    deps.scanDevices = [](std::vector<PcieDeviceInfo> &) {
+    deps.scanDevices = [](std::vector<OHOS::HDI::Pcie::Driver::PcieDeviceInfo> &) {
         return static_cast<int32_t>(HDF_FAILURE);
     };
     PcieDdkService service(deps);
@@ -81,7 +80,7 @@ HWTEST_F(PcieDdkServiceTest, GetPcieDevicesScanFailedTest, TestSize.Level1)
 HWTEST_F(PcieDdkServiceTest, GetPcieDevicesEmptyTest, TestSize.Level1)
 {
     PcieDdkServiceDeps deps;
-    deps.scanDevices = [](std::vector<PcieDeviceInfo> &devices) {
+    deps.scanDevices = [](std::vector<OHOS::HDI::Pcie::Driver::PcieDeviceInfo> &devices) {
         devices.clear();
         return static_cast<int32_t>(HDF_SUCCESS);
     };
@@ -96,7 +95,7 @@ HWTEST_F(PcieDdkServiceTest, GetPcieDevicesEmptyTest, TestSize.Level1)
 HWTEST_F(PcieDdkServiceTest, GetPcieDevicesConvertTest, TestSize.Level1)
 {
     PcieDdkServiceDeps deps;
-    deps.scanDevices = [](std::vector<PcieDeviceInfo> &devices) {
+    deps.scanDevices = [](std::vector<OHOS::HDI::Pcie::Driver::PcieDeviceInfo> &devices) {
         devices.push_back(MakeDriverDevice("0000:01:00.0"));
         devices.push_back(MakeDriverDevice("0000:02:00.0"));
         return static_cast<int32_t>(HDF_SUCCESS);

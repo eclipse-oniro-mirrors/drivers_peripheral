@@ -22,7 +22,7 @@ ohos_fuzztest("PcieSysfsScannerFuzzTest") {
 
   include_dirs = [
     "../common",
-    "../../driver_service/include",
+    "../../../driver_service/include",
   ]
 
   sources = [
@@ -30,7 +30,7 @@ ohos_fuzztest("PcieSysfsScannerFuzzTest") {
   ]
 
   deps = [
-    "../../driver_service:pcie_driver_host_service_core",
+    "../../../driver_service:pcie_driver_host_service_core",
   ]
 
   external_deps = [

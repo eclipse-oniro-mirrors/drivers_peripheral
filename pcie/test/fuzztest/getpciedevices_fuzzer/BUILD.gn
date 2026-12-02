@@ -22,17 +22,17 @@ ohos_fuzztest("GetPcieDevicesFuzzTest") {
 
   include_dirs = [
     "../common",
-    "../../ddk_service/include",
-    "../../driver_service/include",
+    "../../../ddk_service/include",
+    "../../../driver_service/include",
   ]
 
   sources = [
     "getpciedevices_fuzzer.cpp",
-    "../../ddk_service/src/pcie_ddk_service.cpp",
+    "../../../ddk_service/src/pcie_ddk_service.cpp",
   ]
 
   deps = [
-    "../../driver_service:pcie_driver_host_service_core",
+    "../../../driver_service:pcie_driver_host_service_core",
   ]
 
   external_deps = [
