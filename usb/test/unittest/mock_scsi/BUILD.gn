@@ -1,0 +1,62 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("./../../../usb.gni")
+
+module_output_path = "drivers_peripheral_usb/drivers_peripheral_usb"
+
+config("mock_scsi_private_config") {
+  visibility = [ ":*" ]
+
+  include_dirs = [
+    "mock",
+    "${usb_driver_path}/ddk_service/scsi_service/include",
+    "${usb_driver_path}/ddk_service/common/include",
+    "${usb_driver_path}/ddk/host/include",
+    "${usb_driver_path}/hdf_usb/include",
+    "${usb_driver_path}/utils/include",
+  ]
+}
+
+# ScsiDdkService and LinuxScsiOsAdapter are compiled from source, while the
+# process-local open/ioctl(SG_IO)/mmap/close overrides in mock_scsi_ioctl.cpp
+# serve a fake /dev/sg node, so the whole SCSI DDK service can be exercised on
+# any host or device without a real SCSI device, /sys or /data access.
+ohos_unittest("test_scsi_ddk_service_mock") {
+  sources = [
+    "mock/mock_scsi_ioctl.cpp",
+    "mock/mock_scsi_sysfs.cpp",
+    "${usb_driver_path}/ddk_service/scsi_service/src/scsi_ddk_service.cpp",
+    "${usb_driver_path}/ddk_service/scsi_service/src/scsi_linux_adapter.cpp",
+    "src/mock_ddk_permission.cpp",
+    "src/scsi_ddk_service_mock_test.cpp",
+  ]
+
+  configs = [ ":mock_scsi_private_config" ]
+
+  if (is_standard_system) {
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "c_utils:utils",
+      "drivers_interface_usb:libscsi_ddk_proxy_1.0",
+      "googletest:gtest_main",
+      "hdf_core:libhdf_utils",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+    ]
+  } else {
+    external_deps = [ "hilog:libhilog" ]
+  }
+  module_out_path = module_output_path
+}

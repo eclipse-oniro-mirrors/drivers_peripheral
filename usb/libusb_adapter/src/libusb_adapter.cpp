@@ -2602,8 +2602,8 @@ void LibusbAdapter::ClearAsyncTranfer(LibusbAsyncWrapper *asyncWrapper)
 
 int32_t LibusbAdapter::ReadAshmem(const sptr<Ashmem> &ashmem, int32_t length, uint8_t *buffer)
 {
-    if (ashmem == nullptr) {
-        HDF_LOGE("%{public}s: ashmem is nullptr", __func__);
+    if (ashmem == nullptr || buffer == nullptr) {
+        HDF_LOGE("%{public}s: ashmem or buffer is nullptr", __func__);
         return HDF_FAILURE;
     }
     if (!ashmem->MapReadAndWriteAshmem()) {

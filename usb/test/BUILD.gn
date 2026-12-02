@@ -75,6 +75,8 @@ if (defined(ohos_lite)) {
       "unittest/mock_libusb:test_libusb_adapter_lifetime_mock",
       "unittest/mock_libusb:test_libusb_adapter_bulk_v2_mock",
       "unittest/mock_libusb_ddk:test_usb_ddk_service_mock",
+      "unittest/mock_scsi:test_scsi_ddk_service_mock",
+      "unittest/mock_serial:test_usb_serial_ddk_service_mock",
     ]
   }
 }
