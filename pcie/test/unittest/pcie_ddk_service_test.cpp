@@ -22,6 +22,8 @@
 #include "pcie_ddk_service.h"
 #include "pcie_host_types.h"
 
+extern "C" OHOS::HDI::Pcie::V1_0::IPcieInterface *PcieInterfaceImplGetInstance(void);
+
 namespace OHOS {
 namespace HDI {
 namespace Pcie {
@@ -55,6 +57,12 @@ public:
     void SetUp() override {}
     void TearDown() override {}
 };
+
+HWTEST_F(PcieDdkServiceTest, PcieInterfaceImplGetInstanceTest, TestSize.Level1)
+{
+    IPcieInterface *impl = PcieInterfaceImplGetInstance();
+    ASSERT_NE(impl, nullptr);
+}
 
 HWTEST_F(PcieDdkServiceTest, GetPcieDevicesScanFailedTest, TestSize.Level1)
 {

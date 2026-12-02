@@ -144,6 +144,74 @@ HWTEST_F(PcieSysfsScannerTest, ScanPartialInfoTest, TestSize.Level1)
     EXPECT_TRUE(devices[0].modalias.empty());
 }
 
+HWTEST_F(PcieSysfsScannerTest, ScanMissingModaliasTest, TestSize.Level1)
+{
+    TempDir tempDir;
+    if (!tempDir.Valid()) {
+        GTEST_SKIP() << "cannot create temp dir";
+    }
+    std::string devicesRoot = tempDir.Path() + "/devices";
+    ASSERT_TRUE(MakeDir(devicesRoot));
+    std::string devicePath = devicesRoot + "/0000:01:00.0";
+    ASSERT_TRUE(MakeDir(devicePath));
+    WriteTextFile(devicePath + "/vendor", "0x10EC");
+    WriteTextFile(devicePath + "/device", "0x8168");
+
+    PcieSysfsScanner scanner(tempDir.Path());
+    std::vector<PcieDeviceInfo> devices;
+    int32_t ret = scanner.Scan(devices);
+    EXPECT_EQ(ret, HDF_SUCCESS);
+    ASSERT_EQ(devices.size(), 1u);
+    EXPECT_FALSE(devices[0].isModaliasValid);
+    EXPECT_EQ(devices[0].vendorId, "0x10EC");
+    EXPECT_EQ(devices[0].deviceId, "0x8168");
+    EXPECT_TRUE(devices[0].modalias.empty());
+}
+
+HWTEST_F(PcieSysfsScannerTest, ScanSkipNonDirTest, TestSize.Level1)
+{
+    TempDir tempDir;
+    if (!tempDir.Valid()) {
+        GTEST_SKIP() << "cannot create temp dir";
+    }
+    std::string devicesRoot = tempDir.Path() + "/devices";
+    ASSERT_TRUE(MakeDir(devicesRoot));
+    WriteTextFile(devicesRoot + "/not_a_dir", "junk");
+    std::string devicePath = devicesRoot + "/0000:01:00.0";
+    BuildDevice(devicePath, "0x10EC", "0x8168", "0x020000", "pci:v000010ECd00008168");
+
+    PcieSysfsScanner scanner(tempDir.Path());
+    std::vector<PcieDeviceInfo> devices;
+    int32_t ret = scanner.Scan(devices);
+    EXPECT_EQ(ret, HDF_SUCCESS);
+    ASSERT_EQ(devices.size(), 1u);
+    EXPECT_EQ(devices[0].boardId, "0000:01:00.0");
+}
+
+HWTEST_F(PcieSysfsScannerTest, ScanTrimWhitespaceTest, TestSize.Level1)
+{
+    TempDir tempDir;
+    if (!tempDir.Valid()) {
+        GTEST_SKIP() << "cannot create temp dir";
+    }
+    std::string devicesRoot = tempDir.Path() + "/devices";
+    ASSERT_TRUE(MakeDir(devicesRoot));
+    std::string devicePath = devicesRoot + "/0000:01:00.0";
+    ASSERT_TRUE(MakeDir(devicePath));
+    WriteTextFile(devicePath + "/vendor", " 0x10EC \n");
+    WriteTextFile(devicePath + "/device", "\t0x8168\n");
+    WriteTextFile(devicePath + "/class", "0x020000");
+    WriteTextFile(devicePath + "/modalias", "pci:v000010ECd00008168");
+
+    PcieSysfsScanner scanner(tempDir.Path());
+    std::vector<PcieDeviceInfo> devices;
+    int32_t ret = scanner.Scan(devices);
+    EXPECT_EQ(ret, HDF_SUCCESS);
+    ASSERT_EQ(devices.size(), 1u);
+    EXPECT_EQ(devices[0].vendorId, "0x10EC");
+    EXPECT_EQ(devices[0].deviceId, "0x8168");
+}
+
 } // namespace Driver
 } // namespace Pcie
 } // namespace HDI

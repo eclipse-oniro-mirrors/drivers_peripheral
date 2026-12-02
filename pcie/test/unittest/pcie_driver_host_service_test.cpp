@@ -116,6 +116,28 @@ HWTEST_F(PcieDriverHostServiceTest, MapKernelErrnoToLoadStatusTest, TestSize.Lev
     EXPECT_EQ(MapKernelErrnoToLoadStatus(9999), PcieDriverLoadStatus::LOAD_UNKNOWN);
 }
 
+HWTEST_F(PcieDriverHostServiceTest, MapKernelErrnoToLoadStatusConditionalTest, TestSize.Level1)
+{
+#if defined(EBADFD) && EBADFD != EBADF
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(EBADFD), PcieDriverLoadStatus::LOAD_INVALID_FILE_DESCRIPTOR);
+#endif
+#ifdef ENOKEY
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(ENOKEY), PcieDriverLoadStatus::LOAD_SIGNING_KEY_MISSING);
+#endif
+#ifdef EKEYREJECTED
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(EKEYREJECTED), PcieDriverLoadStatus::LOAD_SIGNATURE_REJECTED);
+#endif
+#ifdef EKEYEXPIRED
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(EKEYEXPIRED), PcieDriverLoadStatus::LOAD_SIGNING_KEY_EXPIRED);
+#endif
+#ifdef EKEYREVOKED
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(EKEYREVOKED), PcieDriverLoadStatus::LOAD_SIGNING_KEY_REVOKED);
+#endif
+#ifdef EBADMSG
+    EXPECT_EQ(MapKernelErrnoToLoadStatus(EBADMSG), PcieDriverLoadStatus::LOAD_INVALID_DATA);
+#endif
+}
+
 HWTEST_F(PcieDriverHostServiceTest, SetFinitModuleResultSuccessTest, TestSize.Level1)
 {
     PcieDriverLoadResult loadResult;
@@ -200,6 +222,23 @@ HWTEST_F(PcieDriverHostServiceTest, StartEdmSaLoadFailedTest, TestSize.Level1)
     PcieDriverHostDeps deps;
     deps.isEdmSaAvailable = []() { return false; };
     deps.loadEdmSaAndWait = []() { return false; };
+    PcieSysfsScanner scanner(tempDir.Path());
+    PcieDriverHostService service(scanner, deps);
+    EXPECT_FALSE(service.StartEdmSaForPcieDevices());
+}
+
+HWTEST_F(PcieDriverHostServiceTest, StartEdmSaLoadCallbackMissingTest, TestSize.Level1)
+{
+    TempDir tempDir;
+    if (!tempDir.Valid()) {
+        GTEST_SKIP() << "cannot create temp dir";
+    }
+    std::string devicesRoot = tempDir.Path() + "/devices";
+    ASSERT_TRUE(MakeDir(devicesRoot));
+    ASSERT_TRUE(MakeDir(devicesRoot + "/0000:01:00.0"));
+
+    PcieDriverHostDeps deps;
+    deps.isEdmSaAvailable = []() { return false; };
     PcieSysfsScanner scanner(tempDir.Path());
     PcieDriverHostService service(scanner, deps);
     EXPECT_FALSE(service.StartEdmSaForPcieDevices());
