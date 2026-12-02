@@ -22,5 +22,6 @@ group("hdf_test_pcie") {
     "fuzztest/pciesysfsscanner_fuzzer:hdf_fuzztest_pciesysfsscanner",
     "fuzztest/pciedriverhostservice_fuzzer:hdf_fuzztest_pciedriverhostservice",
     "unittest:hdf_unittest_pcie",
+    "unittest:hdf_unittest_pcie_interface",
   ]
 }

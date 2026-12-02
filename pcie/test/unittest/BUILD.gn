@@ -54,6 +54,47 @@ ohos_unittest("pcie_unittest") {
   ]
 }
 
+ohos_unittest("pcie_interface_test") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "../common",
+    "../../ddk_service/include",
+    "../../driver_service/include",
+  ]
+
+  sources = [
+    "pcie_interface_test.cpp",
+    "../../ddk_service/src/pcie_ddk_service.cpp",
+    "../../driver_service/src/pcie_sysfs_scanner.cpp",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_pcie:libpcie_interface_stub_1.0",
+    "googletest:gtest_main",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsigned-char",
+    "-fno-common",
+    "-fno-strict-aliasing",
+  ]
+}
+
+group("hdf_unittest_pcie_interface") {
+  testonly = true
+  deps = [ ":pcie_interface_test" ]
+}
+
 group("hdf_unittest_pcie") {
   testonly = true
   deps = [ ":pcie_unittest" ]
