@@ -34,6 +34,13 @@ namespace Pcie {
 namespace Driver {
 namespace {
 constexpr size_t MAX_FUZZ_REQUEST_COUNT = 16;
+constexpr size_t FUZZ_MAX_BOARD_ID_LEN = 16;
+constexpr size_t FUZZ_MAX_DRIVER_PATH_LEN = 32;
+constexpr size_t FUZZ_MAX_MODULE_NAME_LEN = 16;
+constexpr size_t FUZZ_MAX_OPTIONS_LEN = 16;
+constexpr int32_t FUZZ_RESOLVE_STATUS_MAX = 2;
+constexpr int32_t FUZZ_MAX_ERRNO = 100;
+constexpr uint8_t FUZZ_SCAN_MODE_MAX = 2;
 }
 
 static std::vector<PcieDriverLoadItem> BuildLoadRequests(FuzzedDataProvider &provider)
@@ -43,10 +50,10 @@ static std::vector<PcieDriverLoadItem> BuildLoadRequests(FuzzedDataProvider &pro
     requests.reserve(count);
     for (size_t index = 0; index < count; ++index) {
         PcieDriverLoadItem item;
-        item.driverIdentity.boardId = provider.ConsumeRandomLengthString(16);
-        item.driverIdentity.driverPath = provider.ConsumeRandomLengthString(32);
-        item.driverIdentity.moduleName = provider.ConsumeRandomLengthString(16);
-        item.options = provider.ConsumeRandomLengthString(16);
+        item.driverIdentity.boardId = provider.ConsumeRandomLengthString(FUZZ_MAX_BOARD_ID_LEN);
+        item.driverIdentity.driverPath = provider.ConsumeRandomLengthString(FUZZ_MAX_DRIVER_PATH_LEN);
+        item.driverIdentity.moduleName = provider.ConsumeRandomLengthString(FUZZ_MAX_MODULE_NAME_LEN);
+        item.options = provider.ConsumeRandomLengthString(FUZZ_MAX_OPTIONS_LEN);
         requests.push_back(std::move(item));
     }
     return requests;
@@ -65,7 +72,7 @@ static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         int32_t &driverFd, struct stat &, int32_t &resolveErrorCode) {
         resolvedDriverPath = driverPath;
         driverFd = 0;
-        int32_t status = provider.ConsumeIntegralInRange<int32_t>(0, 2);
+        int32_t status = provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_RESOLVE_STATUS_MAX);
         if (status == 0) {
             resolveErrorCode = 0;
             return static_cast<int32_t>(HDF_SUCCESS);
@@ -74,24 +81,24 @@ static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
             resolveErrorCode = 0;
             return static_cast<int32_t>(HDF_ERR_INVALID_PARAM);
         }
-        resolveErrorCode = provider.ConsumeIntegralInRange<int32_t>(1, 100);
+        resolveErrorCode = provider.ConsumeIntegralInRange<int32_t>(1, FUZZ_MAX_ERRNO);
         return static_cast<int32_t>(HDF_FAILURE);
     };
     deps.finitModule = [&provider](int32_t, const std::string &) {
         int32_t result = provider.ConsumeIntegralInRange<int32_t>(0, 1);
-        errno = provider.ConsumeIntegralInRange<int32_t>(1, 100);
+        errno = provider.ConsumeIntegralInRange<int32_t>(1, FUZZ_MAX_ERRNO);
         return result;
     };
 
     // A sysfs root driven by fuzz: nonexistent vs empty vs populated with one device.
     std::string sysfsRoot = "/definitely/not/exist/pcie";
     PcieFuzzTempDir tempDir;
-    uint8_t scanMode = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+    uint8_t scanMode = provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_SCAN_MODE_MAX);
     if (scanMode != 0 && tempDir.Valid()) {
         std::string devicesRoot = tempDir.Path() + "/devices";
         if (MakeDir(devicesRoot)) {
             sysfsRoot = tempDir.Path();
-            if (scanMode == 2) {
+            if (scanMode == FUZZ_SCAN_MODE_MAX) {
                 (void)MakeDir(devicesRoot + "/0000:00:00.0");
             }
         }

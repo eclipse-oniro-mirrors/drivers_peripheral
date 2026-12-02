@@ -32,6 +32,10 @@ namespace Pcie {
 namespace Driver {
 namespace {
 constexpr size_t MAX_FUZZ_DEVICE_COUNT = 4;
+constexpr size_t FUZZ_MAX_VENDOR_ID_LEN = 8;
+constexpr size_t FUZZ_MAX_DEVICE_ID_LEN = 8;
+constexpr size_t FUZZ_MAX_CLASS_CODE_LEN = 8;
+constexpr size_t FUZZ_MAX_MODALIAS_LEN = 32;
 }
 
 static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
@@ -62,10 +66,10 @@ static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         if (!MakeDir(devicePath)) {
             continue;
         }
-        WriteTextFile(devicePath + "/vendor", provider.ConsumeRandomLengthString(8));
-        WriteTextFile(devicePath + "/device", provider.ConsumeRandomLengthString(8));
-        WriteTextFile(devicePath + "/class", provider.ConsumeRandomLengthString(8));
-        WriteTextFile(devicePath + "/modalias", provider.ConsumeRandomLengthString(32));
+        WriteTextFile(devicePath + "/vendor", provider.ConsumeRandomLengthString(FUZZ_MAX_VENDOR_ID_LEN));
+        WriteTextFile(devicePath + "/device", provider.ConsumeRandomLengthString(FUZZ_MAX_DEVICE_ID_LEN));
+        WriteTextFile(devicePath + "/class", provider.ConsumeRandomLengthString(FUZZ_MAX_CLASS_CODE_LEN));
+        WriteTextFile(devicePath + "/modalias", provider.ConsumeRandomLengthString(FUZZ_MAX_MODALIAS_LEN));
         if (provider.ConsumeBool()) {
             std::string driverTarget = devicePath + "/driver_target";
             if (MakeDir(driverTarget)) {

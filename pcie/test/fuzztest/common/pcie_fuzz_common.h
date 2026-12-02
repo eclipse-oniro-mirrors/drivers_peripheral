@@ -17,10 +17,11 @@
 #define PCIE_FUZZ_COMMON_H
 
 #include <cstdlib>
-#include <dirent.h>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 
 namespace OHOS {
@@ -30,26 +31,8 @@ namespace Driver {
 
 inline void RemoveTree(const std::string &path)
 {
-    DIR *dir = opendir(path.c_str());
-    if (dir == nullptr) {
-        return;
-    }
-    struct dirent *entry = nullptr;
-    while ((entry = readdir(dir)) != nullptr) {
-        std::string name = entry->d_name;
-        if (name == "." || name == "..") {
-            continue;
-        }
-        std::string child = path + "/" + name;
-        struct stat st;
-        if (lstat(child.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
-            RemoveTree(child);
-        } else {
-            unlink(child.c_str());
-        }
-    }
-    closedir(dir);
-    rmdir(path.c_str());
+    std::error_code errorCode;
+    std::filesystem::remove_all(path, errorCode);
 }
 
 // Creates a unique writable temp directory so fuzzers can synthesize a sysfs tree.
@@ -91,7 +74,7 @@ private:
 
 inline bool MakeDir(const std::string &path)
 {
-    return mkdir(path.c_str(), 0700) == 0;
+    return mkdir(path.c_str(), S_IRWXU) == 0;
 }
 
 inline void WriteTextFile(const std::string &path, const std::string &content)

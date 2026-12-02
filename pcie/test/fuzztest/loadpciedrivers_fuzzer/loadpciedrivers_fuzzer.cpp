@@ -34,6 +34,9 @@ namespace {
 constexpr size_t MAX_FUZZ_REQUEST_COUNT = 80; // upper bound exceeds 64 to cover the limit branch.
 constexpr size_t OPTIONS_LIMIT = 4096;
 constexpr size_t MAX_OVERSIZED_OPTIONS = 5000;
+constexpr size_t FUZZ_MAX_BOARD_ID_LEN = 16;
+constexpr size_t FUZZ_MAX_DRIVER_PATH_LEN = 32;
+constexpr size_t FUZZ_MAX_MODULE_NAME_LEN = 16;
 }
 
 static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
@@ -44,9 +47,9 @@ static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     loadRequests.reserve(requestCount);
     for (size_t index = 0; index < requestCount; ++index) {
         PcieDriverLoadItem item;
-        item.driverIdentity.boardId = provider.ConsumeRandomLengthString(16);
-        item.driverIdentity.driverPath = provider.ConsumeRandomLengthString(32);
-        item.driverIdentity.moduleName = provider.ConsumeRandomLengthString(16);
+        item.driverIdentity.boardId = provider.ConsumeRandomLengthString(FUZZ_MAX_BOARD_ID_LEN);
+        item.driverIdentity.driverPath = provider.ConsumeRandomLengthString(FUZZ_MAX_DRIVER_PATH_LEN);
+        item.driverIdentity.moduleName = provider.ConsumeRandomLengthString(FUZZ_MAX_MODULE_NAME_LEN);
         size_t optionsLength = 0;
         if (provider.ConsumeBool()) {
             optionsLength = provider.ConsumeIntegralInRange<size_t>(OPTIONS_LIMIT + 1, MAX_OVERSIZED_OPTIONS);

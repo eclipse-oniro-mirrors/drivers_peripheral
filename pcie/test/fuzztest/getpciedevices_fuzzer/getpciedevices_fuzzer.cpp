@@ -32,6 +32,13 @@ namespace Pcie {
 namespace V1_0 {
 namespace {
 constexpr size_t MAX_FUZZ_DEVICE_COUNT = 8;
+constexpr size_t FUZZ_MAX_BOARD_ID_LEN = 16;
+constexpr size_t FUZZ_MAX_SYSFS_PATH_LEN = 32;
+constexpr size_t FUZZ_MAX_VENDOR_ID_LEN = 8;
+constexpr size_t FUZZ_MAX_DEVICE_ID_LEN = 8;
+constexpr size_t FUZZ_MAX_CLASS_CODE_LEN = 8;
+constexpr size_t FUZZ_MAX_MODALIAS_LEN = 32;
+constexpr size_t FUZZ_MAX_BOUND_DRIVER_LEN = 8;
 }
 
 static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
@@ -48,14 +55,14 @@ static bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         size_t deviceCount = provider.ConsumeIntegralInRange<size_t>(0, MAX_FUZZ_DEVICE_COUNT);
         for (size_t index = 0; index < deviceCount; ++index) {
             OHOS::HDI::Pcie::Driver::PcieDeviceInfo device;
-            device.boardId = provider.ConsumeRandomLengthString(16);
-            device.sysfsPath = provider.ConsumeRandomLengthString(32);
-            device.vendorId = provider.ConsumeRandomLengthString(8);
-            device.deviceId = provider.ConsumeRandomLengthString(8);
-            device.classCode = provider.ConsumeRandomLengthString(8);
-            device.modalias = provider.ConsumeRandomLengthString(32);
+            device.boardId = provider.ConsumeRandomLengthString(FUZZ_MAX_BOARD_ID_LEN);
+            device.sysfsPath = provider.ConsumeRandomLengthString(FUZZ_MAX_SYSFS_PATH_LEN);
+            device.vendorId = provider.ConsumeRandomLengthString(FUZZ_MAX_VENDOR_ID_LEN);
+            device.deviceId = provider.ConsumeRandomLengthString(FUZZ_MAX_DEVICE_ID_LEN);
+            device.classCode = provider.ConsumeRandomLengthString(FUZZ_MAX_CLASS_CODE_LEN);
+            device.modalias = provider.ConsumeRandomLengthString(FUZZ_MAX_MODALIAS_LEN);
             device.isModaliasValid = provider.ConsumeBool();
-            device.boundDriver = provider.ConsumeRandomLengthString(8);
+            device.boundDriver = provider.ConsumeRandomLengthString(FUZZ_MAX_BOUND_DRIVER_LEN);
             devices.push_back(std::move(device));
         }
         return static_cast<int32_t>(HDF_SUCCESS);
