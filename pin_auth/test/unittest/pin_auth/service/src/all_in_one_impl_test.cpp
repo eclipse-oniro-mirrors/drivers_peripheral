@@ -77,10 +77,10 @@ HWTEST_F(AllInOneImplTest, Hdi_is_nullptr_test, TestSize.Level1)
     uint32_t pinLength = 0;
     std::vector<uint8_t> pinData(32, 1);
     int32_t resultCode = 0;
-    result = impl->SetData(scheduleId, authSubType, pinData, pinLength, resultCode);
+    result = impl->SetData(scheduleId, authSubType, { { pinData } }, pinLength, resultCode);
     EXPECT_EQ(result, HDF_FAILURE);
 
-    result = impl->Delete(templateId);
+    result = impl->Delete(templateId, {});
     EXPECT_EQ(result, HDF_FAILURE);
 
     result = impl->Cancel(scheduleId);
@@ -136,10 +136,10 @@ HWTEST_F(AllInOneImplTest, Hdi_is_not_nullptr_test, TestSize.Level1)
     int32_t resultCode = 0;
     uint32_t pinLength = 0;
     std::vector<uint8_t> pinData(32, 1);
-    result = impl->SetData(scheduleId, authSubType, pinData, pinLength, resultCode);
+    result = impl->SetData(scheduleId, authSubType, { { pinData } }, pinLength, resultCode);
     EXPECT_EQ(result, HDF_FAILURE);
 
-    result = impl->Delete(templateId);
+    result = impl->Delete(templateId, {});
     EXPECT_EQ(result, HDF_FAILURE);
 
     result = impl->Cancel(scheduleId);
