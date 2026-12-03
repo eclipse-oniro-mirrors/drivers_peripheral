@@ -111,7 +111,6 @@ void SimSeVendorAdaptions::InitFunc()
         loader_ = std::make_unique<DynamicLoad>(LIB_NAME);
         HDF_LOGE("SimSeVendorAdaptions::InitFunc enter %{public}s!", LIB_NAME);
         if (!loader_->LoadLib()) {
-            g_initFuncFlag.store(true, std::memory_order_release);
             return;
         }
     }
