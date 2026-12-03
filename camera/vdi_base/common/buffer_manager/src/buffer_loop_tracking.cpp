@@ -359,27 +359,19 @@ void BufferLoopTracking::AddTrackingNode(const int32_t trackingId, const std::st
 
 std::shared_ptr<BufferTrackingMessage> BufferLoopTracking::ReceiveMessage()
 {
-    if (messageQueue_.empty()) {
-        std::unique_lock<std::mutex> l(messageLock_);
-        if (messageQueue_.empty()) {
-            cv_.wait(l, [this] { return !(running_.load() && messageQueue_.empty()); });
-        }
-    }
+    std::unique_lock<std::mutex> l(messageLock_);
+    cv_.wait(l, [this] { return !running_.load() || !messageQueue_.empty(); });
 
     if (!running_.load()) {
         return nullptr;
     }
 
-    std::shared_ptr<BufferTrackingMessage> message = nullptr;
-    if (!messageQueue_.empty()) {
-        std::unique_lock<std::mutex> l(messageLock_);
-        if (!messageQueue_.empty()) {
-            message = messageQueue_.front();
-            messageQueue_.pop_front();
-            return message;
-        }
+    if (messageQueue_.empty()) {
+        return nullptr;
     }
 
+    auto message = messageQueue_.front();
+    messageQueue_.pop_front();
     return message;
 }
 
@@ -425,6 +417,7 @@ void BufferLoopTracking::HandleMessage()
 
 void BufferLoopTracking::StartTracking()
 {
+    running_ = true;
     handler_ = std::make_unique<std::thread>([this] {
         prctl(PR_SET_NAME, "buffertracking");
         do {
@@ -432,9 +425,9 @@ void BufferLoopTracking::StartTracking()
         } while (running_.load() == true);
     });
     if (handler_ == nullptr) {
+        running_ = false;
         return;
     }
-    running_ = true;
     return;
 }
 

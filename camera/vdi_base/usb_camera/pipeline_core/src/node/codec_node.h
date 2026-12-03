@@ -15,6 +15,7 @@
 #define HOS_CAMERA_RKCODEC_NODE_H
 
 #include <vector>
+#include <atomic>
 #include <condition_variable>
 #include <ctime>
 #include "device_manager_adapter.h"
@@ -51,8 +52,8 @@ private:
 
     void Yuv422ToJpeg(std::shared_ptr<IBuffer>& buffer);
 
-    uint32_t jpegRotation_;
-    uint32_t jpegQuality_;
+    std::atomic<uint32_t> jpegRotation_;
+    std::atomic<uint32_t> jpegQuality_;
 };
 } // namespace OHOS::Camera
 #endif

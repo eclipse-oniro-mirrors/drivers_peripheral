@@ -29,8 +29,8 @@ CodecNode::CodecNode(const std::string& name, const std::string& type, const std
     : NodeBase(name, type, cameraId)
 {
     CAMERA_LOGV("CodecNode::CodecNode, %{public}s enter, type(%{public}s)\n", name_.c_str(), type_.c_str());
-    jpegRotation_ = static_cast<uint32_t>(JXFORM_ROT_270);
-    jpegQuality_ = 100; // 100:jpeg quality
+    jpegRotation_.store(static_cast<uint32_t>(JXFORM_ROT_270), std::memory_order_relaxed);
+    jpegQuality_.store(100, std::memory_order_relaxed); // 100:jpeg quality
 }
 
 CodecNode::~CodecNode()
@@ -122,7 +122,7 @@ RetCode CodecNode::ConfigJpegOrientation(common_metadata_header_t* data)
     } else {
         jxRotation = JXFORM_ROT_270;
     }
-    jpegRotation_ = static_cast<uint32_t>(jxRotation);
+    jpegRotation_.store(static_cast<uint32_t>(jxRotation), std::memory_order_relaxed);
     return RC_OK;
 }
 
@@ -141,13 +141,13 @@ RetCode CodecNode::ConfigJpegQuality(common_metadata_header_t* data)
 
     CAMERA_LOGI("OHOS_JPEG_QUALITY is = %{public}d", static_cast<int>(entry.data.u8[0]));
     if (*entry.data.i32 == OHOS_CAMERA_JPEG_LEVEL_LOW) {
-        jpegQuality_ = lowQualityJpeg;
+        jpegQuality_.store(lowQualityJpeg, std::memory_order_relaxed);
     } else if (*entry.data.i32 == OHOS_CAMERA_JPEG_LEVEL_MIDDLE) {
-        jpegQuality_ = middleQualityJpeg;
+        jpegQuality_.store(middleQualityJpeg, std::memory_order_relaxed);
     } else if (*entry.data.i32 == OHOS_CAMERA_JPEG_LEVEL_HIGH) {
-        jpegQuality_ = highQualityJpeg;
+        jpegQuality_.store(highQualityJpeg, std::memory_order_relaxed);
     } else {
-        jpegQuality_ = highQualityJpeg;
+        jpegQuality_.store(highQualityJpeg, std::memory_order_relaxed);
     }
     return RC_OK;
 }
@@ -195,8 +195,9 @@ void CodecNode::EncodeJpegToMemory(const ImageData& imageData, JpegData jpegData
     cInfo.in_color_space = JCS_RGB;
 
     jpeg_set_defaults(&cInfo);
-    CAMERA_LOGI("CodecNode::EncodeJpegToMemory jpegQuality_ is = %{public}d", jpegQuality_);
-    jpeg_set_quality(&cInfo, jpegQuality_, TRUE);
+    uint32_t quality = jpegQuality_.load(std::memory_order_relaxed);
+    CAMERA_LOGI("CodecNode::EncodeJpegToMemory jpegQuality_ is = %{public}d", quality);
+    jpeg_set_quality(&cInfo, quality, TRUE);
     jpeg_mem_dest(&cInfo, jpegBuf, jpegSize);
     jpeg_start_compress(&cInfo, TRUE);
 
@@ -221,7 +222,8 @@ void CodecNode::EncodeJpegToMemory(const ImageData& imageData, JpegData jpegData
     size_t rotJpgSize = 0;
     uint8_t* rotJpgBuf = nullptr;
     /* rotate image */
-    RotJpegImg(*jpegBuf, *jpegSize, &rotJpgBuf, &rotJpgSize, static_cast<JXFORM_CODE>(jpegRotation_));
+    uint32_t rotation = jpegRotation_.load(std::memory_order_relaxed);
+    RotJpegImg(*jpegBuf, *jpegSize, &rotJpgBuf, &rotJpgSize, static_cast<JXFORM_CODE>(rotation));
     if (rotJpgBuf != nullptr && rotJpgSize != 0) {
         free(*jpegBuf);
         *jpegBuf = rotJpgBuf;
