@@ -53,10 +53,8 @@ struct CommandOpt {
     std::optional<int32_t> targetQp; // 目标量化参数，可选
     std::optional<ColorAspects> colorAspects; // 色彩属性，可选
     std::optional<bool> enableUnbindInput = false; // 编码器是否使能动态unbind input buffer
-    std::optional<bool> encEnableInputBindByUse = false; // 编码器是否使能inputbuffer bind by use
-    std::optional<bool> encEnableOutputBindByUse = false; // 编码器是否使能outputbuffer bind by use
-    std::optional<bool> decEnableInputBindByUse = false; // 解码器是否使能inputbuffer bind by use
-    std::optional<bool> decEnableOutputBindByUse = false; // 解码器是否使能outputbuffer bind by use
+    std::optional<bool> enableInputBindByUse = false; // 是否使能inputbuffer bind by use
+    std::optional<bool> enableOutputBindByUse = false; // 是否使能outputbuffer bind by use
     std::optional<bool> decOutputLinear = false; // 解码器是否使能linear输出
 
     // decoder only
