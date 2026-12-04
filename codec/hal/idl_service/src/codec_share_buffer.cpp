@@ -42,10 +42,8 @@ sptr<ICodecBuffer> CodecShareBuffer::UseBuffer(OMX_HANDLETYPE comp, uint32_t por
     CHECK_AND_RETURN_RET_LOG(mapd, nullptr, "MapReadAndWriteAshmem failed");
 
     OMX_U8 *va = reinterpret_cast<OMX_U8 *>(const_cast<void*>(shMem->ReadFromAshmem(size, 0)));
-    OMXBufferAppPrivateData priv{};
-    priv.type = doCopy ? ALLOCATE_VA : USE_VA;
-    int32_t err = doCopy ? OMX_AllocateBuffer(comp, &header, portIndex, &priv, size) :
-                           OMX_UseBuffer(comp, &header, portIndex, &priv, size, va);
+    int32_t err = doCopy ? OMX_AllocateBuffer(comp, &header, portIndex, nullptr, size) :
+                           OMX_UseBuffer(comp, &header, portIndex, nullptr, size, va);
     if (err != OMX_ErrorNone) {
         CODEC_LOGE("OMX_AllocateBuffer or OMX_UseBuffer ret = [%{public}x]", err);
         return nullptr;
@@ -70,9 +68,7 @@ OHOS::sptr<ICodecBuffer> CodecShareBuffer::AllocateBuffer(OMX_HANDLETYPE comp, u
     bool mapd = shMem->MapReadAndWriteAshmem();
     CHECK_AND_RETURN_RET_LOG(mapd, nullptr, "MapReadAndWriteAshmem failed");
 
-    OMXBufferAppPrivateData priv{};
-    priv.type = ALLOCATE_VA;
-    int32_t err = OMX_AllocateBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen);
+    int32_t err = OMX_AllocateBuffer(comp, &header, portIndex, nullptr, codecBuffer.allocLen);
     if (err != OMX_ErrorNone) {
         CODEC_LOGE("OMX_AllocateBuffer error, err = %{public}x", err);
         return nullptr;
