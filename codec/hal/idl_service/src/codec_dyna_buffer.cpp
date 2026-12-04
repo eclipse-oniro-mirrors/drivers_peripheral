@@ -31,9 +31,7 @@ sptr<ICodecBuffer> CodecDynaBuffer::UseBuffer(OMX_HANDLETYPE comp, uint32_t port
 
     codecBuffer.allocLen = sizeof(DynamicBuffer);
     std::shared_ptr<DynamicBuffer> dynamic = std::make_shared<DynamicBuffer>();
-    OMXBufferAppPrivateData priv{};
-    priv.type = USE_DYNAMIC_HANDLE;
-    int32_t err = OMX_UseBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen,
+    int32_t err = OMX_UseBuffer(comp, &header, portIndex, nullptr, codecBuffer.allocLen,
         reinterpret_cast<OMX_U8 *>(dynamic.get()));
     if (err != OMX_ErrorNone) {
         CODEC_LOGE("OMX_UseBuffer ret = [%{public}x]", err);
@@ -48,7 +46,6 @@ sptr<ICodecBuffer> CodecDynaBuffer::UseBuffer(OMX_HANDLETYPE comp, uint32_t port
 
 int32_t CodecDynaBuffer::FillThisBuffer(OmxCodecBuffer &codecBuffer)
 {
-    codecBuffer.offset = 0;  // 描述符不允许偏移
     if (buffer_ == nullptr && codecBuffer.bufferhandle != nullptr) {
         BufferHandle* handle = codecBuffer.bufferhandle->GetBufferHandle();
         if (handle != nullptr) {
@@ -68,13 +65,12 @@ int32_t CodecDynaBuffer::FillThisBuffer(OmxCodecBuffer &codecBuffer)
 
 int32_t CodecDynaBuffer::EmptyThisBuffer(OmxCodecBuffer &codecBuffer)
 {
-    codecBuffer.filledLen = sizeof(DynamicBuffer);  // 描述符长度，不接受伪造（必须无条件强制）
-    codecBuffer.offset = 0;                         // 描述符不允许偏移
     if (codecBuffer.bufferhandle != nullptr) {
         BufferHandle* handle = codecBuffer.bufferhandle->GetBufferHandle();
         if (handle != nullptr) {
             buffer_ = codecBuffer.bufferhandle;
-            dynaBuffer_->bufferHandle = handle;  // 更新粘性 handle
+            dynaBuffer_->bufferHandle = handle;
+            codecBuffer.filledLen = sizeof(DynamicBuffer);
         }
     }
 

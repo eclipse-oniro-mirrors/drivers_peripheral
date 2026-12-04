@@ -35,8 +35,10 @@ sptr<ICodecBuffer> CodecDMABuffer::UseBuffer(OMX_HANDLETYPE comp, uint32_t portI
 
     std::shared_ptr<UniqueFd> dmaFd = codecBuffer.fd;
     OMXBufferAppPrivateData priv{};
-    priv.type = USE_DMA_FD;
     int fd = codecBuffer.fd->Get();
+    priv.fd = codecBuffer.fd->Get();
+    priv.sizeOfParam = static_cast<uint32_t>(codecBuffer.alongParam.size());
+    priv.param = static_cast<void *>(codecBuffer.alongParam.data());
     int32_t err = OMX_UseBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen,
         reinterpret_cast<OMX_U8 *>(&fd));
     if (err != OMX_ErrorNone) {
@@ -58,7 +60,6 @@ sptr<ICodecBuffer> CodecDMABuffer::AllocateBuffer(OMX_HANDLETYPE comp, uint32_t 
     CHECK_AND_RETURN_RET_LOG(codecBuffer.allocLen > 0, nullptr, "invalid allocLen");
 
     OMXBufferAppPrivateData priv{};
-    priv.type = ALLOCATE_DMA_FD;
     int32_t err = OMX_AllocateBuffer(comp, &header, portIndex, &priv, codecBuffer.allocLen);
     if (err != OMX_ErrorNone) {
         CODEC_LOGE("OMX_AllocateBuffer error, err = %{public}x", err);
