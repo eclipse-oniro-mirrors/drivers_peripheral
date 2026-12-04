@@ -1,0 +1,15 @@
+{
+    "description": "Config for AudioOnlineMusicPlayback0002",
+    "environment": [
+      {
+        "type": "device",
+        "label": "phone"
+      }
+    ],
+    "driver": {
+      "type": "DeviceTest",
+      "py_file": [
+        "audio_online_music_playback_0002.py"
+      ]
+    }
+  }
