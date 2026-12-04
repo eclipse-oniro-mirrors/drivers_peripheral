@@ -50,10 +50,8 @@ enum ShortOption {
     OPT_COLOR_ASPECTS,
     OPT_RESTART_AFTER_EOS,
     OPT_DYN_UNBIND_INPUT,
-    OPT_ENC_INPUT_BIND_BYUSE,
-    OPT_ENC_OUTPUT_BIND_BYUSE,
-    OPT_DEC_INPUT_BIND_BYUSE,
-    OPT_DEC_OUTPUT_BIND_BYUSE,
+    OPT_INPUT_BIND_BYUSE,
+    OPT_OUTPUT_BIND_BYUSE,
     OPT_DEC_OUTPUT_ENABLE_LINEAR,
 };
 
@@ -82,10 +80,8 @@ static struct option g_longOptions[] = {
     {"colorAspects",       required_argument,  nullptr, OPT_COLOR_ASPECTS},
     {"restartAfterEos",    required_argument,  nullptr, OPT_RESTART_AFTER_EOS},
     {"dynUnBindInput",     required_argument,  nullptr, OPT_DYN_UNBIND_INPUT},
-    {"encInputBindByUse",  required_argument,  nullptr, OPT_ENC_INPUT_BIND_BYUSE},
-    {"encOutputBindByUse", required_argument,  nullptr, OPT_ENC_OUTPUT_BIND_BYUSE},
-    {"decInputBindByUse",  required_argument,  nullptr, OPT_DEC_INPUT_BIND_BYUSE},
-    {"decOutputBindByUse", required_argument,  nullptr, OPT_DEC_OUTPUT_BIND_BYUSE},
+    {"inputBindByUse",     required_argument,  nullptr, OPT_INPUT_BIND_BYUSE},
+    {"outputBindByUse",    required_argument,  nullptr, OPT_OUTPUT_BIND_BYUSE},
     {"decOutputLinear",    required_argument,  nullptr, OPT_DEC_OUTPUT_ENABLE_LINEAR},
     {nullptr,              no_argument,        nullptr, OPT_UNKONWN},
 };
@@ -125,14 +121,10 @@ void ShowUsage()
     cout << "--passthrough       :  " << "(optional) 0: ipc(default), 1: passthrough" << endl;
     cout << "--dynUnBindInput    :  "
          << "(optional for encoder) 0: not enable dyn unbind inputbuffer, 1: enable dyn unind inputbuffer" << endl;
-    cout << "--encInputBindByUse :  "
-         << "(optional for encoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
-    cout << "--encOutputBindByUse:  "
-         << "(optional for encoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
-    cout << "--decInputBindByUse :  "
-         << "(optional for decoder) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
-    cout << "--decOutputBindByUse:  "
-         << "(optional for decoder) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
+    cout << "--inputBindByUse    :  "
+         << "(optional) 0: not enable input buffer bindbyuse, 1: enable input buffer bind byuse" << endl;
+    cout << "--outputBindByUse   :  "
+         << "(optional) 0: not enable output buffer bindbyuse, 1: enable output buffer bind byuse" << endl;
     cout << "--decOutputLinear   :  "
          << "(optional for decoder) 0: not enable linear output, 1: enable linear output" << endl;
 }
@@ -229,17 +221,11 @@ CommandOpt Parse(int argc, char *argv[])
             case OPT_DYN_UNBIND_INPUT:
                 opt.enableUnbindInput = (stol(optarg) != 0);
                 break;
-            case OPT_ENC_INPUT_BIND_BYUSE:
-                opt.encEnableInputBindByUse = (stol(optarg) != 0);
+            case OPT_INPUT_BIND_BYUSE:
+                opt.enableInputBindByUse = (stol(optarg) != 0);
                 break;
-            case OPT_ENC_OUTPUT_BIND_BYUSE:
-                opt.encEnableOutputBindByUse = (stol(optarg) != 0);
-                break;
-            case OPT_DEC_INPUT_BIND_BYUSE:
-                opt.decEnableInputBindByUse = (stol(optarg) != 0);
-                break;
-            case OPT_DEC_OUTPUT_BIND_BYUSE:
-                opt.decEnableOutputBindByUse = (stol(optarg) != 0);
+            case OPT_OUTPUT_BIND_BYUSE:
+                opt.enableOutputBindByUse = (stol(optarg) != 0);
                 break;
             case OPT_DEC_OUTPUT_ENABLE_LINEAR:
                 opt.decOutputLinear = (stol(optarg) != 0);
@@ -344,11 +330,11 @@ void CommandOpt::PrintEncoderParams() const
     if (enableUnbindInput.has_value()) {
         cout << "enableUnbindInput: " << enableUnbindInput.value() << endl;
     }
-    if (encEnableInputBindByUse.has_value()) {
-        cout << "encEnableInputBindByUse: " << encEnableInputBindByUse.value() << endl;
+    if (enableInputBindByUse.has_value()) {
+        cout << "enableInputBindByUse: " << enableInputBindByUse.value() << endl;
     }
-    if (encEnableOutputBindByUse.has_value()) {
-        cout << "encEnableOutputBindByUse: " << encEnableOutputBindByUse.value() << endl;
+    if (enableOutputBindByUse.has_value()) {
+        cout << "enableOutputBindByUse: " << enableOutputBindByUse.value() << endl;
     }
 }
  
@@ -356,11 +342,11 @@ void CommandOpt::PrintDecoderParams() const
 {
     cout << "flushCnt:        " << flushCnt << endl;
     cout << "restartAfterEos: " << enableRestartAfterEos << endl;
-    if (decEnableInputBindByUse.has_value()) {
-        cout << "decEnableInputBindByUse: " << decEnableInputBindByUse.value() << endl;
+    if (enableInputBindByUse.has_value()) {
+        cout << "enableInputBindByUse: " << enableInputBindByUse.value() << endl;
     }
-    if (decEnableOutputBindByUse.has_value()) {
-        cout << "decEnableOutputBindByUse: " << decEnableOutputBindByUse.value() << endl;
+    if (enableOutputBindByUse.has_value()) {
+        cout << "enableOutputBindByUse: " << enableOutputBindByUse.value() << endl;
     }
     if (decOutputLinear.has_value()) {
         cout << "decOutputLinear: " << decOutputLinear.value() << endl;
