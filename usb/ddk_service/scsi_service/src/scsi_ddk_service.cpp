@@ -345,7 +345,7 @@ int32_t ScsiDdkService::ReadCapacity10(const ScsiPeripheralDevice& dev,
     }
 
     Request req;
-    uint8_t cdb[CDB_LENGTH_TEN];
+    uint8_t cdb[CDB_LENGTH_TEN] = {};
     cdb[0] = OPERATION_CODE_READCAPACITY10;
     SetUint32(cdb, TWO_BYTE, request.lbAddress);
     cdb[EIGHT_BYTE] = request.byte8;
@@ -488,7 +488,7 @@ int32_t ScsiDdkService::RequestSense(const ScsiPeripheralDevice& dev,
     }
 
     Request req;
-    unsigned char cdb[CDB_LENGTH_SIX];
+    unsigned char cdb[CDB_LENGTH_SIX] = {};
     cdb[0] = OPERATION_CODE_REQUEST_SENSE;
     cdb[ONE_BYTE] = request.byte1;
     cdb[FOUR_BYTE] = request.allocationLength;
