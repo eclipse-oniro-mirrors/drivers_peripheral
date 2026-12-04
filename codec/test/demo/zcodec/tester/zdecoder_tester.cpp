@@ -200,7 +200,7 @@ bool TestZDecoder::AllocateInputBuffer()
 {
     static constexpr uint32_t INPUT_BUFFER_CNT = 4;
     static constexpr uint32_t inputBufferCnt = 4;
-    if (opt_.decEnableInputBindByUse.has_value() && opt_.decEnableInputBindByUse.value()) {
+    if (opt_.enableInputBindByUse.has_value() && opt_.enableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse");
     }
@@ -229,7 +229,7 @@ bool TestZDecoder::AllocateInputBuffer()
 bool TestZDecoder::AllocateOutputBuffer()
 {
     // bind outputbuffer byalloc return directly
-    if (!(opt_.decEnableOutputBindByUse.has_value() && opt_.decEnableOutputBindByUse.value())) {
+    if (!(opt_.enableOutputBindByUse.has_value() && opt_.enableOutputBindByUse.value())) {
         return true;
     }
  
