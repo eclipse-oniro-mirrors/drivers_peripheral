@@ -131,7 +131,7 @@ int32_t TestZEncoder::ConfigureEncoder()
 int32_t TestZEncoder::AllocInputBuffers()
 {
     bool enableBindByUse = false;
-    if (mOpt.encEnableInputBindByUse.has_value() && mOpt.encEnableInputBindByUse.value()) {
+    if (mOpt.enableInputBindByUse.has_value() && mOpt.enableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse");
     }
@@ -151,7 +151,7 @@ int32_t TestZEncoder::AllocInputBuffers()
 int32_t TestZEncoder::AllocOutputBuffers()
 {
     // 只有使能输出bufferr bind byuse的时候才申请buffer, 否则encoder启动之后内部申请输出buffer
-    if (mOpt.encEnableOutputBindByUse.has_value() && mOpt.encEnableOutputBindByUse.value()) {
+    if (mOpt.enableOutputBindByUse.has_value() && mOpt.enableOutputBindByUse.value()) {
         CODEC_LOGI("enbale output buffer bind byuse");
         static constexpr uint32_t outputBufferCnt = 5;
         uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
@@ -497,7 +497,7 @@ void TestZEncoder::UnBindInputBufferRandomly()
 void TestZEncoder::InputLoop()
 {
     bool enableBindByUse = false;
-    if (mOpt.encEnableInputBindByUse.has_value() && mOpt.encEnableInputBindByUse.value()) {
+    if (mOpt.enableInputBindByUse.has_value() && mOpt.enableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse loop");
     }
