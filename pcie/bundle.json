@@ -38,6 +38,9 @@
             "sub_component": [
                 "//drivers/peripheral/pcie:pcie_entry"
             ],
+            "test": [
+                "//drivers/peripheral/pcie/test:hdf_test_pcie"
+            ],
             "inner_kits": []
         }
     }
