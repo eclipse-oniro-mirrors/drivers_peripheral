@@ -76,33 +76,51 @@ struct IAudioCaptureVdi *AudioGetVdiCaptureByIdVdi(uint32_t captureId)
     return priv->captureInfos[captureId].vdiCapture;
 }
 
-int32_t AudioCaptureFrameVdi(struct IAudioCapture *capture, int8_t *frame, uint32_t *frameLen, uint64_t *replyBytes)
+static struct IAudioCaptureVdi *AudioCaptureGetVdiCaptureLocked(struct IAudioCapture *capture,
+    uint32_t *captureIdOut, bool isWriteLock)
 {
-    SetThreadPriority();
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    CHECK_NULL_PTR_RETURN_VALUE(frame, HDF_ERR_INVALID_PARAM);
-    CHECK_NULL_PTR_RETURN_VALUE(frameLen, HDF_ERR_INVALID_PARAM);
-    CHECK_NULL_PTR_RETURN_VALUE(replyBytes, HDF_ERR_INVALID_PARAM);
-
+    if (capture == NULL) {
+        AUDIO_FUNC_LOGE("invalid param");
+        return NULL;
+    }
     struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
     uint32_t captureId = captureInfo->captureId;
     if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
         AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
+        return NULL;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
+    if (isWriteLock) {
+        pthread_rwlock_wrlock(&g_rwVdiCaptureLock[captureId]);
+    } else {
+        pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
+    }
     if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
         pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
         AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
+        return NULL;
     }
-
     struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->CaptureFrame == NULL) {
+    if (vdiCapture == NULL) {
         AUDIO_FUNC_LOGE("invalid param");
         pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
+        return NULL;
+    }
+    *captureIdOut = captureId;
+    return vdiCapture;
+}
+
+int32_t AudioCaptureFrameVdi(struct IAudioCapture *capture, int8_t *frame, uint32_t *frameLen, uint64_t *replyBytes)
+{
+    SetThreadPriority();
+    CHECK_NULL_PTR_RETURN_VALUE(frame, HDF_ERR_INVALID_PARAM);
+    CHECK_NULL_PTR_RETURN_VALUE(frameLen, HDF_ERR_INVALID_PARAM);
+    CHECK_NULL_PTR_RETURN_VALUE(replyBytes, HDF_ERR_INVALID_PARAM);
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->CaptureFrame, &g_rwVdiCaptureLock[captureId]);
 
     HdfAudioStartTrace("Hdi:AudioCaptureFrameVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -120,28 +138,14 @@ int32_t AudioCaptureFrameVdi(struct IAudioCapture *capture, int8_t *frame, uint3
 int32_t AudioCaptureFrameEcVdi(struct IAudioCapture *capture, const struct AudioFrameLen *frameLen,
     struct AudioCaptureFrameInfo *frameInfo)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frameLen, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frameInfo, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->CaptureFrameEc == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->CaptureFrameEc, &g_rwVdiCaptureLock[captureId]);
     struct AudioCaptureFrameInfoVdi frameInfoVdi;
     (void)memset_s((void *)&frameInfoVdi, sizeof(frameInfoVdi), 0, sizeof(frameInfoVdi));
     int32_t ret = AudioCommonFrameInfoToVdiFrameInfoVdi(frameLen, &frameInfoVdi);
@@ -175,28 +179,14 @@ int32_t AudioCaptureFrameEcVdi(struct IAudioCapture *capture, const struct Audio
 
 int32_t AudioGetCapturePositionVdi(struct IAudioCapture *capture, uint64_t *frames, struct AudioTimeStamp *time)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frames, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(time, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetCapturePosition == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetCapturePosition, &g_rwVdiCaptureLock[captureId]);
 
     HdfAudioStartTrace("Hdi:AudioGetCapturePositionVdi", 0);
     int32_t ret = vdiCapture->GetCapturePosition(vdiCapture, frames, (struct AudioTimeStampVdi *)time);
@@ -213,28 +203,14 @@ int32_t AudioGetCapturePositionVdi(struct IAudioCapture *capture, uint64_t *fram
 int32_t AudioCaptureCheckSceneCapabilityVdi(struct IAudioCapture *capture, const struct AudioSceneDescriptor* scene,
     bool* supported)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(scene, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supported, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->CheckSceneCapability == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->CheckSceneCapability, &g_rwVdiCaptureLock[captureId]);
 
     struct AudioSceneDescriptorVdi vdiScene;
     (void)memset_s((void *)&vdiScene, sizeof(vdiScene), 0, sizeof(vdiScene));
@@ -258,27 +234,13 @@ int32_t AudioCaptureCheckSceneCapabilityVdi(struct IAudioCapture *capture, const
 
 int32_t AudioCaptureSelectSceneVdi(struct IAudioCapture *capture, const struct AudioSceneDescriptor* scene)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(scene, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SelectScene == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SelectScene, &g_rwVdiCaptureLock[captureId]);
 
     struct AudioSceneDescriptorVdi vdiScene;
     (void)memset_s((void *)&vdiScene, sizeof(vdiScene), 0, sizeof(vdiScene));
@@ -304,26 +266,12 @@ int32_t AudioCaptureSelectSceneVdi(struct IAudioCapture *capture, const struct A
 
 int32_t AudioCaptureSetMuteVdi(struct IAudioCapture *capture, bool mute)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SetMute == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SetMute, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->SetMute(vdiCapture, mute);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -337,27 +285,13 @@ int32_t AudioCaptureSetMuteVdi(struct IAudioCapture *capture, bool mute)
 
 int32_t AudioCaptureGetMuteVdi(struct IAudioCapture *capture, bool *mute)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(mute, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetMute == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetMute, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetMute(vdiCapture, mute);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -371,26 +305,12 @@ int32_t AudioCaptureGetMuteVdi(struct IAudioCapture *capture, bool *mute)
 
 int32_t AudioCaptureSetVolumeVdi(struct IAudioCapture *capture, float volume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SetVolume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SetVolume, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->SetVolume(vdiCapture, volume);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -404,27 +324,13 @@ int32_t AudioCaptureSetVolumeVdi(struct IAudioCapture *capture, float volume)
 
 int32_t AudioCaptureGetVolumeVdi(struct IAudioCapture *capture, float *volume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(volume, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetVolume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetVolume, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetVolume(vdiCapture, volume);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -438,28 +344,14 @@ int32_t AudioCaptureGetVolumeVdi(struct IAudioCapture *capture, float *volume)
 
 int32_t AudioCaptureGetGainThresholdVdi(struct IAudioCapture *capture, float *min, float *max)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(min, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(max, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetGainThreshold == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetGainThreshold, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetGainThreshold(vdiCapture, min, max);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -473,27 +365,13 @@ int32_t AudioCaptureGetGainThresholdVdi(struct IAudioCapture *capture, float *mi
 
 int32_t AudioCaptureGetGainVdi(struct IAudioCapture *capture, float *gain)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(gain, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetGain == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetGain, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetGain(vdiCapture, gain);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -507,26 +385,12 @@ int32_t AudioCaptureGetGainVdi(struct IAudioCapture *capture, float *gain)
 
 int32_t AudioCaptureSetGainVdi(struct IAudioCapture *capture, float gain)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SetGain == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SetGain, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->SetGain(vdiCapture, gain);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -540,27 +404,13 @@ int32_t AudioCaptureSetGainVdi(struct IAudioCapture *capture, float gain)
 
 int32_t AudioCaptureGetFrameSizeVdi(struct IAudioCapture *capture, uint64_t *size)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(size, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetFrameSize == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetFrameSize, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetFrameSize(vdiCapture, size);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -574,27 +424,13 @@ int32_t AudioCaptureGetFrameSizeVdi(struct IAudioCapture *capture, uint64_t *siz
 
 int32_t AudioCaptureGetFrameCountVdi(struct IAudioCapture *capture, uint64_t *count)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(count, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetFrameCount == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetFrameCount, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetFrameCount(vdiCapture, count);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -608,27 +444,13 @@ int32_t AudioCaptureGetFrameCountVdi(struct IAudioCapture *capture, uint64_t *co
 
 int32_t AudioCaptureSetSampleAttributesVdi(struct IAudioCapture *capture, const struct AudioSampleAttributes *attrs)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(attrs, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SetSampleAttributes == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SetSampleAttributes, &g_rwVdiCaptureLock[captureId]);
 
     struct AudioSampleAttributesVdi vdiAttrs;
     (void)memset_s((void *)&vdiAttrs, sizeof(vdiAttrs), 0, sizeof(vdiAttrs));
@@ -651,27 +473,13 @@ int32_t AudioCaptureSetSampleAttributesVdi(struct IAudioCapture *capture, const 
 
 int32_t AudioCaptureGetSampleAttributesVdi(struct IAudioCapture *capture, struct AudioSampleAttributes *attrs)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(attrs, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetSampleAttributes == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetSampleAttributes, &g_rwVdiCaptureLock[captureId]);
 
     struct AudioSampleAttributesVdi vdiAttrs;
     (void)memset_s((void *)&vdiAttrs, sizeof(vdiAttrs), 0, sizeof(vdiAttrs));
@@ -693,27 +501,13 @@ int32_t AudioCaptureGetSampleAttributesVdi(struct IAudioCapture *capture, struct
 
 int32_t AudioCaptureGetCurrentChannelIdVdi(struct IAudioCapture *capture, uint32_t *channelId)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(channelId, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetCurrentChannelId == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetCurrentChannelId, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetCurrentChannelId(vdiCapture, channelId);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -727,27 +521,13 @@ int32_t AudioCaptureGetCurrentChannelIdVdi(struct IAudioCapture *capture, uint32
 
 int32_t AudioCaptureSetExtraParamsVdi(struct IAudioCapture *capture, const char *keyValueList)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(keyValueList, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->SetExtraParams == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->SetExtraParams, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->SetExtraParams(vdiCapture, keyValueList);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -761,27 +541,13 @@ int32_t AudioCaptureSetExtraParamsVdi(struct IAudioCapture *capture, const char 
 
 int32_t AudioCaptureGetExtraParamsVdi(struct IAudioCapture *capture, char *keyValueList, uint32_t keyValueListLen)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(keyValueList, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetExtraParams == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetExtraParams, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetExtraParams(vdiCapture, keyValueList, keyValueListLen);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -796,27 +562,13 @@ int32_t AudioCaptureGetExtraParamsVdi(struct IAudioCapture *capture, char *keyVa
 int32_t AudioCaptureReqMmapBufferVdi(struct IAudioCapture *capture, int32_t reqSize,
     struct AudioMmapBufferDescriptor *desc)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(desc, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->ReqMmapBuffer == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->ReqMmapBuffer, &g_rwVdiCaptureLock[captureId]);
 
     struct AudioMmapBufferDescriptorVdi vdiDesc = {0};
     int32_t ret = vdiCapture->ReqMmapBuffer(vdiCapture, reqSize, &vdiDesc);
@@ -846,33 +598,18 @@ int32_t AudioCaptureReqMmapBufferVdi(struct IAudioCapture *capture, int32_t reqS
 
 int32_t AudioCaptureGetMmapPositionVdi(struct IAudioCapture *capture, uint64_t *frames, struct AudioTimeStamp *time)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
+    struct AudioTimeStampVdi vdiTime;
     CHECK_NULL_PTR_RETURN_VALUE(frames, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(time, HDF_ERR_INVALID_PARAM);
 
-    struct AudioTimeStampVdi vdiTime;
     vdiTime.tvSec = 0;
     vdiTime.tvNSec = 0;
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetMmapPosition == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetMmapPosition, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetMmapPosition(vdiCapture, frames, &vdiTime);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -889,26 +626,12 @@ int32_t AudioCaptureGetMmapPositionVdi(struct IAudioCapture *capture, uint64_t *
 
 int32_t AudioCaptureAddAudioEffectVdi(struct IAudioCapture *capture, uint64_t effectid)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->AddAudioEffect == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->AddAudioEffect, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->AddAudioEffect(vdiCapture, effectid);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -922,26 +645,12 @@ int32_t AudioCaptureAddAudioEffectVdi(struct IAudioCapture *capture, uint64_t ef
 
 int32_t AudioCaptureRemoveAudioEffectVdi(struct IAudioCapture *capture, uint64_t effectid)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->RemoveAudioEffect == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->RemoveAudioEffect, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->RemoveAudioEffect(vdiCapture, effectid);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -955,27 +664,13 @@ int32_t AudioCaptureRemoveAudioEffectVdi(struct IAudioCapture *capture, uint64_t
 
 int32_t AudioCaptureGetFrameBufferSizeVdi(struct IAudioCapture *capture, uint64_t *bufferSize)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(bufferSize, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->GetFrameBufferSize == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->GetFrameBufferSize, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->GetFrameBufferSize(vdiCapture, bufferSize);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -989,27 +684,13 @@ int32_t AudioCaptureGetFrameBufferSizeVdi(struct IAudioCapture *capture, uint64_
 
 int32_t AudioCaptureStartVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     AUDIO_FUNC_LOGI("hdi start enter, captureId=%{public}u", captureId);
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->Start == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->Start, &g_rwVdiCaptureLock[captureId]);
     HdfAudioStartTrace("Hdi:AudioCaptureStartVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
     int32_t ret = vdiCapture->Start(vdiCapture);
@@ -1025,27 +706,13 @@ int32_t AudioCaptureStartVdi(struct IAudioCapture *capture)
 
 int32_t AudioCaptureStopVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     AUDIO_FUNC_LOGI("hdi stop enter, captureId=%{public}u", captureId);
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->Stop == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->Stop, &g_rwVdiCaptureLock[captureId]);
     HdfAudioStartTrace("Hdi:AudioCaptureStopVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
     int32_t ret = vdiCapture->Stop(vdiCapture);
@@ -1061,26 +728,12 @@ int32_t AudioCaptureStopVdi(struct IAudioCapture *capture)
 
 int32_t AudioCapturePauseVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->Pause == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->Pause, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->Pause(vdiCapture);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -1093,26 +746,12 @@ int32_t AudioCapturePauseVdi(struct IAudioCapture *capture)
 
 int32_t AudioCaptureResumeVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->Resume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->Resume, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->Resume(vdiCapture);
     if (ret != HDF_SUCCESS) {
@@ -1126,26 +765,12 @@ int32_t AudioCaptureResumeVdi(struct IAudioCapture *capture)
 
 int32_t AudioCaptureFlushVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->Flush == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->Flush, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->Flush(vdiCapture);
     if (ret != HDF_SUCCESS) {
@@ -1159,26 +784,12 @@ int32_t AudioCaptureFlushVdi(struct IAudioCapture *capture)
 
 int32_t AudioCaptureTurnStandbyModeVdi(struct IAudioCapture *capture)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->TurnStandbyMode == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->TurnStandbyMode, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->TurnStandbyMode(vdiCapture);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -1192,26 +803,12 @@ int32_t AudioCaptureTurnStandbyModeVdi(struct IAudioCapture *capture)
 
 int32_t AudioCaptureAudioDevDumpVdi(struct IAudioCapture *capture, int32_t range, int32_t fd)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->AudioDevDump == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->AudioDevDump, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->AudioDevDump(vdiCapture, range, fd);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -1225,28 +822,14 @@ int32_t AudioCaptureAudioDevDumpVdi(struct IAudioCapture *capture, int32_t range
 
 int32_t AudioCaptureIsSupportsPauseAndResumeVdi(struct IAudioCapture *capture, bool *supportPause, bool *supportResume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supportPause, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supportResume, HDF_ERR_INVALID_PARAM);
-
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, false);
+    if (vdiCapture == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->IsSupportsPauseAndResume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->IsSupportsPauseAndResume, &g_rwVdiCaptureLock[captureId]);
 
     int32_t ret = vdiCapture->IsSupportsPauseAndResume(vdiCapture, supportPause, supportResume);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
@@ -1303,28 +886,15 @@ static int32_t AudioCaptureGetVersionV6_1Vdi(struct IAudioCapture *self, uint32_
 
 static int32_t AudioCaptureRegCallbackVdi(struct IAudioCapture *capture, struct IAudioCaptureCallback *audioCallback)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(capture, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(audioCallback, HDF_ERR_INVALID_PARAM);
-    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
-    uint32_t captureId = captureInfo->captureId;
+    uint32_t captureId;
+    struct IAudioCaptureVdi *vdiCapture = AudioCaptureGetVdiCaptureLocked(capture, &captureId, true);
+    if (vdiCapture == NULL) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     AUDIO_FUNC_LOGI("AudioCaptureRegCallbackVdi hdi RegCallback enter, captureId=%{public}u", captureId);
-    if (captureId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    pthread_rwlock_wrlock(&g_rwVdiCaptureLock[captureId]);
-    if (capture != &(g_audioCapturePrivVdi.captureInfos[captureId].capture)) {
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-
-    struct IAudioCaptureVdi *vdiCapture = captureInfo->vdiCapture;
-    if (vdiCapture == NULL || vdiCapture->RegCallback == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiCapture->RegCallback, &g_rwVdiCaptureLock[captureId]);
+    struct AudioCaptureInfo *captureInfo = (struct AudioCaptureInfo *)(capture);
     captureInfo->callback = audioCallback;
     captureInfo->isRegCb = true;
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);

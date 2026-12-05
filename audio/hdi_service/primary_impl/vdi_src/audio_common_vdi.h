@@ -16,6 +16,9 @@
 #ifndef AUDIO_COMMON_VDI_H
 #define AUDIO_COMMON_VDI_H
 
+#include <pthread.h>
+#include <hdf_base.h>
+#include "audio_uhdf_log.h"
 #include "audio_types_vdi.h"
 #include "v6_2/audio_types.h"
 
@@ -47,4 +50,14 @@ int32_t AudioCommonFrameInfoToVdiFrameInfoVdi(const struct AudioFrameLen *frameL
 int32_t AudioCommonVdiFrameInfoToFrameInfoVdi(struct AudioCaptureFrameInfoVdi *frameInfoVdi,
     struct AudioCaptureFrameInfo *frameInfo);
 void SetThreadPriority(void);
+
+#define AUDIO_VDI_CHECK_METHOD(method, lockPtr)                         \
+    do {                                                                \
+        if ((method) == NULL) {                                         \
+            AUDIO_FUNC_LOGE("invalid param");                           \
+            pthread_rwlock_unlock(lockPtr);                             \
+            return HDF_ERR_INVALID_PARAM;                               \
+        }                                                               \
+    } while (0)
+
 #endif // AUDIO_COMMON_VDI_H

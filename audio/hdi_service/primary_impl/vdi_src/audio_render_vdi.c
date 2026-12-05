@@ -77,29 +77,48 @@ struct IAudioRenderVdi *AudioGetVdiRenderByIdVdi(uint32_t renderId)
     return priv->renderInfos[renderId].vdiRender;
 }
 
-int32_t AudioGetLatencyVdi(struct IAudioRender *render, uint32_t *ms)
+static struct IAudioRenderVdi *AudioRenderGetVdiRenderLocked(struct IAudioRender *render,
+    uint32_t *renderIdOut, bool isWriteLock)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    CHECK_NULL_PTR_RETURN_VALUE(ms, HDF_ERR_INVALID_PARAM);
-
+    if (render == NULL) {
+        AUDIO_FUNC_LOGE("invalid param");
+        return NULL;
+    }
     struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
     uint32_t renderId = renderInfo->renderId;
     if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
         AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
+        return NULL;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
+    if (isWriteLock) {
+        pthread_rwlock_wrlock(&g_rwVdiRenderLock[renderId]);
+    } else {
+        pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
+    }
     if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
         pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
         AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
+        return NULL;
     }
     struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetLatency == NULL) {
+    if (vdiRender == NULL) {
         AUDIO_FUNC_LOGE("invalid param");
         pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
+        return NULL;
+    }
+    *renderIdOut = renderId;
+    return vdiRender;
+}
+
+int32_t AudioGetLatencyVdi(struct IAudioRender *render, uint32_t *ms)
+{
+    CHECK_NULL_PTR_RETURN_VALUE(ms, HDF_ERR_INVALID_PARAM);
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetLatency, &g_rwVdiRenderLock[renderId]);
 
     HdfAudioStartTrace("Hdi:AudioGetLatencyVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -118,27 +137,14 @@ int32_t AudioGetLatencyVdi(struct IAudioRender *render, uint32_t *ms)
 int32_t AudioRenderFrameVdi(struct IAudioRender *render, const int8_t *frame, uint32_t frameLen, uint64_t *replyBytes)
 {
     SetThreadPriority();
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frame, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(replyBytes, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->RenderFrame == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->RenderFrame, &g_rwVdiRenderLock[renderId]);
 
     HdfAudioStartTrace("Hdi:AudioRenderFrameVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -155,28 +161,14 @@ int32_t AudioRenderFrameVdi(struct IAudioRender *render, const int8_t *frame, ui
 
 int32_t AudioGetRenderPositionVdi(struct IAudioRender *render, uint64_t *frames, struct AudioTimeStamp *time)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frames, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(time, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetRenderPosition == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetRenderPosition, &g_rwVdiRenderLock[renderId]);
 
     int32_t id = SetTimer("Hdi:GetRenderPosition");
     HdfAudioStartTrace("Hdi:AudioGetRenderPositionVdi", 0);
@@ -194,26 +186,12 @@ int32_t AudioGetRenderPositionVdi(struct IAudioRender *render, uint64_t *frames,
 
 int32_t AudioSetRenderSpeedVdi(struct IAudioRender *render, float speed)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetRenderSpeed == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetRenderSpeed, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetRenderSpeed(vdiRender, speed);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -227,27 +205,13 @@ int32_t AudioSetRenderSpeedVdi(struct IAudioRender *render, float speed)
 
 int32_t AudioGetRenderSpeedVdi(struct IAudioRender *render, float *speed)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(speed, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetRenderSpeed == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetRenderSpeed, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetRenderSpeed(vdiRender, speed);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -289,33 +253,20 @@ static int32_t AudioRenderCallbackVdi(enum  AudioCallbackTypeVdi type, void *res
 
 int32_t AudioRenderRegCallbackVdi(struct IAudioRender *render, struct IAudioCallback *audioCallback, int8_t cookie)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(audioCallback, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, true);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_wrlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->RegCallback == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
-    int32_t ret = vdiRender->RegCallback(vdiRender, AudioRenderCallbackVdi, (void *)renderInfo);
+    AUDIO_VDI_CHECK_METHOD(vdiRender->RegCallback, &g_rwVdiRenderLock[renderId]);
+    int32_t ret = vdiRender->RegCallback(vdiRender, AudioRenderCallbackVdi, (void *)render);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
     if (ret != HDF_SUCCESS) {
         AUDIO_FUNC_LOGE("audio render regCallback fail, ret=%{public}d", ret);
         return ret;
     }
+    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
     renderInfo->callback = audioCallback;
     renderInfo->isRegCb = true;
     return HDF_SUCCESS;
@@ -323,26 +274,12 @@ int32_t AudioRenderRegCallbackVdi(struct IAudioRender *render, struct IAudioCall
 
 int32_t AudioRenderSetChannelModeVdi(struct IAudioRender *render, enum AudioChannelMode mode)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetChannelMode == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetChannelMode, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetChannelMode(vdiRender, (enum AudioChannelModeVdi)mode);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -356,27 +293,13 @@ int32_t AudioRenderSetChannelModeVdi(struct IAudioRender *render, enum AudioChan
 
 int32_t AudioRenderGetChannelModeVdi(struct IAudioRender *render, enum AudioChannelMode *mode)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(mode, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetChannelMode == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetChannelMode, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetChannelMode(vdiRender, (enum AudioChannelModeVdi *)mode);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -390,27 +313,13 @@ int32_t AudioRenderGetChannelModeVdi(struct IAudioRender *render, enum AudioChan
 
 int32_t AudioRenderDrainBufferVdi(struct IAudioRender *render, enum AudioDrainNotifyType *type)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(type, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->DrainBuffer == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->DrainBuffer, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->DrainBuffer(vdiRender, (enum AudioDrainNotifyTypeVdi *)type);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -424,27 +333,13 @@ int32_t AudioRenderDrainBufferVdi(struct IAudioRender *render, enum AudioDrainNo
 
 int32_t AudioRenderIsSupportsDrainVdi(struct IAudioRender *render, bool *support)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(support, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->IsSupportsDrain == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->IsSupportsDrain, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->IsSupportsDrain(vdiRender, support);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -459,28 +354,14 @@ int32_t AudioRenderIsSupportsDrainVdi(struct IAudioRender *render, bool *support
 int32_t AudioRenderCheckSceneCapabilityVdi(struct IAudioRender *render, const struct AudioSceneDescriptor *scene,
     bool *supported)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(scene, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supported, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->CheckSceneCapability == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->CheckSceneCapability, &g_rwVdiRenderLock[renderId]);
 
     struct AudioSceneDescriptorVdi vdiScene;
     (void)memset_s((void *)&vdiScene, sizeof(vdiScene), 0, sizeof(vdiScene));
@@ -504,27 +385,13 @@ int32_t AudioRenderCheckSceneCapabilityVdi(struct IAudioRender *render, const st
 
 int32_t AudioRenderSelectSceneVdi(struct IAudioRender *render, const struct AudioSceneDescriptor *scene)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(scene, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SelectScene == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SelectScene, &g_rwVdiRenderLock[renderId]);
 
     AUDIO_FUNC_LOGI("portId = [%{public}u], pin = [%{public}d], desc = [%{public}s]",
         scene->desc.portId, scene->desc.pins, scene->desc.desc);
@@ -556,26 +423,12 @@ int32_t AudioRenderSelectSceneVdi(struct IAudioRender *render, const struct Audi
 
 int32_t AudioRenderSetMuteVdi(struct IAudioRender *render, bool mute)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetMute == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetMute, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetMute(vdiRender, mute);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -589,27 +442,13 @@ int32_t AudioRenderSetMuteVdi(struct IAudioRender *render, bool mute)
 
 int32_t AudioRenderGetMuteVdi(struct IAudioRender *render, bool *mute)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(mute, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetMute == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetMute, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetMute(vdiRender, mute);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -623,26 +462,12 @@ int32_t AudioRenderGetMuteVdi(struct IAudioRender *render, bool *mute)
 
 int32_t AudioRenderSetVolumeVdi(struct IAudioRender *render, float volume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetVolume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetVolume, &g_rwVdiRenderLock[renderId]);
 
     HdfAudioStartTrace("Hdi:AudioRenderSetVolumeVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -661,26 +486,12 @@ int32_t AudioRenderSetVolumeVdi(struct IAudioRender *render, float volume)
 int32_t AudioRenderSetVolumeWithRampVdi(struct IAudioRender *render, float volume, uint32_t duration)
 {
     AUDIO_FUNC_LOGI("AudioRenderSetVolumeWithRampVdi in, volume=%{public}f, duration=%{public}u", volume, duration);
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetVolumeWithRamp == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetVolumeWithRamp, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetVolumeWithRamp(vdiRender, volume, duration);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -694,27 +505,13 @@ int32_t AudioRenderSetVolumeWithRampVdi(struct IAudioRender *render, float volum
 
 int32_t AudioRenderGetVolumeVdi(struct IAudioRender *render, float *volume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(volume, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetVolume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetVolume, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetVolume(vdiRender, volume);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -728,28 +525,14 @@ int32_t AudioRenderGetVolumeVdi(struct IAudioRender *render, float *volume)
 
 int32_t AudioRenderGetGainThresholdVdi(struct IAudioRender *render, float *min, float *max)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(min, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(max, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetGainThreshold == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetGainThreshold, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetGainThreshold(vdiRender, min, max);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -763,27 +546,13 @@ int32_t AudioRenderGetGainThresholdVdi(struct IAudioRender *render, float *min, 
 
 int32_t AudioRenderGetGainVdi(struct IAudioRender *render, float *gain)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(gain, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetGain == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetGain, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetGain(vdiRender, gain);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -797,26 +566,12 @@ int32_t AudioRenderGetGainVdi(struct IAudioRender *render, float *gain)
 
 int32_t AudioRenderSetGainVdi(struct IAudioRender *render, float gain)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetGain == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetGain, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetGain(vdiRender, gain);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -830,27 +585,13 @@ int32_t AudioRenderSetGainVdi(struct IAudioRender *render, float gain)
 
 int32_t AudioRenderGetFrameSizeVdi(struct IAudioRender *render, uint64_t *size)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(size, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetFrameSize == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetFrameSize, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetFrameSize(vdiRender, size);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -864,27 +605,13 @@ int32_t AudioRenderGetFrameSizeVdi(struct IAudioRender *render, uint64_t *size)
 
 int32_t AudioRenderGetFrameCountVdi(struct IAudioRender *render, uint64_t *count)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(count, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetFrameCount == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetFrameCount, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetFrameCount(vdiRender, count);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -898,27 +625,13 @@ int32_t AudioRenderGetFrameCountVdi(struct IAudioRender *render, uint64_t *count
 
 int32_t AudioRenderSetSampleAttributesVdi(struct IAudioRender *render, const struct AudioSampleAttributes *attrs)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(attrs, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetSampleAttributes == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetSampleAttributes, &g_rwVdiRenderLock[renderId]);
 
     struct AudioSampleAttributesVdi vdiAttrs;
     (void)memset_s((void *)&vdiAttrs, sizeof(vdiAttrs), 0, sizeof(vdiAttrs));
@@ -941,27 +654,13 @@ int32_t AudioRenderSetSampleAttributesVdi(struct IAudioRender *render, const str
 
 int32_t AudioRenderGetSampleAttributesVdi(struct IAudioRender *render, struct AudioSampleAttributes *attrs)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(attrs, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetSampleAttributes == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetSampleAttributes, &g_rwVdiRenderLock[renderId]);
 
     struct AudioSampleAttributesVdi vdiAttrs;
     (void)memset_s((void *)&vdiAttrs, sizeof(vdiAttrs), 0, sizeof(vdiAttrs));
@@ -983,27 +682,13 @@ int32_t AudioRenderGetSampleAttributesVdi(struct IAudioRender *render, struct Au
 
 int32_t AudioRenderGetCurrentChannelIdVdi(struct IAudioRender *render, uint32_t *channelId)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(channelId, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetCurrentChannelId == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetCurrentChannelId, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetCurrentChannelId(vdiRender, channelId);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1017,27 +702,13 @@ int32_t AudioRenderGetCurrentChannelIdVdi(struct IAudioRender *render, uint32_t 
 
 int32_t AudioRenderSetExtraParamsVdi(struct IAudioRender *render, const char *keyValueList)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(keyValueList, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetExtraParams == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetExtraParams, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->SetExtraParams(vdiRender, keyValueList);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1051,27 +722,13 @@ int32_t AudioRenderSetExtraParamsVdi(struct IAudioRender *render, const char *ke
 
 int32_t AudioRenderGetExtraParamsVdi(struct IAudioRender *render, char *keyValueList, uint32_t keyValueListLen)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(keyValueList, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetExtraParams == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetExtraParams, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->GetExtraParams(vdiRender, keyValueList, keyValueListLen);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1086,27 +743,13 @@ int32_t AudioRenderGetExtraParamsVdi(struct IAudioRender *render, char *keyValue
 int32_t AudioRenderReqMmapBufferVdi(struct IAudioRender *render, int32_t reqSize,
     struct AudioMmapBufferDescriptor *desc)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(desc, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->ReqMmapBuffer == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->ReqMmapBuffer, &g_rwVdiRenderLock[renderId]);
 
     struct AudioMmapBufferDescriptorVdi vdiDesc = {0};
     HdfAudioStartTrace("Hdi:AudioRenderReqMmapBufferVdi", 0);
@@ -1140,31 +783,17 @@ int32_t AudioRenderReqMmapBufferVdi(struct IAudioRender *render, int32_t reqSize
 int32_t AudioRenderGetMmapPositionVdi(struct IAudioRender *render, uint64_t *frames, struct AudioTimeStamp *time)
 {
     struct AudioTimeStampVdi vdiTime;
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(frames, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(time, HDF_ERR_INVALID_PARAM);
 
     vdiTime.tvSec = 0;
     vdiTime.tvNSec = 0;
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetMmapPosition == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetMmapPosition, &g_rwVdiRenderLock[renderId]);
 
     HdfAudioStartTrace("Hdi:AudioRenderGetMmapPositionVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -1184,26 +813,12 @@ int32_t AudioRenderGetMmapPositionVdi(struct IAudioRender *render, uint64_t *fra
 
 int32_t AudioRenderAddAudioEffectVdi(struct IAudioRender *render, uint64_t effectid)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->AddAudioEffect == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->AddAudioEffect, &g_rwVdiRenderLock[renderId]);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
 
     return vdiRender->AddAudioEffect(vdiRender, effectid);
@@ -1211,26 +826,12 @@ int32_t AudioRenderAddAudioEffectVdi(struct IAudioRender *render, uint64_t effec
 
 int32_t AudioRenderRemoveAudioEffectVdi(struct IAudioRender *render, uint64_t effectid)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->RemoveAudioEffect == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->RemoveAudioEffect, &g_rwVdiRenderLock[renderId]);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
 
     return vdiRender->RemoveAudioEffect(vdiRender, effectid);
@@ -1238,27 +839,13 @@ int32_t AudioRenderRemoveAudioEffectVdi(struct IAudioRender *render, uint64_t ef
 
 int32_t AudioRenderGetFrameBufferSizeVdi(struct IAudioRender *render, uint64_t *bufferSize)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(bufferSize, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->GetFrameBufferSize == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->GetFrameBufferSize, &g_rwVdiRenderLock[renderId]);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
 
     return vdiRender->GetFrameBufferSize(vdiRender, bufferSize);
@@ -1266,26 +853,13 @@ int32_t AudioRenderGetFrameBufferSizeVdi(struct IAudioRender *render, uint64_t *
 
 int32_t AudioRenderStartVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     AUDIO_FUNC_LOGI("hdi start enter, renderId=%{public}u", renderId);
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->Start == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->Start, &g_rwVdiRenderLock[renderId]);
     HdfAudioStartTrace("Hdi:AudioRenderStartVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
     int32_t ret = vdiRender->Start(vdiRender);
@@ -1301,26 +875,13 @@ int32_t AudioRenderStartVdi(struct IAudioRender *render)
 
 int32_t AudioRenderStopVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     AUDIO_FUNC_LOGI("hdi stop enter, renderId=%{public}u", renderId);
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->Stop == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->Stop, &g_rwVdiRenderLock[renderId]);
     HdfAudioStartTrace("Hdi:AudioRenderStopVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
     int32_t ret = vdiRender->Stop(vdiRender);
@@ -1336,25 +897,12 @@ int32_t AudioRenderStopVdi(struct IAudioRender *render)
 
 int32_t AudioRenderPauseVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->Pause == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->Pause, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->Pause(vdiRender);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1367,25 +915,12 @@ int32_t AudioRenderPauseVdi(struct IAudioRender *render)
 
 int32_t AudioRenderResumeVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->Resume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->Resume, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->Resume(vdiRender);
     if (ret != HDF_SUCCESS) {
@@ -1399,26 +934,12 @@ int32_t AudioRenderResumeVdi(struct IAudioRender *render)
 
 int32_t AudioRenderFlushVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->Flush == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->Flush, &g_rwVdiRenderLock[renderId]);
 
     HdfAudioStartTrace("Hdi:AudioRenderFlushVdi", 0);
     struct timeval startTime = AudioDfxSysEventGetTimeStamp();
@@ -1436,26 +957,12 @@ int32_t AudioRenderFlushVdi(struct IAudioRender *render)
 
 int32_t AudioRenderTurnStandbyModeVdi(struct IAudioRender *render)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->TurnStandbyMode == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->TurnStandbyMode, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->TurnStandbyMode(vdiRender);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1469,26 +976,12 @@ int32_t AudioRenderTurnStandbyModeVdi(struct IAudioRender *render)
 
 int32_t AudioRenderAudioDevDumpVdi(struct IAudioRender *render, int32_t range, int32_t fd)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->AudioDevDump == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->AudioDevDump, &g_rwVdiRenderLock[renderId]);
 
     int32_t ret = vdiRender->AudioDevDump(vdiRender, range, fd);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
@@ -1502,28 +995,14 @@ int32_t AudioRenderAudioDevDumpVdi(struct IAudioRender *render, int32_t range, i
 
 int32_t AudioRenderIsSupportsPauseAndResumeVdi(struct IAudioRender *render, bool *supportPause, bool *supportResume)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supportPause, HDF_ERR_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(supportResume, HDF_ERR_INVALID_PARAM);
-
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->IsSupportsPauseAndResume == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->IsSupportsPauseAndResume, &g_rwVdiRenderLock[renderId]);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
 
     return vdiRender->IsSupportsPauseAndResume(vdiRender, supportPause, supportResume);
@@ -1531,25 +1010,12 @@ int32_t AudioRenderIsSupportsPauseAndResumeVdi(struct IAudioRender *render, bool
 
 int32_t AudioRenderSetbufferSize(struct IAudioRender *render, uint32_t size)
 {
-    CHECK_NULL_PTR_RETURN_VALUE(render, HDF_ERR_INVALID_PARAM);
-    struct AudioRenderInfo *renderInfo = (struct AudioRenderInfo *)render;
-    uint32_t renderId = renderInfo->renderId;
-    if (renderId >= AUDIO_VDI_STREAM_NUM_MAX) {
-        AUDIO_FUNC_LOGE("invalid param");
+    uint32_t renderId;
+    struct IAudioRenderVdi *vdiRender = AudioRenderGetVdiRenderLocked(render, &renderId, false);
+    if (vdiRender == NULL) {
         return HDF_ERR_INVALID_PARAM;
     }
-    pthread_rwlock_rdlock(&g_rwVdiRenderLock[renderId]);
-    if (render != &(g_audioRenderPrivVdi.renderInfos[renderId].render)) {
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        AUDIO_FUNC_LOGE("invalid param");
-        return HDF_ERR_INVALID_PARAM;
-    }
-    struct IAudioRenderVdi *vdiRender = renderInfo->vdiRender;
-    if (vdiRender == NULL || vdiRender->SetBufferSize == NULL) {
-        AUDIO_FUNC_LOGE("invalid param");
-        pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
-        return HDF_ERR_INVALID_PARAM;
-    }
+    AUDIO_VDI_CHECK_METHOD(vdiRender->SetBufferSize, &g_rwVdiRenderLock[renderId]);
     pthread_rwlock_unlock(&g_rwVdiRenderLock[renderId]);
     return vdiRender->SetBufferSize(vdiRender, size);
 }
