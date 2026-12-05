@@ -409,10 +409,12 @@ HWTEST_F(PeripheralGnssTest, GetGnssMeasurementCallbackMethodsTest001, TestSize.
 {
     GTEST_LOG_(INFO)
         << "PeripheralGnssTest, GetGnssMeasurementCallbackMethodsTest001, TestSize.Level1";
+#ifndef EMULATOR_ENABLED
     GnssMeasurementCallbackIfaces device;
     GetGnssMeasurementCallbackMethods(nullptr);
     GetGnssMeasurementCallbackMethods(&device);
     EXPECT_EQ(device.size > 0, true);
+#endif
 }
 #endif
 
