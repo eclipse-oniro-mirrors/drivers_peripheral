@@ -41,7 +41,13 @@ void ComposerDiedRecipient::OnRemoteDied(const wptr<IRemoteObject>& remote)
 
 HWTEST_F(DeathTest, test_AddDeathRecipient, TestSize.Level1)
 {
-    displayComposer_ = Composer::V1_6::IDisplayComposerInterface::Get();
+    for (int i = 0; i < GET_COMPOSER_RETRY_COUNT; i++) {
+        displayComposer_ = Composer::V1_6::IDisplayComposerInterface::Get();
+        if (displayComposer_ != nullptr) {
+            break;
+        }
+        usleep(GET_COMPOSER_RETRY_INTERVAL_US);
+    }
     ASSERT_TRUE(displayComposer_ != nullptr);
     sptr<IRemoteObject::DeathRecipient> recipient = new ComposerDiedRecipient();
     ASSERT_TRUE(recipient != nullptr);
