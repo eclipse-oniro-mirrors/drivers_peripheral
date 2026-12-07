@@ -103,7 +103,10 @@ int32_t CameraHostVdiImpl::SetCallback(const OHOS::sptr<ICameraHostVdiCallback> 
     }
     ICameraHostVdi::SetCallback(callbackObj);
 
-    cameraHostCallback_ = callbackObj;
+    {
+        std::lock_guard<std::mutex> lck(callbackMutex_);
+        cameraHostCallback_ = callbackObj;
+    }
 
     DFX_LOCAL_HITRACE_END;
     return VDI::Camera::V1_0::NO_ERROR;
@@ -261,8 +264,11 @@ RetCode CameraHostVdiImpl::CameraPowerUp(const std::string &cameraId,
     if (rc != RC_OK) {
         CAMERA_LOGW("flash light close failed. [cameraId = %{public}s]", cameraId.c_str());
     }
-    if (cameraHostCallback_ != nullptr) {
-        cameraHostCallback_->OnFlashlightStatus(cameraId, flashlightStatus);
+    {
+        std::lock_guard<std::mutex> lck(callbackMutex_);
+        if (cameraHostCallback_ != nullptr) {
+            cameraHostCallback_->OnFlashlightStatus(cameraId, flashlightStatus);
+        }
     }
 
     std::shared_ptr<IDeviceManager> deviceManager = IDeviceManager::GetInstance();
@@ -347,6 +353,7 @@ int32_t CameraHostVdiImpl::SetFlashlight(const std::string &cameraId,  bool isEn
     VdiFlashlightStatus flashlightStatus = FLASHLIGHT_UNAVAILABLE;
     rc = SetFlashlight(phyCameraIds, isEnable, flashlightStatus);
     if (rc == RC_OK && flashlightStatus != FLASHLIGHT_UNAVAILABLE) {
+        std::lock_guard<std::mutex> lck(callbackMutex_);
         if (cameraHostCallback_ != nullptr) {
             cameraHostCallback_->OnFlashlightStatus(cameraId, flashlightStatus);
         }
@@ -406,6 +413,7 @@ void CameraHostVdiImpl::OnCameraStatus(CameraId cameraId,
         if (rc == RC_OK && logicalCameraId.size() > 0) {
             CAMERA_LOGI("add physicalCameraIds %{public}d logicalCameraId %{public}s",
                 static_cast<int>(cameraId), logicalCameraId.c_str());
+            std::lock_guard<std::mutex> lck(callbackMutex_);
             if (cameraHostCallback_ != nullptr) {
                 cameraHostCallback_->OnCameraEvent(logicalCameraId, CAMERA_EVENT_DEVICE_ADD);
                 cameraHostCallback_->OnCameraStatus(logicalCameraId, status);
@@ -422,11 +430,14 @@ void CameraHostVdiImpl::OnCameraStatus(CameraId cameraId,
         if (logicalCameraId.size() > 0) {
             CAMERA_LOGI("physicalCameraIds %{public}d logicalCameraId %{public}s",
                 static_cast<int>(cameraId), logicalCameraId.c_str());
-            if (cameraHostCallback_ != nullptr) {
-                cameraHostCallback_->OnCameraStatus(logicalCameraId, status);
-                cameraHostCallback_->OnCameraEvent(logicalCameraId, CAMERA_EVENT_DEVICE_RMV);
+            {
+                std::lock_guard<std::mutex> lck(callbackMutex_);
+                if (cameraHostCallback_ != nullptr) {
+                    cameraHostCallback_->OnCameraStatus(logicalCameraId, status);
+                    cameraHostCallback_->OnCameraEvent(logicalCameraId, CAMERA_EVENT_DEVICE_RMV);
+                }
             }
-            std::lock_guard<std::mutex> lck (mtx);
+            std::lock_guard<std::mutex> lck(mtx);
             cameraDeviceMap_.erase(logicalCameraId);
         }
     }

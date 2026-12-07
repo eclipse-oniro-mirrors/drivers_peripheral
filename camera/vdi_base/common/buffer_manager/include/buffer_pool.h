@@ -19,6 +19,7 @@
 #include "buffer_allocator_factory.h"
 #include "ibuffer.h"
 #include "ibuffer_pool.h"
+#include <atomic>
 #include <condition_variable>
 #include <list>
 #include <memory>
@@ -56,7 +57,7 @@ private:
     std::condition_variable cv_;
     std::atomic_bool stop_ = false;
     int64_t poolId_ = -1;
-    int32_t trackingId_ = -1;
+    std::atomic<int32_t> trackingId_ = -1;
     uint32_t bufferCount_ = 0;
     uint32_t bufferWidth_ = 0;
     uint32_t bufferHeight_ = 0;

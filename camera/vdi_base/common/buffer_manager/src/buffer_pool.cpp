@@ -224,8 +224,8 @@ RetCode BufferPool::ReturnBuffer(std::shared_ptr<IBuffer>& buffer)
         return RC_OK;
     }
 
-    if (trackingId_ >= 0) {
-        POOL_REPORT_BUFFER_LOCATION(trackingId_, buffer->GetFrameNumber());
+    if (trackingId_.load(std::memory_order_relaxed) >= 0) {
+        POOL_REPORT_BUFFER_LOCATION(trackingId_.load(std::memory_order_relaxed), buffer->GetFrameNumber());
     }
 
     idleList_.splice(idleList_.end(), busyList_, it);
@@ -236,7 +236,7 @@ RetCode BufferPool::ReturnBuffer(std::shared_ptr<IBuffer>& buffer)
 
 void BufferPool::EnableTracking(const int32_t id)
 {
-    trackingId_ = id;
+    trackingId_.store(id, std::memory_order_relaxed);
     return;
 }
 
