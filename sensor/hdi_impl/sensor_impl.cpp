@@ -16,7 +16,6 @@
 #include "sensor_impl.h"
 #include <cinttypes>
 #include <unordered_map>
-
 #include <mutex>
 #include <iproxy_broker.h>
 #include "sensor_uhdf_log.h"
@@ -256,7 +255,6 @@ int32_t SensorImpl::SetOption(int32_t sensorId, uint32_t option)
 
     return ret;
 }
-
 
 int32_t SensorImpl::Register(int32_t groupId, const sptr<ISensorCallbackVdi> &callbackObj)
 {
