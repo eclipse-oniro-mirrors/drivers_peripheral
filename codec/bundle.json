@@ -35,6 +35,7 @@
         "hitrace",
         "hilog",
         "ipc",
+        "memory_utils",
         "openmax"
       ],
       "third_party": []
