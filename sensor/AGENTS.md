@@ -80,6 +80,19 @@ Chipset Drivers（chipset/）— 厂商传感器芯片
 
 ## 2. 知识路由
 
+### docs/knowledge 知识库路由
+
+按任务进入相应知识文档（路径相对本 AGENTS.md）。建议按需阅读而非一次加载全部：先读业务背景定位职责边界，再按任务类型读架构或编码规范，实体/技术机制文档在改动对应模块时查阅。
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、职责边界与上下游 | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| 架构、调用关系、部署与并发边界 | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| 修改代码前的领域约束（锁顺序、资源回收、埋点等） | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| 术语和易混概念（SensorTypeTag、SensorHandle、SDC、VDI 等） | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| 实体、状态、关系和生命周期（SensorHandle、回调映射、客户端信息等） | [docs/knowledge/sensor-Entity.md](docs/knowledge/sensor-Entity.md) |
+| 技术原理、使用方式和限制（VDI 加载、多客户端投票、数据换算、死亡回收、SA/SDC 双通道） | [docs/knowledge/sensor-Technology.md](docs/knowledge/sensor-Technology.md) |
+
 ### Task-based routing
 
 | 任务类型 | 读取 |

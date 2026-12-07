@@ -170,6 +170,21 @@
 4. **命中的约束与 Ask-before 项**：从 §2.2、§2.3 抄出适用条目及确认结论。
 5. **影响面与验证计划**：是否影响 ABI/元数据契约/特性开关默认值，将执行的 §3.2–§3.4 命令。
 
+### 1.5 知识文档路由（docs/knowledge，六篇结构）
+
+下列文档为本仓生成的结构化知识库，按任务类型按需查阅（路径相对本 AGENTS.md）：
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、核心职责、职责边界与上下游 | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| 分层、调用关系、依赖方向、并发边界与架构约束 | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| 修改代码前的错误处理/并发/资源/ABI/构建/日志铁律 | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| 术语与易混概念（HDI/VDI/Pipeline/Node/Buffer/HCS 等） | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| 业务实体（CameraHost/CameraDevice/StreamOperator/Pipeline/BufferPool/VDI 契约）概念、状态、约束、代码符号 | [docs/knowledge/camera-Entity.md](docs/knowledge/camera-Entity.md) |
+| 技术机制（VDI 动态加载/ID 映射/类型转换/回调桥接/Pipeline 编排/Buffer 阻塞获取/构建分支）原理与限制 | [docs/knowledge/camera-Technology.md](docs/knowledge/camera-Technology.md) |
+
+按需阅读顺序建议：业务背景 → 架构 → 术语 → 实体 → 技术 → 编码规范。本表不替换 §1.1–§1.3 的源码路由，作为系统级知识补充。
+
 ## 2. 约束边界
 
 ### 2.1 架构不变量

@@ -63,6 +63,19 @@ HAL（hal/）— 厂商显示硬件适配
 
 ## 2. 知识路由
 
+### 知识文档索引（docs/knowledge/）
+
+按需阅读顺序：先读业务背景了解职责边界，再按任务类型进入对应文档。
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、职责边界与上下游 | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| 架构、调用关系、部署与并发边界 | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| 修改代码前的领域约束 | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| 术语和易混概念 | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| 实体、状态、关系和生命周期 | [docs/knowledge/display-Entity.md](docs/knowledge/display-Entity.md) |
+| 技术原理、使用方式和限制 | [docs/knowledge/display-Technology.md](docs/knowledge/display-Technology.md) |
+
 ### Task-based routing
 
 | 任务类型 | 读取 |

@@ -116,6 +116,26 @@ Chipset Drivers（chipset/）— 厂商振动器芯片
 | Linear | 通用线性谐振致动器 | `chipset/linear/` |
 | TV Flag | TV 平台标志 | `vibrator.gni` 中 `drivers_peripheral_vibrator_feature_tv_flag` |
 
+### 知识文档路由（docs/knowledge）
+
+`docs/knowledge/` 下为六篇插件级知识文档，按任务类型索引（路径相对本 AGENTS.md）：
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、核心职责、职责边界、系统上下文、核心输入输出 | [业务背景](docs/knowledge/business-context.md) |
+| 架构分层、设计原则、非功能设计、what/why 架构约束 | [架构设计及约束](docs/knowledge/architecture.md) |
+| 修改代码前的领域约束（并发模型/锁顺序/错误码/版本选择/类型转换/日志与 Trace/内置效果映射表/特性开关） | [编码铁律](docs/knowledge/coding-standards.md) |
+| 术语和易混概念（VibratorMode/HDHAPTIC/Session 振动/CompositeEffect/VibratorInfo 三态/DeviceVibratorInfo/VDI/Product Mode/g_effectmap/VibratorIoCmd/VibratorDevice/hdf_misc_vibrator vs vibrator_service/EVENT_TYPE 三态/VibratorPackage/HdfWaveInformation） | [术语表](docs/knowledge/glossary.md) |
+| 实体、状态、关系和生命周期（VibratorDevice 单例/VibratorInterface 函数表/HapticPaket/VibratorPackage/HdfVibratorPlugInfo/VibratorInfo/Drv2605lDriverData/VibratorLinearDriverData） | [业务实体知识](docs/knowledge/vibrator-Entity.md) |
+| 技术原理、使用方式和限制（HDI 分层调用/VDI 动态加载与 Product Mode/HAL ioctl 分发/内置效果映射表/会话振动时序同步/厂商芯片 I2C·GPIO 访问） | [技术术语知识](docs/knowledge/vibrator-Technology.md) |
+
+按需阅读顺序（从任务进入知识，而非一次加载全部）：
+1. 不确定改动归属 → [业务背景](docs/knowledge/business-context.md) 应用定位 + [架构设计及约束](docs/knowledge/architecture.md) 逻辑架构。
+2. 改 HAL/HDI Impl/HDI Service 前必读 → [编码铁律](docs/knowledge/coding-standards.md)（锁顺序、错误码、版本选择、类型转换）。
+3. 遇到不熟悉的类型/术语 → [术语表](docs/knowledge/glossary.md)。
+4. 涉及 `VibratorDevice` 单例/`VibratorInterface` 函数表/`HapticPaket`/`VibratorPackage`/`VibratorInfo` 生命周期 → [业务实体知识](docs/knowledge/vibrator-Entity.md)。
+5. 涉及 VDI 加载/ioctl 分发/内置效果查表/会话振动时序/厂商芯片访问原理 → [技术术语知识](docs/knowledge/vibrator-Technology.md)。
+
 ### 在计划阶段，必须声明
 
 - **任务分类**（如：振动接口变更 / HD 触觉反馈 / 会话振动 / 热插拔支持 / HAL 适配 / 芯片驱动 / 内置效果 / 特性开关变更 / 测试修改）
