@@ -115,7 +115,7 @@ display 模块核心业务实体的完整知识定义，涵盖静态概念、动
 | 实体名称 | 图层（HdiLayer） |
 | 实体定义 | 表示显示设备上的一个硬件图层，包含图层缓冲区、区域、裁剪、Z 序、Alpha、混合类型、变换模式、合成类型、可见性等属性；对应 DRM plane |
 | 核心特征 | 由 `LayerInfo`（`interfaces/include/display_type.h:287`：width/height/type/bpp/pixFormat）创建；持有关联的 `BufferHandle`、`IRect`（区域/裁剪）、`LayerAlpha`、`BlendType`、`TransformType`、`CompositionType` |
-| 类型/分类 | VDI 层图层实体；图层类型分 `LAYER_TYPE_GRAPHIC`/`LAYER_TYPE_OVERLAY`/`LAYER_TYPE_SIDEBAND`/`LAYER_TYPE_CURSOR`（`display_type.h:75`） |
+| 类型/分类 | VDI 层图层实体；图层类型分 `LAYER_TYPE_GRAPHIC`/`LAYER_TYPE_OVERLAY`/`LAYER_TYPE_SIDEBAND`/`LAYER_TYPE_POINTER`（`display_type.h:75`） |
 
 ### 上下文与场景
 | 子维度 | 内容 |

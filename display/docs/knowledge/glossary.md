@@ -43,7 +43,7 @@ Linux 内核显示驱动框架，提供 KMS（Kernel Mode Setting）和 DMA-buf 
 描述显示设备硬件能力的结构体，定义在 `interfaces/include/display_type.h:449`，包含设备名称、接口类型（`InterfaceType`）、物理尺寸、支持图层数、虚拟显示数、写回支持、属性数及属性数组。通过 `GetDisplayCapability` 查询（`display_composer_service.cpp:467`）。
 
 ## 合成类型（CompositionType）
-指示图层的合成方式，定义在 `interfaces/include/display_type.h:497`：`COMPOSITION_CLIENT`（CPU/GPU 合成）、`COMPOSITION_DEVICE`（硬件合成）、`COMPOSITION_CURSOR`、`COMPOSITION_VIDEO`、`COMPOSITION_DEVICE_CLEAR`、`COMPOSITION_CLIENT_CLEAR`、`COMPOSITION_TUNNEL`。上层通过 `SetLayerCompositionType` 指定期望的合成方式。
+指示图层的合成方式，定义在 `interfaces/include/display_type.h:497`：`COMPOSITION_CLIENT`（CPU/GPU 合成）、`COMPOSITION_DEVICE`（硬件合成）、`COMPOSITION_POINTER`、`COMPOSITION_VIDEO`、`COMPOSITION_DEVICE_CLEAR`、`COMPOSITION_CLIENT_CLEAR`、`COMPOSITION_TUNNEL`。上层通过 `SetLayerCompositionType` 指定期望的合成方式。
 
 ## 像素格式（PixelFormat）
 显示缓冲区的像素排列格式，定义在 `interfaces/include/display_type.h:130`，涵盖 CLUT（调色板）、RGB、BGR、YUV（interleaved/semi-planar/planar/packed）等格式。`LayerInfo.pixFormat`（`display_type.h:292`）和 `BufferHandle.format` 使用此枚举。
