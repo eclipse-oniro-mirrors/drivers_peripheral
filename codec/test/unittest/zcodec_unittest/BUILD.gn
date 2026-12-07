@@ -92,6 +92,7 @@ ohos_unittest("zcodec_idl_buffer_unit_test") {
       "graphic_surface:surface",
       "hilog:libhilog",
       "ipc:ipc_single",
+      "memory_utils:libdmabufheap",
   ]
   include_dirs = [
     "../../demo/zcodec/tester",
