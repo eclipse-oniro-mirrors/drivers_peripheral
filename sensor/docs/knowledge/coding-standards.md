@@ -15,8 +15,8 @@
 
 ## IPC 回调与生命周期
 
-- **禁止**重复向 VDI 层 `Register` 同一 groupId 的 HAL 回调。`SensorImpl::Register` 中 `g_groupIdCallBackMap[groupId]` 已存在时直接 `push_back` 新 `ISensorCallbackVdi` 并返回成功，**不**再调用 `sensorInterface->Register`（`sensor_impl.cpp:289`）。只有该 groupId 首次注册才向 HAL 注册 `TradtionalSensorDataCallback`/`MedicalSensorDataCallback`。
-- **禁止**在 `Unregister` 时当 vector size > `CALLBACK_CTOUNT_THRESHOLD`(1) 时调用 HAL `Unregister`，**只能** `erase` 当前回调；仅当剩最后一个时才调 HAL `Unregister` 并 `erase(groupId)`（`sensor_impl.cpp:379`）。违反会导致其他仍订阅的客户端丢失数据。
+- **禁止**重复向 VDI 层 `Register` 同一 groupId 的 HAL 回调。`SensorImpl::Register` 中 `g_groupIdCallBackMap[groupId]` 已存在时直接 `push_back` 新 `ISensorCallbackVdi` 并返回成功，**不**再调用 `sensorInterface->Register`（`sensor_impl.cpp:289`）。只有该 groupId 初次注册才向 HAL 注册 `TradtionalSensorDataCallback`/`MedicalSensorDataCallback`。
+- **禁止**在 `Unregister` 时当 vector size > `CALLBACK_CTOUNT_THRESHOLD`(1) 时调用 HAL `Unregister`，**只能** `erase` 当前回调；仅当剩最后一个时才调 HAL `Unregister` 并 `erase(groupId)`（`sensor_impl.cpp:379`）。违反会导致其它仍订阅的客户端丢失数据。
 - **禁止**用裸 `IRemoteObject*` 作为 `callbackMap` 的 key，**必须**用 `sptr<IRemoteObject>` 管理引用计数，并通过 `g_callBackDeathRecipientMap`（`sensor_if_service.cpp:49`）建立 `IRemoteObject* → CallBackDeathRecipient` 映射以便移除。
 
 ## 内存与缓冲区安全

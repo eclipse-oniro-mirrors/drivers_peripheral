@@ -21,7 +21,7 @@
 - **禁止**修改 `display_config.gni` 中的 `declare_args()` 开关默认值而不同步 `display_defines` 宏列表和 `bundle.json` 的 `features` 数组。`display_config.gni:22-41` 中每个开关都对应 `display_defines` 中的条件编译宏（如 `DISPLAY_COMMUNITY`、`COMPOSER_VDI_DEFAULT_LIBRARY_ENABLE`、`BUFFER_VDI_DEFAULT_LIBRARY_ENABLE`、`DISPLAY_HICOLLIE_ENABLE`、`DISPLAY_P7885`）。`bundle.json:18-24` 的 `features` 数组必须与 `declare_args()` 一一对应（当前 5 个开关）。**特别注意**：`drivers_peripheral_display_hicollie_enable` 在非 community 构建中被强制设为 true（`display_config.gni:36`），即使源码默认值为 false；不得在 community 构建中手动启用 HiCollie。
 
 ## 版本兼容
-- **禁止**仅在单一版本中引入新能力而忽略其他活跃版本。Composer v1_0–v1_5 和 Buffer v1_0–v1_4 全部参与构建（`composer/hdi_service/include/display_composer_service.h:20-36` 引入 v1_1 至 v1_6 的头文件）。跨版本交互必须通过版本化库显式选择。新增接口需同步所有活跃版本的 IDL 定义。
+- **禁止**仅在单一版本中引入新能力而忽略其它活跃版本。Composer v1_0–v1_5 和 Buffer v1_0–v1_4 全部参与构建（`composer/hdi_service/include/display_composer_service.h:20-36` 引入 v1_1 至 v1_6 的头文件）。跨版本交互必须通过版本化库显式选择。新增接口需同步所有活跃版本的 IDL 定义。
 
 ## IPC 与 FD 传递
 - **禁止**在 IPC 边界直接传递裸 `int32_t` fd 而不包装为 `HdifdParcelable`/`HdifdInfo`。`GetDisplayReleaseFence` 将 VDI 返回的 `int32_t` fd 列表包装为 `sptr<HdifdParcelable>`（`composer/hdi_service/src/display_composer_service.cpp:664`）；`SetVirtualDisplayBuffer` 从 `HdifdParcelable` 提取 fd 后传递给 VDI（`display_composer_service.cpp:704`）。`BufferHandle*` 通过 `NativeBuffer::GetBufferHandle()` 获取后传递给 VDI 层。

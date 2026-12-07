@@ -9,7 +9,7 @@
 1. **实现相机 HDI 接口**：以 `hdi_service/v1_0/` 实现 `ICameraHost`/`ICameraDevice`/`IStreamOperator`/`IOfflineStreamOperator` 标准南向接口，供上层 Camera Service 通过 IPC 或直通方式调用。
 2. **加载并托管厂商驱动（VDI）**：`CameraHostService` 通过 `HdfLoadVdi` 动态加载 VDI 动态库（`libcamera_host_vdi_impl_1.0.z.so` 或 `libcamera_external_usb_camera.so`），把硬件相关实现委托给 VDI 层。
 3. **提供平台无关的公共能力**：`vdi_base/common/` 提供 Buffer 管理、设备管理、元数据管理、Pipeline 核心、V4L2 适配与稳定性工具，作为 `inner_kits` 对外暴露给板载 VDI 复用。
-4. **提供 C 语言门面（hal_c）**：`hal_c/hdi_cif/` 暴露 C 接口门面（`camera_host.h`、`stream_operator.h` 等），便于 C 代码或 NDK 场景调用。
+4. **提供 C 语言门面（hal_c）**：`hal_c/hdi_cif/` 暴露 C 接口门面（`camera_host.h`、`stream_operator.h` 等），便于 C 代码或 原生开发套件 场景调用。
 
 处理对象：CameraId、CameraAbility（metadata）、StreamInfo、CaptureInfo、Buffer、Pipeline 节点、HCS 配置。
 
@@ -70,7 +70,7 @@ BOARD --> HW
 | 输入来源 | 主要参数/类型 | 触发时机 | 入口符号 |
 |---|---|---|---|
 | HDF 驱动加载 | `HdfDeviceObject*` | devhost 加载 `camera_service` 模块 | `HdfCameraHostDriverBind` (`interfaces/hdi_ipc/camera_host_driver.cpp:67`) |
-| HCS 配置 | `vdiLibList` 字符串数组 | `GetInstance` 首次调用 | `CameraHostService::GetVdiLibList` (`hdi_service/v1_0/src/camera_host_service.cpp:41`) |
+| HCS 配置 | `vdiLibList` 字符串数组 | `GetInstance` 初次调用 | `CameraHostService::GetVdiLibList` (`hdi_service/v1_0/src/camera_host_service.cpp:41`) |
 | HDI 调用 | `cameraId`、`StreamInfo`、`CaptureInfo`、`modeSetting` | 上层 Camera Service 调用 | `CameraHostService::OpenCamera` / `StreamOperatorService::Capture` 等 |
 | VDI 回调上报 | `VdiCameraStatus`、`VdiCaptureEndedInfo`、`VdiCaptureErrorInfo`、metadata | 设备状态变化、帧到达、捕获结束 | `ICameraHostVdiCallback` / `IStreamOperatorVdiCallback`（`vdi_base/interfaces/v1_0/`） |
 | Buffer 生产 | V4L2 DQBuffer、Surface BufferQueue | 流运行时持续 | `IPort::DeliverBuffer` (`vdi_base/common/pipeline_core/nodes/include/inode.h:42`) |

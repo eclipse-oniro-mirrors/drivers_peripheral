@@ -231,6 +231,6 @@ P --> U: ret
 ### 约束与限制（Constraints）
 | 子维度 | 内容 |
 |---|---|
-| 系统限制 | drv2605l 支持 `regWidth` 1 字节或 2 字节，其他返回 `HDF_FAILURE`（`vibrator_drv2605l_driver.c:83`）；linear 仅支持 `busType==VIBRATOR_BUS_GPIO`，否则 `HDF_FAILURE`（`vibrator_linear_driver.c:48`）；drv2605l `intensity==0`/`frequency==0` 跳过写寄存器（用系统默认） |
+| 系统限制 | drv2605l 支持 `regWidth` 1 字节或 2 字节，其它返回 `HDF_FAILURE`（`vibrator_drv2605l_driver.c:83`）；linear 仅支持 `busType==VIBRATOR_BUS_GPIO`，否则 `HDF_FAILURE`（`vibrator_linear_driver.c:48`）；drv2605l `intensity==0`/`frequency==0` 跳过写寄存器（用系统默认） |
 | 并发约束 | drv2605l 双锁 `g_drv2605lRegMutex` → `drvData->i2cMutex`，顺序固定不可反向；linear 单锁 `g_linearVibratorRegMutex`；`Release*` 持 reg mutex 跨 NULL-out 与 free，使在飞回调 drain 完再释放 |
 | 安全约束 | `I2cOpen`/`I2cClose` 配对（`ReleaseDrv2605lBusHandle`，`vibrator_drv2605l_driver.c:50`）；`DetectDrv2605lDevice` 每个失败分支调用 `ReleaseDrv2605lBusHandle` 防泄漏；`InitDrv2605lChip` 写 4 寄存器任一失败返回 `HDF_FAILURE` |

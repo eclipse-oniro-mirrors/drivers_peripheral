@@ -108,7 +108,7 @@ Bmi160Driver --> SensorController : AccelRegisterChipOps(ops)\n通过 sensor_dev
 
 1. **HDI Service 驱动入口**（`hdi_service_3.0/sensor_if_driver.cpp`）：`HdfDriverEntry`（moduleName=`sensor_service`）在 `HdfSensorInterfaceDriverBind` 中通过 `ISensorInterface::Get(true)` 获取 `SensorIfService` 实例并注册 stub，将 HDF `Dispatch` 转为 IPC `SendRequest`（`sensor_if_driver.cpp:51`）。
 2. **HDI Service 实现**（`hdi_service_3.0/sensor_if_service.cpp`）：`SensorIfService` 实现 `V3_1::ISensorInterface`，构造时 `GetSensorVdiImpl` 加载 VDI 库（`sensor_if_service.cpp:78`）；`Init` 调用 VDI `Init` 并拉取一次 `GetAllSensorInfo`（`sensor_if_service.cpp:113`）。多客户端配置由 `SensorClientsManager` 单例托管，IPC 调用以 `HdfRemoteGetCallingPid()` 作为 serviceId。
-3. **HDI Impl/VDI**（`hdi_impl/sensor_impl.cpp`）：`SensorImpl` 实现 `ISensorInterfaceVdi`，`Init` 调 `NewSensorInterfaceInstance`（HAL 入口）获取 C 风格 `SensorInterface*` 并注册 dump（`sensor_impl.cpp:98`）。`Register` 按 groupId 聚合 `ISensorCallbackVdi`，仅首次向 HAL 注册 `TradtionalSensorDataCallback`/`MedicalSensorDataCallback`。
+3. **HDI Impl/VDI**（`hdi_impl/sensor_impl.cpp`）：`SensorImpl` 实现 `ISensorInterfaceVdi`，`Init` 调 `NewSensorInterfaceInstance`（HAL 入口）获取 C 风格 `SensorInterface*` 并注册 dump（`sensor_impl.cpp:98`）。`Register` 按 groupId 聚合 `ISensorCallbackVdi`，仅初次向 HAL 注册 `TradtionalSensorDataCallback`/`MedicalSensorDataCallback`。
 4. **HAL**（`hal/src/`）：
    - `sensor_manager.c`：`NewSensorInterfaceInstance` 单例初始化 `SensorDevManager`，通过 `HdfGetServiceNameByDeviceClass(DEVICE_CLASS_SENSOR)` 枚举所有 HDF 传感器服务并加入 `managerHead` 链表（`sensor_manager.c:50`）。
    - `sensor_controller.c`：实现 `SensorInterface` 的所有函数指针（`GetSensorDeviceMethods`，`sensor_controller.c:495`），每个操作经 `SendSensorMsg`→`ioService->dispatcher->Dispatch(SENSOR_IO_CMD_OPS, ...)` 下发（`sensor_controller.c:239`）。
@@ -145,7 +145,7 @@ Bmi160Driver --> SensorController : AccelRegisterChipOps(ops)\n通过 sensor_dev
 
 - **chipset 按传感器类型独立目录，不交叉混改**
   - **what**：`chipset/accel/`、`chipset/gyro/`、`chipset/als/` 等独立，每个芯片型号一个 `HdfDriverEntry`（如 `HDF_SENSOR_ACCEL_BMI160`，`accel_bmi160.c:226`）
-  - **why**：芯片驱动由厂商维护，交叉修改会破坏其他厂商构建
+  - **why**：芯片驱动由厂商维护，交叉修改会破坏其它厂商构建
 
 - **VDI 锁顺序：g_mutex 不得与 HAL eventMutex 嵌套**
   - **what**：`SensorImpl::Register`/`UnregisterImpl` 必须先释放 `g_mutex` 再调用 `sensorInterface->Register/Unregister`（后者持 `eventMutex`），数据上报路径 `OnSensorEventReceived`(eventMutex) → `ReportSensorEventsData`(g_mutex) 锁序相反（`sensor_impl.cpp:267`/`sensor_impl.cpp:352` 注释）

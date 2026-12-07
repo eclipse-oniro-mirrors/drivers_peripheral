@@ -50,7 +50,7 @@
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | HAL `GetSensorInfo`（`sensor_controller.c:153`）持 `manager->mutex`，首次调用时遍历 `managerHead` 链表对每个 `HdfIoService` 发 `SENSOR_IO_CMD_GET_INFO_LIST`，`GetSensorInfoFromReply`（`sensor_controller.c:92`）反序列化并 `SetSensorIdClassification` 建立 sensorId→ioService 映射。结果缓存于 `manager->sensorInfoEntry`，后续直接返回。VDI `GetAllSensorInfo`（`sensor_impl.cpp:110`）拷贝为 `HdfSensorInformationVdi` vector；HDI Service `GetAllSensorInfo`（`sensor_if_service.cpp:665`）再转为 V3_0 结构并 `CopySensorInfo` 到 `SensorClientsManager::sensorInfo_` |
+| 交互流程 | HAL `GetSensorInfo`（`sensor_controller.c:153`）持 `manager->mutex`，初次调用时遍历 `managerHead` 链表对每个 `HdfIoService` 发 `SENSOR_IO_CMD_GET_INFO_LIST`，`GetSensorInfoFromReply`（`sensor_controller.c:92`）反序列化并 `SetSensorIdClassification` 建立 sensorId→ioService 映射。结果缓存于 `manager->sensorInfoEntry`，后续直接返回。VDI `GetAllSensorInfo`（`sensor_impl.cpp:110`）拷贝为 `HdfSensorInformationVdi` vector；HDI Service `GetAllSensorInfo`（`sensor_if_service.cpp:665`）再转为 V3_0 结构并 `CopySensorInfo` 到 `SensorClientsManager::sensorInfo_` |
 | 状态流转 | 生命周期内不变；`ReleaseAllSensorInfo`（`sensor_controller.c:41`）释放 `sensorInfoEntry` 与 `sensorIdListHead` |
 
 ### 规格与约束
@@ -121,7 +121,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 交互流程 | `Register`/`RegisterAsync`（`sensor_if_service.cpp:847`/`1112`）时 `ReportDataCbRegister` 创建/更新 SensorClientInfo 并 `SetReportDataCb`；`SetBatch` 时 `SetClientSenSorConfig` 写 `sensorConfigMap_`；`Disable` 时 `DeleteClientSenSorConfig` 移除；`ReportEachClient` 遍历各 client 按 `curCountMap_`/`periodCountMap_` 节流后回调 |
-| 状态流转 | 创建（首次 Register）→ 配置（SetBatch/Enable）→ 移除（Unregister 或 death recipient）。`oneway` 由 RegisterAsync 设 true，影响回调是否异步 |
+| 状态流转 | 创建（初次 Register）→ 配置（SetBatch/Enable）→ 移除（Unregister 或 death recipient）。`oneway` 由 RegisterAsync 设 true，影响回调是否异步 |
 
 ### 规格与约束
 | 子维度 | 内容 |
@@ -155,7 +155,7 @@
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | `Register`：`AddCallbackMap` 加 death recipient 并 push 到 `callbackMap[groupId]`；若该 groupId 首次注册则 `GetSensorCb(REGISTER_SENSOR)` 创建 `SensorCallbackVdi` 并 `sensorVdiImplV1_1_->Register`，VDI 层 `SensorImpl::Register` push 到 `g_groupIdCallBackMap[sensorType]`，仅首次向 HAL 注册 `TradtionalSensorDataCallback`。`Unregister`：`RemoveCallbackMap` 移除并 `DisableUnusedSensors`，VDI 层 `UnregisterImpl` 在 size>1 时只 erase，size==1 时才调 HAL `Unregister`。死亡：`OnRemoteDied` 遍历清理 |
+| 交互流程 | `Register`：`AddCallbackMap` 加 death recipient 并 push 到 `callbackMap[groupId]`；若该 groupId 初次注册则 `GetSensorCb(REGISTER_SENSOR)` 创建 `SensorCallbackVdi` 并 `sensorVdiImplV1_1_->Register`，VDI 层 `SensorImpl::Register` push 到 `g_groupIdCallBackMap[sensorType]`，仅初次向 HAL 注册 `TradtionalSensorDataCallback`。`Unregister`：`RemoveCallbackMap` 移除并 `DisableUnusedSensors`，VDI 层 `UnregisterImpl` 在 size>1 时只 erase，size==1 时才调 HAL `Unregister`。死亡：`OnRemoteDied` 遍历清理 |
 | 状态流转 | 空 → 注册（push）→ 多客户端追加 → 逐个移除 → 空（最后移除触发 HAL Unregister） |
 
 ### 规格与约束

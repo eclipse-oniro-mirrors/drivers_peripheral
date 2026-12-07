@@ -15,7 +15,7 @@ vibrator 模块核心业务实体的完整知识定义，涵盖静态概念、�
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | `NewVibratorInterfaceInstance` 创建（首次）：持 `g_instanceMutex` → 检查 `initState` → `OsalMutexInit` → 填充 `vibratorDevInstance` 函数表 → `HdfIoServiceBind` → `initState=true` → 返回函数表指针。每个 `VibratorInterfaceImpl` 方法（如 `VibratorInterfaceImpl::StartOnce`）进入时 `NewVibratorInterfaceInstance` 拿函数表。`FreeVibratorInterfaceInstance` 释放：持 `g_instanceMutex` → 检查 `!initState` → `HdfIoServiceRecycle` + `OsalMutexDestroy` + `initState=false` |
+| 交互流程 | `NewVibratorInterfaceInstance` 创建（初次）：持 `g_instanceMutex` → 检查 `initState` → `OsalMutexInit` → 填充 `vibratorDevInstance` 函数表 → `HdfIoServiceBind` → `initState=true` → 返回函数表指针。每个 `VibratorInterfaceImpl` 方法（如 `VibratorInterfaceImpl::StartOnce`）进入时 `NewVibratorInterfaceInstance` 拿函数表。`FreeVibratorInterfaceInstance` 释放：持 `g_instanceMutex` → 检查 `!initState` → `HdfIoServiceRecycle` + `OsalMutexDestroy` + `initState=false` |
 | 状态流转 | `initState=false`（未初始化）→ `NewVibratorInterfaceInstance` 成功后 `true`（已初始化）→ `FreeVibratorInterfaceInstance` 后 `false`（已释放）。`ioService==NULL` 时 `New` 返回 NULL（`vibrator_controller.c:420`） |
 
 ### 规格与约束

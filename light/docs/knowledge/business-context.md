@@ -17,7 +17,7 @@
 
 ### 职责边界（本组件不负责）
 
-以下职责由其他模块承担，本组件不负责：
+以下职责由其它模块承担，本组件不负责：
 
 - **HDI IDL 接口定义**：由 `drivers/interface/light/` 的接口团队维护，本仓仅是实现方，不反向修改 IDL 源文件（`.idl`）。proxy/stub 代码由 `hdi-gen` 工具自动生成，不在本仓源码树。
 - **厂商灯光硬件驱动**：`hal/` 下提供 HAL 框架与 default 实现，底层具体 LED 驱动（如 GPIO/PWM 控制器驱动，HCS 中注册为 `"hdf_light"` 服务）由芯片厂商维护。本仓 HAL 通过 `HdfIoServiceBind("hdf_light")` 对接，不直接操作硬件寄存器。
@@ -57,13 +57,13 @@ Dumper --> HAL : GetLightDump()\nDevHostRegisterDumpHost
 
 | 输入类型 | 来源 | 主要参数/数据 | 触发时机 |
 |---|---|---|---|
-| `GetLightInfo` IPC 调用 | 上层灯光服务经 proxy | 出参 `vector<HdfLightInfo>& info` | 系统启动后首次查询、灯列表变更 |
+| `GetLightInfo` IPC 调用 | 上层灯光服务经 proxy | 出参 `vector<HdfLightInfo>& info` | 系统启动后初次查询、灯列表变更 |
 | `TurnOnLight` IPC 调用 | battery_manager/notification | `lightId`(1-3)、`HdfLightEffect`(RGB/WRGB颜色 + flashMode + onTime/offTime) | 电量变化、通知到达、闹钟触发 |
 | `TurnOnMultiLights` IPC 调用 | notification 子系统 | `lightId`、`vector<HdfLightColor>`(多组颜色) | 多通道灯同步控制 |
 | `TurnOffLight` IPC 调用 | 上层服务 | `lightId` | 状态结束、熄灯 |
 | HDF Bind/Init 回调 | HDF 框架 | `HdfDeviceObject*` | 进程启动、HDF 加载驱动 |
 | dump 请求 | hidumper | `HdfSBuf* data`(argv: -h/-c) | 运维诊断 |
-| 底层灯信息 reply | 厂商驱动 `"hdf_light"` | `lightNum` + N 组 `{lightId, lightName, lightNumber, lightType}` | `GetLightInfo` 首次查询时由底层回复 |
+| 底层灯信息 reply | 厂商驱动 `"hdf_light"` | `lightNum` + N 组 `{lightId, lightName, lightNumber, lightType}` | `GetLightInfo` 初次查询时由底层回复 |
 
 源码依据：`hdi_service/light_if_service.cpp:82-191`（四个 HDI 方法）；`hdi_service/light_if_driver.cpp:61-91`（Bind 回调）；`hal/src/light_controller.c:130-174`（GetLightInfo 读取底层 reply）；`hal/src/light_dump.c:140-181`（dump 入口）。
 

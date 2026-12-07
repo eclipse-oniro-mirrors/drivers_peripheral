@@ -13,7 +13,7 @@
 ## 内存安全
 - **禁止**用 `strcpy` 替代 `strcpy_s` 复制 `lightName`。`lightName` 目标大小 `NAME_MAX_LEN=16`，必须用 `strcpy_s` 并检查返回值 `EOK`（依据：`hal/src/light_controller.c:110`，`hdi_impl/light_interface_impl.cpp:69`）。
 - **禁止**在 `ReadLightInfo` 释放 `lightInfoEntry` 后不置 NULL 再重新分配。`OsalMemFree` 后必须 `priv->lightInfoEntry = NULL`，避免悬垂指针（依据：`hal/src/light_controller.c:91-93`）。
-- **禁止**在 `GetLightInfo` 缓存返回后继续访问底层 sbuf。首次查询成功后 `lightInfoEntry` 被缓存，后续调用直接返回（`lightNum > 0` 分支），不应再触发 sbuf 读取（依据：`hal/src/light_controller.c:139-143`）。
+- **禁止**在 `GetLightInfo` 缓存返回后继续访问底层 sbuf。初次查询成功后 `lightInfoEntry` 被缓存，后续调用直接返回（`lightNum > 0` 分支），不应再触发 sbuf 读取（依据：`hal/src/light_controller.c:139-143`）。
 - **禁止**在 `LightInterfaceImpl::TurnOnMultiLights` 中对变长数组 `LightColor lightColor[num]` 不做大小限制。`num` 来自 `colors.size()`，须确保上游已做 `MULTI_LIGHT_MAX_NUMBER` 校验；该处使用 VLA，过大 num 会导致栈溢出（依据：`hdi_impl/light_interface_impl.cpp:118-119`）。
 
 ## VDI 加载

@@ -260,14 +260,14 @@ display 模块核心业务实体的完整知识定义，涵盖静态概念、动
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | `GetHalFuncs` 首次调用时 `malloc` + `memset_s` + 填充函数指针 → 调用方通过函数指针调用 → `DispCmdSend` 构造 `HdfSBuf` + `HdfIoServiceBind` + `Dispatch` → 回收 sbuf |
+| 交互流程 | `GetHalFuncs` 初次调用时 `malloc` + `memset_s` + 填充函数指针 → 调用方通过函数指针调用 → `DispCmdSend` 构造 `HdfSBuf` + `HdfIoServiceBind` + `Dispatch` → 回收 sbuf |
 | 状态流转 | 未初始化 → `GetHalFuncs` 创建（`g_halFuncsMutex` 保护）→ 返回静态指针 → 进程生命周期内复用 |
 
 ### 规格与约束
 | 子维度 | 内容 |
 |---|---|
 | 业务规则 | `DispEventProcess` 将 `devId` 和 `val` 编码为 `(devId << 16) | (val & 0xffff)` 单个 uint32 传输；`GetInfo` 通过 `HdfSbufReadBuffer` 读取 `struct DispInfo` 并 `memcpy_s` |
-| 并发约束 | `g_halFuncsMutex`（`pthread_mutex_t`）序列化惰性初始化，修复并发首次调用的 DCL 竞态（`hal/disp_hal.c:194`） |
+| 并发约束 | `g_halFuncsMutex`（`pthread_mutex_t`）序列化惰性初始化，修复并发初次调用的 DCL 竞态（`hal/disp_hal.c:194`） |
 
 ### 知识关联
 | 子维度 | 内容 |

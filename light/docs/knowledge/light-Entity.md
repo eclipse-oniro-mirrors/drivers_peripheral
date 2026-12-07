@@ -15,13 +15,13 @@
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | 上层调用 `NewLightInterfaceInstance()` → 首次调用初始化 mutex、绑定 ioService、填充函数指针 → 返回 `&lightDevInstance` → 调用各方法 → 调用 `FreeLightInterfaceInstance()` 释放 ioService 与内存 |
+| 交互流程 | 上层调用 `NewLightInterfaceInstance()` → 初次调用初始化 mutex、绑定 ioService、填充函数指针 → 返回 `&lightDevInstance` → 调用各方法 → 调用 `FreeLightInterfaceInstance()` 释放 ioService 与内存 |
 | 状态流转 | 未初始化（`initState=false`）→ 已初始化（`initState=true`，ioService 已绑定，mutex 已 init）→ 已释放（`initState=false`，ioService 已 recycle，mutex 已 destroy，lightInfoEntry 已 free）。`FreeLightInterfaceInstance` 幂等（`initState=false` 时直接返回成功） |
 
 ### 规格与约束
 | 子维度 | 内容 |
 |---|---|
-| 业务规则 | 单例：`lightDevInstance` 为 static 变量，整个进程共享一个实例；`GetLightInfo` 首次查询后缓存 `lightInfoEntry`，后续直接返回缓存；`lightId` 必须 < `LIGHT_ID_BUTT(4)`；`flashMode` 校验范围 0-1（不含 GRADIENT） |
+| 业务规则 | 单例：`lightDevInstance` 为 static 变量，整个进程共享一个实例；`GetLightInfo` 初次查询后缓存 `lightInfoEntry`，后续直接返回缓存；`lightId` 必须 < `LIGHT_ID_BUTT(4)`；`flashMode` 校验范围 0-1（不含 GRADIENT） |
 | 并发约束 | `LightDevice.mutex` 保护所有 ioService dispatch 与 lightInfoEntry 读写；单例无引用计数，`FreeLightInterfaceInstance` 后所有持有旧指针的调用方将访问已释放的 ioService |
 
 ### 知识关联
@@ -50,7 +50,7 @@
 ### 上下文与场景
 | 子维度 | 内容 |
 |---|---|
-| 交互流程 | `NewLightInterfaceInstance` 初始化 mutex → `HdfIoServiceBind("hdf_light")` 绑定服务 → `initState=true`；`GetLightInfo` 首次 dispatch 后填充 `lightNum` 与 `lightInfoEntry`；`FreeLightInterfaceInstance` recycle ioService、free lightInfoEntry、destroy mutex |
+| 交互流程 | `NewLightInterfaceInstance` 初始化 mutex → `HdfIoServiceBind("hdf_light")` 绑定服务 → `initState=true`；`GetLightInfo` 初次 dispatch 后填充 `lightNum` 与 `lightInfoEntry`；`FreeLightInterfaceInstance` recycle ioService、free lightInfoEntry、destroy mutex |
 | 状态流转 | `initState=false` + `ioService=NULL` + `lightInfoEntry=NULL` → `initState=true` + `ioService!=NULL`（mutex init）→ `initState=false` + `ioService=NULL` + `lightInfoEntry=NULL`（mutex destroy） |
 
 ### 规格与约束
@@ -86,7 +86,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 交互流程 | `GetLightInfo`(HAL) dispatch `LIGHT_IO_CMD_GET_INFO_LIST` → 底层 reply 写入 `lightNum` + N 组 `{lightId, lightName, lightNumber, lightType}` → `ReadLightInfo` 反序列化到 `lightInfoEntry` 数组 → VDI 层逐条转 `HdfLightInfoVdi` → service 层转 `HdfLightInfo`(IDL) 返回上层 |
-| 状态流转 | 底层动态配置（可随 HCS 变更），HAL 首次查询后缓存，进程内不变。`ReadLightInfo` 每次调用先释放旧缓存再分配新内存 |
+| 状态流转 | 底层动态配置（可随 HCS 变更），HAL 初次查询后缓存，进程内不变。`ReadLightInfo` 每次调用先释放旧缓存再分配新内存 |
 
 ### 规格与约束
 | 子维度 | 内容 |

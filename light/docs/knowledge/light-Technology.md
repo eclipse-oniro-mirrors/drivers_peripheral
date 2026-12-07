@@ -164,8 +164,8 @@ Vdi -> So : dlclose
 ### 原理（Principles）
 | 子维度 | 内容 |
 |---|---|
-| 核心机制 | `LightDevice` 通过 `GetLightDevicePriv()` 返回 static 局部变量地址实现进程级单例。`NewLightInterfaceInstance()` 在首次调用时 `OsalMutexInit` 初始化互斥锁，`FreeLightInterfaceInstance()` 调用 `OsalMutexDestroy` 销毁。所有硬件操作（`GetLightInfo`/`OnLight`/`OffLight`/`OnMultiLights`）在入口 `OsalMutexLock(&priv->mutex)`、出口 `OsalMutexUnlock(&priv->mutex)`，串行化 `SendLightMsg` dispatch。`GetLightInfo` 首次查询后缓存 `lightInfoEntry`，后续 `lightNum > 0` 直接返回缓存（不持锁），避免重复 IPC。`LightInterface` 实例 `lightDevInstance` 也为 static，整个进程共享一份函数指针表。 |
-| 关键流程 | 首次 `NewLightInterfaceInstance` → mutex init + ioService bind + 填充函数指针 + `initState=true` → 并发调用方法 → `OsalMutexLock` → dispatch → `OsalMutexUnlock` → `FreeLightInterfaceInstance` → ioService recycle + lightInfoEntry free + mutex destroy |
+| 核心机制 | `LightDevice` 通过 `GetLightDevicePriv()` 返回 static 局部变量地址实现进程级单例。`NewLightInterfaceInstance()` 在初次调用时 `OsalMutexInit` 初始化互斥锁，`FreeLightInterfaceInstance()` 调用 `OsalMutexDestroy` 销毁。所有硬件操作（`GetLightInfo`/`OnLight`/`OffLight`/`OnMultiLights`）在入口 `OsalMutexLock(&priv->mutex)`、出口 `OsalMutexUnlock(&priv->mutex)`，串行化 `SendLightMsg` dispatch。`GetLightInfo` 初次查询后缓存 `lightInfoEntry`，后续 `lightNum > 0` 直接返回缓存（不持锁），避免重复 IPC。`LightInterface` 实例 `lightDevInstance` 也为 static，整个进程共享一份函数指针表。 |
+| 关键流程 | 初次 `NewLightInterfaceInstance` → mutex init + ioService bind + 填充函数指针 + `initState=true` → 并发调用方法 → `OsalMutexLock` → dispatch → `OsalMutexUnlock` → `FreeLightInterfaceInstance` → ioService recycle + lightInfoEntry free + mutex destroy |
 
 ```plantuml
 @startuml
@@ -199,7 +199,7 @@ B --> Singleton : 返回 ret
 ### 使用方式（Usage）
 | 子维度 | 内容 |
 |---|---|
-| 核心 API | `GetLightDevicePriv()`（`light_controller.c:39`）获取单例；`NewLightInterfaceInstance()`（`light_controller.c:387`）初始化并返回 `LightInterface*`；`FreeLightInterfaceInstance()`（`light_controller.c:415`）释放。调用前提：首次调用前 `initState=false`。资源收尾：进程退出或不再使用时调 `FreeLightInterfaceInstance`。内部触发：VDI 层 `LightInterfaceImpl` 每个方法都调用 `NewLightInterfaceInstance()` 获取单例（`light_interface_impl.cpp:33,46,84,112,142`）。 |
+| 核心 API | `GetLightDevicePriv()`（`light_controller.c:39`）获取单例；`NewLightInterfaceInstance()`（`light_controller.c:387`）初始化并返回 `LightInterface*`；`FreeLightInterfaceInstance()`（`light_controller.c:415`）释放。调用前提：初次调用前 `initState=false`。资源收尾：进程退出或不再使用时调 `FreeLightInterfaceInstance`。内部触发：VDI 层 `LightInterfaceImpl` 每个方法都调用 `NewLightInterfaceInstance()` 获取单例（`light_interface_impl.cpp:33,46,84,112,142`）。 |
 
 ### 代码关联（Code）
 | 子维度 | 内容 |

@@ -18,24 +18,24 @@
 
 ```plantuml
 @startuml
-rectangle "HDI 服务层\nhdi_service/v1_0" as L1 {
+rectangle "HDI 服务层\nhdi_service/v1_0" as Layer1 {
   component "CameraHostService\n(hdi_service/v1_0/include/camera_host_service.h)" as CHS
   component "CameraDeviceService" as CDS
   component "StreamOperatorService" as SOS
   component "camera_service_type_converter\n(HDI<->VDI 类型转换)" as CONV
 }
-rectangle "HDI IPC/直通兼容层\ninterfaces/" as L2 {
+rectangle "HDI IPC/直通兼容层\ninterfaces/" as Layer2 {
   component "camera_host_driver.cpp\nHdfDriverEntry" as DRV
   component "hdi_passthrough/*_stub.h\n(手写兼容层)" as STUB
   component "hdi_ipc/utils/utils_data_stub" as USTUB
 }
-rectangle "VDI 契约层\nvdi_base/interfaces/v1_0" as L3 {
+rectangle "VDI 契约层\nvdi_base/interfaces/v1_0" as Layer3 {
   component "ICameraHostVdi" as IHV
   component "ICameraDeviceVdi" as IDV
   component "IStreamOperatorVdi" as ISV
   component "VdiWrapperCameraHost" as WRAP
 }
-rectangle "公共能力层\nvdi_base/common" as L4 {
+rectangle "公共能力层\nvdi_base/common" as Layer4 {
   component "BufferManager/BufferPool" as BM
   component "DeviceManager(IManager/IController/ISensor)" as DM
   component "IPipelineCore/IStreamPipelineCore" as PC

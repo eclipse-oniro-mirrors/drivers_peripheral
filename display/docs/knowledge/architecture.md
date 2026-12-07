@@ -102,7 +102,7 @@ HalDefault --> Kernel : HDF ioctl
 | 并发 — Composer 读写锁保护服务生命周期 | `g_rwLock`（`pthread_rwlock_t`）保护 dispatch 与 release 之间的并发；release 时置 `g_stop = true` 阻止新请求（`display_composer_driver.cpp:43`） |
 | 并发 — cmdResponserMap 共享互斥 | `g_respMapMutex`（`std::shared_mutex`）保护并行显示的 `cmdResponserMap_`，热插拔线程插入/删除与 `InitSMQInfo`/`GetResponser` 读/写并发访问（`display_composer_service.cpp:44`） |
 | 并发 — 热插拔回调互斥 | `mHotPlugCbMutex`（`std::mutex`）保护 `HdiSession::mHotPlugCallBacks`，防止注册线程 `emplace` 触发 rehash 导致 netlink 线程迭代器失效（UAF）（`composer/vdi_base/include/hdi_session.h:76`） |
-| 并发 — HAL 函数表惰性初始化 | `g_halFuncsMutex`（`pthread_mutex_t`）序列化 `GetHalFuncs` 的惰性初始化，修复并发首次调用的 DCL 竞态（`hal/disp_hal.c:194`） |
+| 并发 — HAL 函数表惰性初始化 | `g_halFuncsMutex`（`pthread_mutex_t`）序列化 `GetHalFuncs` 的惰性初始化，修复并发初次调用的 DCL 竞态（`hal/disp_hal.c:194`） |
 | 资源安全 — VDI 库生命周期管理 | `DisplayComposerService` 析构时 `dlclose` VDI 库句柄并 `delete vdiAdapter_`（`display_composer_service.cpp:88`）；`AllocatorService`/`MapperService` 析构时调用 `destroyVdi_` 释放 VDI 实例再 `dlclose`（`allocator_service.cpp:61`） |
 | 性能 — 批量命令共享内存队列 | 高频图层操作通过 `SharedMemQueue<int32_t>` 批量传输，避免逐条 IPC；由 `HdiDisplayCmdResponser` 统一解析（`display_composer_service.cpp:336`） |
 | 性能 — DMA-buf 进程标识 | `AllocatorService::WriteAllocPidToDma` 通过 `ioctl(fd, DMA_BUF_SET_NAME_A, pidStr)` 将调用方 PID 写入 DMA-buf 名称，便于内存追踪（`allocator_service.cpp:117`） |

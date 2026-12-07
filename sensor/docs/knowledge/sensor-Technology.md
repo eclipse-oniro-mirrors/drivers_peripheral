@@ -40,7 +40,7 @@
 ### 解决的问题（Problem）
 | 子维度 | 内容 |
 |---|---|
-| 业务痛点 | 多个 SA 客户端（不同 pid）可能同时订阅同一传感器并请求不同采样间隔；若直接下发每次请求会导致硬件频繁重配置，且某客户端 Disable 后误关传感器影响其他客户端 |
+| 业务痛点 | 多个 SA 客户端（不同 pid）可能同时订阅同一传感器并请求不同采样间隔；若直接下发每次请求会导致硬件频繁重配置，且某客户端 Disable 后误关传感器影响其它客户端 |
 | 技术目标 | 对同一 `SensorHandle` 聚合所有活跃客户端的采样间隔取最小值（最高频率）作为硬件实际配置；使能/去使能按引用计数，仅当无任何客户端使用时才真正关闭硬件 |
 
 ### 原理（Principles）
@@ -163,6 +163,6 @@
 ### 约束与限制（Constraints）
 | 子维度 | 内容 |
 |---|---|
-| 系统限制 | `CalculateSamplingInterval`（`sensor_if_service.cpp:1011`）rateLevel=0 返回 0（最快），否则 `1e9/rateLevel`；`COMMON_REPORT_FREQUENCY=1000000000`（`sensor_if_service.cpp:31`）。SDC Disable 后若 SA 仍用该传感器，调 `SetSaBatch` 把 SA 聚合配置下发（`sensor_if_service.cpp:1043`） |
+| 系统限制 | `CalculateSamplingInterval`（`sensor_if_service.cpp:1011`）rateLevel=0 返回 0（最高频率），否则 `1e9/rateLevel`；`COMMON_REPORT_FREQUENCY=1000000000`（`sensor_if_service.cpp:31`）。SDC Disable 后若 SA 仍用该传感器，调 `SetSaBatch` 把 SA 聚合配置下发（`sensor_if_service.cpp:1043`） |
 | 并发约束 | `sdcIntervalMap_` 与 `callbackMap` 由 `sensorServiceMutex_` 保护；`sensorConfig_`/`sdcSensorConfig_` 由 `sensorConfigMutex_`/`sdcSensorConfigMutex_` 分别保护，但 `AdjustSensorConfig` 跨两 map 读取需调用方持 `sensorServiceMutex_` |
 | 安全约束 | SDC 通道涉及共享内存直传（`SdcSensorInfo.memAddr`/`ddrSize`），HAL 层 `GetSdcSensorInfo`（`sensor_controller.c:489`）当前为占位返回成功；实际 SDC 共享内存由 product VDI 实现管理，非 product 模式下 SDC 仅做配置投票不实际建立直通 |

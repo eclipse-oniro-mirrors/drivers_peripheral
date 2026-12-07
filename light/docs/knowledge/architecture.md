@@ -69,7 +69,7 @@ Dump --> HAL : GetLightState()/GetLightEffect()\nGetLightDevicePriv()
 
 | 场景类别 | 方案设计 |
 |---|---|
-| 并发安全 | `LightDevice.mutex`（`OsalMutex`）保护所有 `SendLightMsg` 调用与 `GetLightInfo` 的 sbuf 读写；`GetLightInfo` 首次查询后缓存 `lightInfoEntry`，后续直接返回缓存避免重复 IPC（`light_controller.c:139-143`） |
+| 并发安全 | `LightDevice.mutex`（`OsalMutex`）保护所有 `SendLightMsg` 调用与 `GetLightInfo` 的 sbuf 读写；`GetLightInfo` 初次查询后缓存 `lightInfoEntry`，后续直接返回缓存避免重复 IPC（`light_controller.c:139-143`） |
 | 可靠性-初始化 | `NewLightInterfaceInstance` 使用 `initState` 标志防重复初始化（`light_controller.c:392-393`）；`FreeLightInterfaceInstance` 幂等释放（`light_controller.c:419-422`） |
 | 可靠性-VDI 版本 | `LightIfService::GetLightVdiImpl` 校验 VDI version==1（`light_if_service.cpp:52-56`），版本不匹配返回 `HDF_FAILURE` |
 | 可靠性-空指针防护 | 每层入口校验 `lightVdiImpl_ == nullptr`（service）、`lightInterface == nullptr`（impl）、`priv->ioService == NULL`（hal） |

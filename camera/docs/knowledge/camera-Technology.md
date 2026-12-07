@@ -47,7 +47,7 @@ camera 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 | 子维度 | 内容 |
 |---|---|
 | 核心机制 | `UpdateCameraIdMapList` 遍历 `cameraHostVdiList_`，对每个 VDI 调 `GetCameraIds` 取 `vendorCameraId` 列表；`vdiCameraIdToPrefix` 解析 `&name=...&id=...` 取前缀 + `/`；`currentCameraIndex` 跨 VDI 递增；组装 `currentCameraId = prefix + index` 存入 `CameraIdInfo`。 |
-| 关键流程 | 首次 `GetCameraIds` 触发 `UpdateCameraIdMapList` → 构建 `cameraIdInfoList_` → 后续 `GetCameraHostVdi`/`GetVendorCameraId` 反查映射委托对应 VDI。 |
+| 关键流程 | 初次 `GetCameraIds` 触发 `UpdateCameraIdMapList` → 构建 `cameraIdInfoList_` → 后续 `GetCameraHostVdi`/`GetVendorCameraId` 反查映射委托对应 VDI。 |
 
 ### 使用方式（Usage）
 | 子维度 | 内容 |
@@ -135,7 +135,7 @@ camera 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 ### 解决的问题（Problem）
 | 子维度 | 内容 |
 |---|---|
-| 业务痛点 | 不同流 intent（预览/拍照/录像/分析）需不同节点链（source→transform→sink、fork 分流、merge 合流），且需支持板载 ISP/IPP 算法插件与 USB 的 MJPEG 解码节点。 |
+| 业务痛点 | 不同流意图（预览/拍照/录像/分析）需不同节点链（source→transform→sink、fork 分流、merge 合流），且需支持板载 ISP/IPP 算法插件与 USB 的 MJPEG 解码节点。 |
 | 技术目标 | 用统一节点抽象与工厂注册构建可配置、可扩展的数据通路，节点间解耦仅经 buffer 传递。 |
 
 ### 原理（Principles）

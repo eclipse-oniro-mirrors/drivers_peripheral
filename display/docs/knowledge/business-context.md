@@ -85,4 +85,4 @@ HAL --> Kernel : ioctl 命令(电源/背光/面板信息)
 | 显示能力/模式信息 | 上层 RenderService | 返回 `DisplayCapability`、`DisplayModeInfo`、`HDRCapability` 等 | `composer/hdi_service/src/display_composer_service.cpp:467` |
 | 电源/背光控制 | 内核 HDF 显示驱动 | 通过 `hal/disp_hal.c` 的 `DispCmdSend` 向内核发送 `DISP_CMD_SET_POWERSTATUS`/`DISP_CMD_SET_BACKLIGHT` | `hal/disp_hal.c:172` |
 | Release Fence | 上层 RenderService | 返回每层的 release fence fd，用于同步硬件释放缓冲区 | `composer/hdi_service/src/display_composer_service.cpp:656` |
-| 系统参数设置 | init 进程 / 其他服务 | `bootevent.composer_host.ready` = "true"，通知 composer host 启动完成 | `composer/hdi_service/src/display_composer_service.cpp:85` |
+| 系统参数设置 | init 进程 / 其它服务 | `bootevent.composer_host.ready` = "true"，通知 composer host 启动完成 | `composer/hdi_service/src/display_composer_service.cpp:85` |

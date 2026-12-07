@@ -17,7 +17,7 @@
 
 - **接口定义**：HDI IDL 接口定义在 `drivers/interface/audio`，由接口团队维护，本仓仅实现服务端，不反向修改 IDL。
 - **proxy 代码**：由 `hdi-gen` 工具从 IDL 生成的 proxy/stub 代码，为构建产物，不在本仓源码树中维护。
-- **上层音频服务**：audio_service、multimedia 等上层音频业务逻辑由其他子系统负责。
+- **上层音频服务**：audio_service、multimedia 等上层音频业务逻辑由其它子系统负责。
 - **厂商 HAL 硬件驱动**：`hal/` 下厂商特定声卡驱动由芯片厂商维护，本仓提供 HAL 框架和 default 实现，不承载框架业务逻辑。
 - **内核 ALSA 驱动**：Linux ALSA 内核驱动由内核团队维护，本仓通过 `supportlibs/alsa_adapter` 对接。
 - **音频策略与混音**：音频路由策略、音量策略由上层 audio_policy 服务管理，本仓仅执行硬件层面的通路切换。
@@ -66,7 +66,7 @@ EffectModel --> KernelDriver : dlopen 加载音效 .so
 | `AudioRenderRenderFrame`（`hdi_service/primary_impl/src/audio_render.c`） | `const int8_t *frame`, `uint32_t frameLen` | 上层周期性下发 PCM 播放数据 |
 | `AudioCaptureCaptureFrame`（`hdi_service/primary_impl/src/audio_capture.c`） | `int8_t *frame`, `uint32_t *frameLen` | 上层周期性读取 PCM 录音数据 |
 | `audio_adapter.json`（`config/audio_adapter.json`） | adapterNum=5, adapters 列表 | 进程启动 `AudioInitDynamicLib` 阶段解析 |
-| `audio_paths.json`（`config/audio_paths.json`） | 声卡设备→开关映射表 | `AudioPathSelGetConfToJsonObj` 首次调用时加载 |
+| `audio_paths.json`（`config/audio_paths.json`） | 声卡设备→开关映射表 | `AudioPathSelGetConfToJsonObj` 初次调用时加载 |
 | `audio_effect.json`（`effect/config/`） | 音效库与 effectId 列表 | `ModelInit` 阶段解析 |
 | 特性开关（`audio.gni:9` `declare_args()`） | 21 个布尔/字符串开关 | 构建时编译期决定 |
 

@@ -45,7 +45,7 @@ v2_0 设备感知参数，IDL `VibratorTypes.idl:26` 定义 `struct DeviceVibrat
 `vibrator.gni` 声明 4 个 `declare_args()`（默认值）：`community=true`、`lite_support_test=false`、`model=false`、`tv_flag=false`。`BUILD.gn:24` 仅在 `community` 为 true 时构建 `hdi_impl:libhdi_vibrator_impl`；`bundle.json:15` features 列表必须与之同步。`tv_flag` 是 TV 平台标志，`community` 默认 true（AGENTS.md 项目特定陷阱）。
 
 ## hilog_lite 依赖
-`bundle.json:34` 声明 `hilog_lite` 作为额外组件依赖。`hal/BUILD.gn:42` 在 `ohos_lite` 分支下用 `hilog_lite:hilog_shared`；标准系统用 `hilog:libhilog`。本仓是 peripheral 侧唯一额外依赖 `hilog_lite` 的仓（其他通常只依赖 `hilog`）（AGENTS.md 项目特定陷阱）。
+`bundle.json:34` 声明 `hilog_lite` 作为额外组件依赖。`hal/BUILD.gn:42` 在 `ohos_lite` 分支下用 `hilog_lite:hilog_shared`；标准系统用 `hilog:libhilog`。本仓是 peripheral 侧唯一额外依赖 `hilog_lite` 的仓（其它通常只依赖 `hilog`）（AGENTS.md 项目特定陷阱）。
 
 ## HDF_LOG_TAG / LOG_DOMAIN
 本仓日志统一标识：`HDF_LOG_TAG uhdf_vibrator_service`（C 源）或 `"uhdf_vibrator_service"`（C++ 源，`hdi_service_2.0/vibrator_if_service.cpp:21`）；`LOG_DOMAIN 0xD002516`（`utils/include/vibrator_uhdf_log.h:24`，覆盖 `hdf_log.h` 默认域）。chipset 侧另用 `HDF_LOG_TAG khdf_vibrator_driver`（`vibrator_drv2605l_driver.c:22`、`vibrator_linear_driver.c:20`），区分内核态/用户态驱动框架与外设驱动。

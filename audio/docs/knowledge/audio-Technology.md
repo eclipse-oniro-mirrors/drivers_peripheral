@@ -19,7 +19,7 @@ audio 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 ### 使用方式（Usage）
 | 子维度 | 内容 |
 |---|---|
-| 核心 API | 无独立公开 API。内部触发：`AudioManagerGetAllAdapters`（`audio_manager.c:309`）首次调用时触发 `AudioInitDynamicLib`；`AudioPassthroughGetBindServiceRender`（`audio_manager.c:61`）等 getter 返回函数指针二级指针供核心实现间接调用。资源收尾：`AudioDlClose`（`audio_common.c:31`）关闭句柄 |
+| 核心 API | 无独立公开 API。内部触发：`AudioManagerGetAllAdapters`（`audio_manager.c:309`）初次调用时触发 `AudioInitDynamicLib`；`AudioPassthroughGetBindServiceRender`（`audio_manager.c:61`）等 getter 返回函数指针二级指针供核心实现间接调用。资源收尾：`AudioDlClose`（`audio_common.c:31`）关闭句柄 |
 
 ### 代码关联（Code）
 | 子维度 | 内容 |
@@ -32,7 +32,7 @@ audio 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 | 子维度 | 内容 |
 |---|---|
 | 系统限制 | 库路径必须通过 `realpath` 解析成功，路径不存在时返回 `HDF_FAILURE`；`HDF_LIBRARY_FULL_PATH` 宏依赖构建系统配置的库目录 |
-| 并发约束 | 全局函数指针变量无锁保护，`AudioInitDynamicLib` 可能被并发调用导致重复 dlopen；推断由上层串行调用 `GetAllAdapters` 保证。句柄 `g_ptrCaptureHandle` 等为静态全局，首次加载后后续调用跳过（`if (g_ptrCaptureHandle == NULL)` 守卫） |
+| 并发约束 | 全局函数指针变量无锁保护，`AudioInitDynamicLib` 可能被并发调用导致重复 dlopen；推断由上层串行调用 `GetAllAdapters` 保证。句柄 `g_ptrCaptureHandle` 等为静态全局，初次加载后后续调用跳过（`if (g_ptrCaptureHandle == NULL)` 守卫） |
 | 安全约束 | 库路径来自编译期常量（不可外部注入），但 `realpath` 校验防止符号链接逃逸；音效库 `LoadLibraryByName`（`effect_model.c:63`）额外校验 `realpath` 结果前缀为 `HDF_LIBRARY_DIR`，防止路径注入 |
 
 ## 适配器引用计数机制
@@ -40,7 +40,7 @@ audio 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 ### 解决的问题（Problem）
 | 子维度 | 内容 |
 |---|---|
-| 业务痛点 | 同一声卡（如 primary）可能被多个上层调用方（如多媒体播放、通话、铃声）同时加载，简单加载/卸载会导致一个调用方卸载后其他调用方无法使用 |
+| 业务痛点 | 同一声卡（如 primary）可能被多个上层调用方（如多媒体播放、通话、铃声）同时加载，简单加载/卸载会导致一个调用方卸载后其它调用方无法使用 |
 | 技术目标 | 多调用方共享同一适配器实例，仅当所有调用方卸载后才真正释放硬件资源 |
 
 ### 原理（Principles）
@@ -85,7 +85,7 @@ audio 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 ### 使用方式（Usage）
 | 子维度 | 内容 |
 |---|---|
-| 核心 API | 无独立公开 API。内部触发：`AudioPathSelGetConfToJsonObj`（首次 `AudioInitDynamicLib` 时调用，`g_cJsonObj != NULL` 时跳过）；`AudioPathSelAnalysisJson`（CreateRenderPre/CreateCapturePre 时调用）。特性开关 `drivers_peripheral_audio_feature_hal_notsupport_pathselect`（默认 false）禁用时跳过路径选择 |
+| 核心 API | 无独立公开 API。内部触发：`AudioPathSelGetConfToJsonObj`（初次 `AudioInitDynamicLib` 时调用，`g_cJsonObj != NULL` 时跳过）；`AudioPathSelAnalysisJson`（CreateRenderPre/CreateCapturePre 时调用）。特性开关 `drivers_peripheral_audio_feature_hal_notsupport_pathselect`（默认 false）禁用时跳过路径选择 |
 
 ### 代码关联（Code）
 | 子维度 | 内容 |
@@ -97,8 +97,8 @@ audio 模块核心技术框架和机制的知识定义，涵盖价值认知、�
 ### 约束与限制（Constraints）
 | 子维度 | 内容 |
 |---|---|
-| 系统限制 | `g_cJsonObj` 为全局单例，首次加载后缓存，配置文件变更需重启进程生效；JSON 文件大小无上限校验（`fseek SEEK_END` 获取大小后 `OsalMemCalloc`） |
-| 并发约束 | `g_cJsonObj` 无锁保护，`AudioPathSelGetConfToJsonObj` 首次调用与后续 `AudioPathSelAnalysisJson` 读写存在推断竞态；推断由 `AudioInitDynamicLib` 在首次 `GetAllAdapters` 时串行初始化保证 |
+| 系统限制 | `g_cJsonObj` 为全局单例，初次加载后缓存，配置文件变更需重启进程生效；JSON 文件大小无上限校验（`fseek SEEK_END` 获取大小后 `OsalMemCalloc`） |
+| 并发约束 | `g_cJsonObj` 无锁保护，`AudioPathSelGetConfToJsonObj` 初次调用与后续 `AudioPathSelAnalysisJson` 读写存在推断竞态；推断由 `AudioInitDynamicLib` 在初次 `GetAllAdapters` 时串行初始化保证 |
 | 安全约束 | 特性开关 `drivers_peripheral_audio_feature_hal_notsupport_pathselect` 为 true 时，`AUDIO_HAL_NOTSUPPORT_PATHSELECT` 宏禁用所有路径选择代码，`AudioAdapterCreateRenderPre`/`BindServiceRender` 中 `#ifndef AUDIO_HAL_NOTSUPPORT_PATHSELECT` 跳过 |
 
 ## DFX 可观测性机制

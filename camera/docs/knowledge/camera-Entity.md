@@ -16,7 +16,7 @@ camera 模块核心业务实体的完整知识定义，涵盖静态概念、动�
 | 子维度 | 内容 |
 |---|---|
 | 交互流程 | HDF 加载 → `CameraHostServiceGetInstance`(`camera_host_service.cpp:30`) → `GetInstance` 读 HCS `vdiLibList` → `HdfLoadVdi` 每个 so → 取 `VdiWrapperCameraHost.module` → new `CameraHostService`。上层调 `SetCallback`/`GetCameraIds`/`OpenCamera`/`SetFlashlight` 委托对应 VDI。 |
-| 状态流转 | 首次 `GetCameraIds` 触发 `UpdateCameraIdMapList` 构建 `cameraIdInfoList_`；`isDeleted` 标记逻辑删除；`~CameraHostService` 调 `HdfCloseVdiLoaderList` 释放所有 loader。 |
+| 状态流转 | 初次 `GetCameraIds` 触发 `UpdateCameraIdMapList` 构建 `cameraIdInfoList_`；`isDeleted` 标记逻辑删除；`~CameraHostService` 调 `HdfCloseVdiLoaderList` 释放所有 loader。 |
 
 ### 规格与约束
 | 子维度 | 内容 |
