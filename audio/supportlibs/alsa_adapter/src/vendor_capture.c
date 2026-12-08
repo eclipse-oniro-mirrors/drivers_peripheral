@@ -62,6 +62,16 @@ static int32_t CaptureInitImpl(struct AlsaCapture* captureIns)
         return HDF_SUCCESS;
     }
 
+    /* Emulator capture period (see alsa_snd_capture.c): the shared adapter
+     * defaults to a 100ms period (16384 bytes at 44100Hz/stereo/S16LE), but
+     * the framework HPE capture source reads in the fixed unit pinned by
+     * audio_policy_config_new.xml (8192 bytes for primary_input) and the HDI
+     * AudioCaptureCaptureFrame() rejects reads smaller than one period, so
+     * capture would always fail. Init() runs before the ALSA hw params are
+     * applied, so shrink the period to 20ms (the HPE design period,
+     * FRAME_DURATION_DEFAULT) here. */
+    captureIns->periodTime = 20000; /* us */
+
     CaptureData *priData = (CaptureData *)OsalMemCalloc(sizeof(CaptureData));
     if (priData == NULL) {
         AUDIO_FUNC_LOGE("Failed to allocate memory!");
