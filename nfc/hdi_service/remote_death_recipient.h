@@ -16,6 +16,7 @@
 #define OHOS_HDI_NFC_V1_0_REMOTE_DEATH_RECIPIENT_H
 
 #include <functional>
+#include <mutex>
 
 #include "iremote_object.h"
 #include "refbase.h"
@@ -27,22 +28,29 @@ namespace V1_0 {
 class RemoteDeathRecipient : public IRemoteObject::DeathRecipient {
 public:
     explicit RemoteDeathRecipient(std::function<void(const wptr<IRemoteObject> &)> callback)
+        : callback_(std::move(callback))
     {
-        callback_ = callback;
     }
     ~RemoteDeathRecipient()
     {
+        std::lock_guard<std::mutex> guard(mutex_);
         callback_ = nullptr;
     }
 
     void OnRemoteDied(const wptr<IRemoteObject> &object)
     {
-        if (callback_ != nullptr) {
-            callback_(object);
+        std::function<void(const wptr<IRemoteObject> &)> callback;
+        {
+            std::lock_guard<std::mutex> guard(mutex_);
+            callback = callback_;
+        }
+        if (callback != nullptr) {
+            callback(object);
         }
     }
 
 private:
+    std::mutex mutex_;
     std::function<void(const wptr<IRemoteObject> &)> callback_;
 };
 } // V1_0

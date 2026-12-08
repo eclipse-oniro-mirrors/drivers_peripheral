@@ -34,6 +34,7 @@ namespace Nfc {
 namespace V1_1 {
 static sptr<INfcCallback> g_callbackV1_1 = nullptr;
 static std::mutex g_callbacksMutex {};
+static std::mutex g_openCloseMutex {};
 
 static void EventCallback(unsigned char event, unsigned char status)
 {
@@ -64,8 +65,7 @@ extern "C" INfcInterface *NfcInterfaceImplGetInstance(void)
 
 NfcImpl::NfcImpl()
 {
-    remoteDeathRecipient_ =
-        new RemoteDeathRecipient(std::bind(&NfcImpl::OnRemoteDied, this, std::placeholders::_1));
+    remoteDeathRecipient_ = new RemoteDeathRecipient(&NfcImpl::OnRemoteDied);
 }
 
 NfcImpl::~NfcImpl()
@@ -81,6 +81,7 @@ NfcImpl::~NfcImpl()
 int32_t NfcImpl::Open(const sptr<INfcCallback> &callbackObj, NfcStatus &status)
 {
     HDF_LOGI("NfcImpl::Open");
+    std::lock_guard<std::mutex> lifecycleGuard(g_openCloseMutex);
     {
         std::lock_guard<std::mutex> guard(g_callbacksMutex);
         if (callbackObj == nullptr) {
@@ -101,6 +102,14 @@ int32_t NfcImpl::Open(const sptr<INfcCallback> &callbackObj, NfcStatus &status)
     if (ret == 0) {
         status = NfcStatus::OK;
         return HDF_SUCCESS;
+    }
+    {
+        std::lock_guard<std::mutex> guard(g_callbacksMutex);
+        if (callbacks_ != nullptr) {
+            RemoveNfcDeathRecipient(callbacks_);
+            callbacks_ = nullptr;
+        }
+        g_callbackV1_1 = nullptr;
     }
     status = NfcStatus::FAILED;
     return HDF_FAILURE;
@@ -172,12 +181,15 @@ int32_t NfcImpl::PowerCycle(NfcStatus &status)
 int32_t NfcImpl::Close(NfcStatus &status)
 {
     HDF_LOGI("NfcImpl::Close");
+    std::lock_guard<std::mutex> lifecycleGuard(g_openCloseMutex);
     int ret = adaptor_.VendorClose(false);
-    std::lock_guard<std::mutex> guard(g_callbacksMutex);
-    g_callbackV1_1 = nullptr;
-    if (callbacks_ != nullptr) {
-        RemoveNfcDeathRecipient(callbacks_);
-        callbacks_ = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(g_callbacksMutex);
+        g_callbackV1_1 = nullptr;
+        if (callbacks_ != nullptr) {
+            RemoveNfcDeathRecipient(callbacks_);
+            callbacks_ = nullptr;
+        }
     }
     if (ret == 0) {
         status = NfcStatus::OK;

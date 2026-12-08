@@ -414,6 +414,7 @@ int NfcVendorAdaptions::VendorClose(bool bShutdown)
         HDF_LOGE("VendorClose: Function null.");
         return HDF_FAILURE;
     }
+    std::lock_guard<std::mutex> lock(g_openMutex);
     int ret = nfcHalInf.nfcHalClose(bShutdown);
     return ret;
 }
