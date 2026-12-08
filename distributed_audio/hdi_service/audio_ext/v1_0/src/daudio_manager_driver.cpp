@@ -19,10 +19,12 @@
 #include <v3_0/daudio_manager_stub.h>
 
 #include "daudio_log.h"
+#include "audio_manager_interface_impl.h"
 #include <shared_mutex>
 #undef DH_LOG_TAG
 #define DH_LOG_TAG "DAudioManagerDriver"
 using namespace OHOS::HDI::DistributedAudio::Audioext::V3_0;
+using OHOS::HDI::DistributedAudio::Audio::V2_0::AudioManagerGuard;
 
 namespace {
     std::shared_mutex mutex_;
@@ -60,6 +62,11 @@ static int32_t DAudioManagerDriverDispatch(struct HdfDeviceIoClient *client, int
     if (hdfDAudioManagerHost == NULL || hdfDAudioManagerHost->stub == NULL) {
         DHLOGE("%{public}s:invalid hdfAudioManagerHost", __func__);
         return HDF_ERR_INVALID_PARAM;
+    }
+    AudioManagerGuard guard;
+    if (!guard.Valid()) {
+        DHLOGE("%{public}s: audio manager released, reject cmd %{public}d", __func__, cmdId);
+        return HDF_FAILURE;
     }
     return hdfDAudioManagerHost->stub->SendRequest(cmdId, *dataParcel, *replyParcel, option);
 }

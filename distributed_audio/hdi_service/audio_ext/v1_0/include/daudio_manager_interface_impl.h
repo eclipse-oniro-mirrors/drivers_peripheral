@@ -76,7 +76,6 @@ private:
     static Deletor deletor;
 
 private:
-    OHOS::HDI::DistributedAudio::Audio::V2_0::AudioManagerInterfaceImpl *audioMgr_;
     static DAudioManagerInterfaceImpl *dAudioMgr_;
     static std::mutex mgrMtx_;
 };

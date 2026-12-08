@@ -43,6 +43,7 @@ namespace Audio {
 namespace V2_0 {
 AudioManagerInterfaceImpl *AudioManagerInterfaceImpl::audioManager_ = nullptr;
 std::mutex AudioManagerInterfaceImpl::audioManagerMtx_;
+std::shared_mutex AudioManagerInterfaceImpl::audioManagerLifeMtx_;
 #define SERVICE_INFO_LEN_MAX 256
 extern "C" IAudioManager *AudioManagerImplGetInstance(void)
 {
@@ -73,6 +74,15 @@ AudioManagerInterfaceImpl::~AudioManagerInterfaceImpl()
         [this]() { return activeOpCount_.load() <= 0; });
     if (!allDone) {
         DHLOGE("Wait for active operations timeout(%{public}d)ms", DESTRUCT_WAIT_MS);
+    }
+    lck.unlock();
+    std::unique_lock<std::shared_mutex> mgrLck(audioManagerLifeMtx_);
+    {
+        std::lock_guard<std::mutex> mgrLckInner(audioManagerMtx_);
+        if (audioManager_ == this) {
+            audioManager_ = nullptr;
+        }
+        DHLOGI("audio manger ptr cleared.");
     }
     DHLOGI("Distributed audio manager destructed.");
 }

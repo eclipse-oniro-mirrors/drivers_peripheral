@@ -16,6 +16,7 @@
 #include "daudio_manager_interface_impl_test.h"
 
 using namespace testing::ext;
+using OHOS::HDI::DistributedAudio::Audio::V2_0::AudioManagerInterfaceImpl;
 
 namespace OHOS {
 namespace HDI {
@@ -125,10 +126,10 @@ HWTEST_F(DAudioManagerInterfaceImplTest, RegisterAudioHdfListener_001, TestSize.
     EXPECT_EQ(HDF_FAILURE,
         DAudioManagerInterfaceImpl::GetDAudioManager()->RegisterAudioHdfListener(adpName, callback));
     callback = sptr<IDAudioHdfCallback>(new MockIDAudioHdfCallback());
-    auto audioMgr = DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_;
-    DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_ = nullptr;
+    auto *audioMgr = AudioManagerInterfaceImpl::audioManager_;
+    AudioManagerInterfaceImpl::audioManager_ = nullptr;
     auto ret = DAudioManagerInterfaceImpl::GetDAudioManager()->RegisterAudioHdfListener(adpName, callback);
-    DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_ = audioMgr;
+    AudioManagerInterfaceImpl::audioManager_ = audioMgr;
     EXPECT_EQ(HDF_FAILURE, ret);
 }
 
@@ -143,11 +144,161 @@ HWTEST_F(DAudioManagerInterfaceImplTest, UnRegisterAudioHdfListener_001, TestSiz
     std::string adpName = "hello";
     EXPECT_EQ(HDF_FAILURE,
         DAudioManagerInterfaceImpl::GetDAudioManager()->UnRegisterAudioHdfListener(adpName));
-    auto audioMgr = DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_;
-    DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_ = nullptr;
+    auto *audioMgr = AudioManagerInterfaceImpl::audioManager_;
+    AudioManagerInterfaceImpl::audioManager_ = nullptr;
     auto ret = DAudioManagerInterfaceImpl::GetDAudioManager()->UnRegisterAudioHdfListener(adpName);
-    DAudioManagerInterfaceImpl::GetDAudioManager()->audioMgr_ = audioMgr;
+    AudioManagerInterfaceImpl::audioManager_ = audioMgr;
     EXPECT_EQ(HDF_FAILURE, ret);
+}
+
+/**
+ * @tc.name: RegisterAudioDevice_003
+ * @tc.desc: Verify RegisterAudioDevice when audio manager is destructing.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, RegisterAudioDevice_003, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    std::string capability = "world";
+    int32_t devId = 64;
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManager();
+    ASSERT_NE(nullptr, audioMgr);
+    audioMgr->isDestruct_.store(true);
+    EXPECT_EQ(HDF_FAILURE, DAudioManagerInterfaceImpl::GetDAudioManager()->RegisterAudioDevice(
+        adpName, devId, capability, callbackObj_));
+    audioMgr->isDestruct_.store(false);
+}
+
+/**
+ * @tc.name: RegisterAudioDevice_004
+ * @tc.desc: Verify RegisterAudioDevice when audio manager is null.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, RegisterAudioDevice_004, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    std::string capability = "world";
+    int32_t devId = 64;
+    auto *audioMgr = AudioManagerInterfaceImpl::audioManager_;
+    AudioManagerInterfaceImpl::audioManager_ = nullptr;
+    EXPECT_EQ(HDF_FAILURE, DAudioManagerInterfaceImpl::GetDAudioManager()->RegisterAudioDevice(
+        adpName, devId, capability, callbackObj_));
+    AudioManagerInterfaceImpl::audioManager_ = audioMgr;
+}
+
+/**
+ * @tc.name: UnRegisterAudioDevice_002
+ * @tc.desc: Verify UnRegisterAudioDevice when audio manager is destructing.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, UnRegisterAudioDevice_002, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    int32_t devId = 64;
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManager();
+    ASSERT_NE(nullptr, audioMgr);
+    audioMgr->isDestruct_.store(true);
+    EXPECT_EQ(HDF_FAILURE,
+        DAudioManagerInterfaceImpl::GetDAudioManager()->UnRegisterAudioDevice(adpName, devId));
+    audioMgr->isDestruct_.store(false);
+}
+
+/**
+ * @tc.name: UnRegisterAudioDevice_003
+ * @tc.desc: Verify UnRegisterAudioDevice when audio manager is null.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, UnRegisterAudioDevice_003, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    int32_t devId = 64;
+    auto *audioMgr = AudioManagerInterfaceImpl::audioManager_;
+    AudioManagerInterfaceImpl::audioManager_ = nullptr;
+    EXPECT_EQ(HDF_FAILURE,
+        DAudioManagerInterfaceImpl::GetDAudioManager()->UnRegisterAudioDevice(adpName, devId));
+    AudioManagerInterfaceImpl::audioManager_ = audioMgr;
+}
+
+/**
+ * @tc.name: NotifyEvent_003
+ * @tc.desc: Verify NotifyEvent when audio manager is destructing.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, NotifyEvent_003, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    int32_t devId = 64;
+    int32_t streamId = 0;
+    DAudioEvent event;
+    event.type = 15;
+    event.content = "hello_world";
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManager();
+    ASSERT_NE(nullptr, audioMgr);
+    audioMgr->isDestruct_.store(true);
+    EXPECT_EQ(HDF_FAILURE,
+        DAudioManagerInterfaceImpl::GetDAudioManager()->NotifyEvent(adpName, devId, streamId, event));
+    audioMgr->isDestruct_.store(false);
+}
+
+/**
+ * @tc.name: NotifyEvent_004
+ * @tc.desc: Verify NotifyEvent when audio manager is null.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, NotifyEvent_004, TestSize.Level1)
+{
+    std::string adpName = "hello";
+    int32_t devId = 64;
+    int32_t streamId = 0;
+    DAudioEvent event;
+    event.type = 15;
+    event.content = "hello_world";
+    auto *audioMgr = AudioManagerInterfaceImpl::audioManager_;
+    AudioManagerInterfaceImpl::audioManager_ = nullptr;
+    EXPECT_EQ(HDF_FAILURE,
+        DAudioManagerInterfaceImpl::GetDAudioManager()->NotifyEvent(adpName, devId, streamId, event));
+    AudioManagerInterfaceImpl::audioManager_ = audioMgr;
+}
+
+/**
+ * @tc.name: RegisterAudioHdfListener_002
+ * @tc.desc: Verify RegisterAudioHdfListener when audio manager is destructing.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, RegisterAudioHdfListener_002, TestSize.Level1)
+{
+    std::string serviceName = "hello";
+    sptr<IDAudioHdfCallback> callback = sptr<IDAudioHdfCallback>(new MockIDAudioHdfCallback());
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManager();
+    ASSERT_NE(nullptr, audioMgr);
+    audioMgr->isDestruct_.store(true);
+    EXPECT_EQ(HDF_FAILURE, DAudioManagerInterfaceImpl::GetDAudioManager()->RegisterAudioHdfListener(
+        serviceName, callback));
+    audioMgr->isDestruct_.store(false);
+}
+
+/**
+ * @tc.name: UnRegisterAudioHdfListener_002
+ * @tc.desc: Verify UnRegisterAudioHdfListener when audio manager is destructing.
+ * @tc.type: FUNC
+ * @tc.require: AR000H0E6G
+ */
+HWTEST_F(DAudioManagerInterfaceImplTest, UnRegisterAudioHdfListener_002, TestSize.Level1)
+{
+    std::string serviceName = "hello";
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManager();
+    ASSERT_NE(nullptr, audioMgr);
+    audioMgr->isDestruct_.store(true);
+    EXPECT_EQ(HDF_FAILURE,
+        DAudioManagerInterfaceImpl::GetDAudioManager()->UnRegisterAudioHdfListener(serviceName));
+    audioMgr->isDestruct_.store(false);
 }
 } // V3_0
 } // AudioExt
