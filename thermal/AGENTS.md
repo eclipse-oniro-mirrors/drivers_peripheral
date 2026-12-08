@@ -137,6 +137,18 @@ THERMAL_ROOT=${OHOS_ROOT}/drivers/peripheral/thermal
 
 先说明：①任务类别（HDI 实现/降频执行/采集/配置/定时器/DFX/测试）；②已读哪些 IDL/文档；③约束与边界；④是否需"Ask before"。
 
+### docs/knowledge 文档路由
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、核心流程与消费方 | [业务背景](docs/knowledge/business-context.md) |
+| 架构分层与构建入口 | [架构设计](docs/knowledge/architecture.md) |
+| 修改代码前的编码约束 | [编码铁律](docs/knowledge/coding-standards.md) |
+| 术语 | [术语表](docs/knowledge/glossary.md) |
+| 核心实体与生命周期 | [业务实体](docs/knowledge/thermal-Entity.md) |
+| 核心技术机制 | [技术机制](docs/knowledge/thermal-Technology.md) |
+| 对外API面盘点、API契约、场景用法与变更边界 | [API知识库](docs/api-knowledge/README.md) |
+
 ## 约束与边界
 
 ### 架构与业务不变量
@@ -200,7 +212,7 @@ hdc shell "cat /sys/class/power_supply/battery/input_current_limited" # 充电�
 ```bash
 hdc shell mount -o rw,remount /vendor
 cd ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_thermal/
-hdc file send libthermal_hdi_service.z.so /vendor/lib/
+hdc file send libthermal_interface_service_1.1 /vendor/lib/
 hdc shell killall thermal_host 2>/dev/null; sleep 2
 hdc shell "ps -A | grep thermal"
 ```
@@ -212,7 +224,7 @@ PID=$(hdc shell "pidof thermal_host" | tr -d '\r')
 hdc shell "cat /proc/$PID/maps | grep thermal_hdi_service"
 hdc shell mount -o rw,remount /vendor
 cd ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_thermal/
-hdc file send libthermal_hdi_service.z.so /vendor/lib/
+hdc file send libthermal_interface_service_1.1 /vendor/lib/
 hdc shell killall thermal_host 2>/dev/null; sleep 3
 ```
 
@@ -266,5 +278,5 @@ prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/rk3568 drivers
 
 ```bash
 ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_thermal/
-# 核心库：libthermal_hdi_service.z.so 等
+# 核心库：libthermal_interface_service_1.1 等
 ```

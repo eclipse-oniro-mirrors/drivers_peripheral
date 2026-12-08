@@ -28,7 +28,7 @@ POWER_ROOT=${OHOS_ROOT}/drivers/peripheral/power
 ┌─────────────────────────────────────────────────────────┐
 │              HDI 接口层 (drivers/interface/power)        │
 │   IPowerInterface / IPowerHdiCallback /                │
-│   IPowerRunningLockCallback  (IDL v1_0~v1_3)            │
+│   IPowerRunningLockCallback  (IDL v1_0~v1_4)            │
 │   生成: libpower_proxy_1.*.z.so / libpower_stub_1.*    │
 └─────────────────────────────────────────────────────────┘
                           │ HDI (Stub)
@@ -139,6 +139,18 @@ POWER_ROOT=${OHOS_ROOT}/drivers/peripheral/power
 
 在改任何文件前，先在回复中说明：①任务属于哪类（HDI 实现/休眠流程/RunningLock/配置/测试）；②已读哪些文档/IDL；③发现的约束或边界；④是否需要走"Ask before"流程。
 
+### docs/knowledge 文档路由
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、核心流程与消费方 | [业务背景](docs/knowledge/business-context.md) |
+| 架构分层与构建入口 | [架构设计](docs/knowledge/architecture.md) |
+| 修改代码前的编码约束 | [编码铁律](docs/knowledge/coding-standards.md) |
+| 术语 | [术语表](docs/knowledge/glossary.md) |
+| 核心实体与生命周期 | [业务实体](docs/knowledge/power-Entity.md) |
+| 核心技术机制 | [技术机制](docs/knowledge/power-Technology.md) |
+| 对外API面盘点、API契约、场景用法与变更边界 | [API知识库](docs/api-knowledge/README.md) |
+
 ## 约束与边界
 
 ### 架构与业务不变量
@@ -204,7 +216,7 @@ hdc shell "echo mem > /sys/power/state"
 ```bash
 hdc shell mount -o rw,remount /vendor   # 或 /system，先查 maps 确认实际加载路径
 cd ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_power/
-hdc file send libpower_hdi_service.z.so /vendor/lib/
+hdc file send libpower_interface_service_1.4 /vendor/lib/
 hdc shell killall power_host 2>/dev/null; sleep 2
 hdc shell "ps -A | grep power"
 ```
@@ -219,7 +231,7 @@ hdc shell "cat /proc/$PID/maps | grep power_hdi_service"   # 确认 /vendor/lib 
 # 2. 推送
 hdc shell mount -o rw,remount /vendor
 cd ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_power/
-hdc file send libpower_hdi_service.z.so /vendor/lib/
+hdc file send libpower_interface_service_1.4 /vendor/lib/
 
 # 3. 重启电源服务
 hdc shell killall power_host 2>/dev/null; sleep 3
@@ -280,12 +292,12 @@ prebuilts/build-tools/linux-x86/bin/ninja -w dupbuild=warn -C out/rk3568 drivers
 | 路径 | 部件 | 作用 |
 | --- | --- | --- |
 | `drivers/peripheral/power` | `drivers_peripheral_power` | 电源 HDI 实现 |
-| `drivers/interface/power` | `drivers_interface_power` | 电源 HDI IDL（v1_0~v1_3） |
+| `drivers/interface/power` | `drivers_interface_power` | 电源 HDI IDL（v1_0~v1_4） |
 | `base/powermgr/powermgr_service` | — | 上层电源服务（状态决策方） |
 
 ## 构建产物
 
 ```bash
 ${OHOS_ROOT}/out/rk3568/hdf/drivers_peripheral_power/
-# 核心库：libpower_hdi_service.z.so 等
+# 核心库：libpower_interface_service_1.4 等
 ```
