@@ -69,7 +69,7 @@
 | 接口语义 | 本仓内hdi_service与hdi_impl之间的动态加载契约。hdi_service为消费方，hdi_impl为实现方。VDI层将HDI层的C++类型（`HdfLightEffect`等）转换为VDI类型（`HdfLightEffectVdi`等）后调用；VDI实现再转换为HAL C类型（`LightEffect`等）调HAL接口。返回值为同步执行结果 |
 | 典型调用流程 | `LightIfService::TurnOnLight` → 类型转换 `HdfLightEffect`→`HdfLightEffectVdi` → `lightVdiImpl_->TurnOnLight` → `LightInterfaceImpl::TurnOnLight` → 类型转换 `HdfLightEffectVdi`→`LightEffect` → `NewLightInterfaceInstance()` 取HAL单例 → `lightInterface->TurnOnLight(lightId, &lightEffect)` |
 | 前置条件 | `libhdi_light_impl.z.so` 已构建（`drivers_peripheral_light_feature_community=true`时）；HAL层 `NewLightInterfaceInstance` 成功（`HdfIoServiceBind("hdf_light")` 成功） |
-| 后置状态 | VDI层每次调用均通过 `NewLightInterfaceInstance` 取HAL单例（首次调用初始化，后续返回缓存实例）；`Init` 注册dump回调 `GetLightDump` |
+| 后置状态 | VDI层每次调用均通过 `NewLightInterfaceInstance` 取HAL单例（初次调用初始化，后续返回缓存实例）；`Init` 注册dump回调 `GetLightDump` |
 
 ### 规格与约束
 
@@ -107,14 +107,14 @@
 | 头文件与目标库 | `interfaces/include/light_if.h` + `interfaces/include/light_type.h`（本仓，bundle.json inner_kits暴露）；实现库 `hdi_light`（`hal/BUILD.gn`），标准系统产物 `hdi_light.z.so` |
 | 关键方法 | `GetLightInfo(struct LightInfo **lightInfo, uint32_t *count)` — 查询所有灯光信息（双指针出参+计数）；`TurnOnLight(uint32_t lightId, struct LightEffect *effect)` — 按灯ID开灯设效果；`TurnOnMultiLights(uint32_t lightId, const struct LightColor *colors, const uint32_t count)` — 按灯ID开多子灯；`TurnOffLight(uint32_t lightId)` — 按灯ID关灯。入口函数：`NewLightInterfaceInstance(void)` — 创建/获取单例；`FreeLightInterfaceInstance(void)` — 释放单例资源 |
 | 数据类型 | `LightInterface`（C结构体函数指针表）；`LightInfo`（lightId/lightNumber/lightName[NAME_MAX_LEN]/lightType）；`LightEffect`（lightColor + flashEffect）；`LightColor`（union ColorValue）；`LightFlashEffect`（flashMode/onTime/offTime）；`RGBColor`（r/g/b/reserved, 各uint8_t）；`WRGBColor`（w/r/g/b, 各uint8_t）；枚举 `LightId`（NONE=0, BATTERY=1, NOTIFICATIONS=2, ATTENTION=3, BUTT=4）、`HdfLightType`（SINGLE_COLOR=1, RGB_COLOR=2, WRGB_COLOR=3）、`LightFlashMode`（NONE=0, BLINK=1, GRADIENT=2, BUTT=3）、`LightStatus`（SUCCESS=0, NOT_SUPPORT=-1, NOT_FLASH=-2, NOT_BRIGHTNESS=-3） |
-| 获取方式 | `NewLightInterfaceInstance()` 返回 `const struct LightInterface *` 单例（首次调用初始化 `OsalMutex` + `HdfIoServiceBind("hdf_light")`，后续返回缓存实例） |
+| 获取方式 | `NewLightInterfaceInstance()` 返回 `const struct LightInterface *` 单例（初次调用初始化 `OsalMutex` + `HdfIoServiceBind("hdf_light")`，后续返回缓存实例） |
 
 ### 语义与场景
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | 灯光硬件抽象层C接口，封装HDF IO Service通信细节。`GetLightInfo` 返回缓存信息（首次查询后缓存于 `lightInfoEntry`）；`TurnOnLight` 先校验参数再下发IO命令，成功后更新 `g_lightState[lightId]=LIGHT_ON` 和 `g_lightEffect`；`TurnOffLight` 下发关灯命令后更新 `g_lightState[lightId]=LIGHT_OFF` |
-| 典型调用流程 | `NewLightInterfaceInstance` → 首次调用初始化 → `GetLightInfo` → `HdfSbufObtainDefaultSize` → `SendLightMsg(LIGHT_IO_CMD_GET_INFO_LIST)` → `ReadLightInfo` 解析reply → 缓存到 `lightInfoEntry`；`TurnOnLight` → `OnLightValidityJudgment` 校验 → `OsalMutexLock` → 封装sbuf(lightId + `LIGHT_OPS_IO_CMD_ENABLE` + effect) → `SendLightMsg(LIGHT_IO_CMD_OPS)` → 更新状态 |
+| 接口语义 | 灯光硬件抽象层C接口，封装HDF IO Service通信细节。`GetLightInfo` 返回缓存信息（初次查询后缓存于 `lightInfoEntry`）；`TurnOnLight` 先校验参数再下发IO命令，成功后更新 `g_lightState[lightId]=LIGHT_ON` 和 `g_lightEffect`；`TurnOffLight` 下发关灯命令后更新 `g_lightState[lightId]=LIGHT_OFF` |
+| 典型调用流程 | `NewLightInterfaceInstance` → 初次调用初始化 → `GetLightInfo` → `HdfSbufObtainDefaultSize` → `SendLightMsg(LIGHT_IO_CMD_GET_INFO_LIST)` → `ReadLightInfo` 解析reply → 缓存到 `lightInfoEntry`；`TurnOnLight` → `OnLightValidityJudgment` 校验 → `OsalMutexLock` → 封装sbuf(lightId + `LIGHT_OPS_IO_CMD_ENABLE` + effect) → `SendLightMsg(LIGHT_IO_CMD_OPS)` → 更新状态 |
 | 前置条件 | `HdfIoServiceBind("hdf_light")` 成功（内核灯光驱动已注册HDF设备服务 `hdf_light`）；`lightId < LIGHT_ID_BUTT`(4)；`flashMode` 在 `LIGHT_FLASH_NONE`(0)~`LIGHT_FLASH_BLINK`(1) 范围内（`LIGHT_FLASH_GRADIENT` 被校验拒绝） |
 | 后置状态 | 开灯成功后 `g_lightState[lightId]=1`、`g_lightEffect` 被更新；关灯后 `g_lightState[lightId]=0`；`FreeLightInterfaceInstance` 释放IO Service绑定和灯光信息内存，销毁互斥锁 |
 
@@ -124,7 +124,7 @@
 |---|---|
 | 权限与授权 | 无显式权限声明；HDF IO Service访问由HDF框架管控 |
 | 错误码 | `LIGHT_SUCCESS`(0)成功；`LIGHT_NOT_SUPPORT`(-1)灯ID不支持（`lightId >= LIGHT_ID_BUTT`）；`LIGHT_NOT_FLASH`(-2)闪烁模式不支持（`flashMode`超范围或BLINK模式下onTime/offTime为0）；`LIGHT_NOT_BRIGHTNESS`(-3)亮度不支持；`HDF_FAILURE`(-1)通用失败（IO Service未绑定、sbuf操作失败等）；`HDF_ERR_INVALID_PARAM`(-2)参数无效（`colors`为NULL、`count`为0或超 `MULTI_LIGHT_MAX_NUMBER`=48）；`HDF_DEV_ERR_NO_MEMORY`(-12)sbuf分配失败 |
-| 线程与并发 | `LightDevice` 内 `OsalMutex` 保护所有IO操作（`GetLightInfo`/`OnLight`/`OnMultiLights`/`OffLight` 均加锁）；`NewLightInterfaceInstance` 用 `initState` 标志做幂等初始化（但非线程安全——首次并发调用存在竞态，实际由VDI层单线程调用规避） |
+| 线程与并发 | `LightDevice` 内 `OsalMutex` 保护所有IO操作（`GetLightInfo`/`OnLight`/`OnMultiLights`/`OffLight` 均加锁）；`NewLightInterfaceInstance` 用 `initState` 标志做幂等初始化（但非线程安全——初次并发调用存在竞态，实际由VDI层单线程调用规避） |
 | 容量与配额 | `NAME_MAX_LEN`=16（`lightName`最大长度）；`MULTI_LIGHT_MAX_NUMBER`=48（多灯最大数量，`hal/src/light_controller.c`）；灯光ID范围0~3（`LIGHT_ID_BUTT`=4为边界） |
 | 稳定性等级 | 自由演进：inner_kits暴露的 `light_if.h`/`light_type.h` 为仓内C接口，无跨仓HDI版本约束；但作为 `bundle.json` inner_kits头文件，签名变更需评估下游编译。详见 [api-conventions.md](api-conventions.md) |
 

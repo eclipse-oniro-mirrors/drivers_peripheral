@@ -32,7 +32,7 @@
 - **HDI 版本化**：`v2_0` 是当前唯一活跃版本（`@since 5.1`，整合 v1_0-v1_3 全部能力 + HD Haptic/Session/热插拔），legacy `hdi_service/`（v1.3）不在活跃构建——新功能必须在 `hdi_service_2.0/` 开发，禁止降级到 `hdi_service/`。新增 HDI 版本（如 v2_1）需在跨仓 `bundle.json` 注册 `sub_component` + `inner_kits`，并决定是否复用 v2_0 回调。本仓 `BUILD.gn` 顶层 `vibrator_entry` group 仅依赖 `hdi_service_2.0:hdf_vibrator_service_2.0`（+ community 开关下 `hdi_impl:libhdi_vibrator_impl`）。
 - **VDI 抽象类方法集**：`IVibratorInterfaceVdi` 的基础重载（v1.1）与 V2_0 重载（带 `DeviceVibratorInfo`）两组方法均为对外契约——基础重载由非 product 模式调用，V2_0 重载由 product 模式调用。新增方法需同时加默认 no-op 实现（返回 `HDF_SUCCESS`），并同步产品厂商 VDI 实现。
 - **versionscript 导出符号冻结**：`hal/hdi_vibrator.versionscript` 导出 `NewVibratorInterfaceInstance`/`FreeVibratorInterfaceInstance`；`hdi_service_2.0/libvibrator_interface_service_2.0.versionscript` 导出 `VibratorInterfaceImplGetInstance`；`hdi_service_2.0/libvibrator_driver.versionscript` 导出 `driverDesc`。这些符号为 ABI 边界，不得删除/重命名。
-- **NDK/公共 API**：本仓不直接提供 NAPI/NDK（d.ts 在跨仓 `interface/sdk_c` 与 miscservices），本仓变更不触发 NDK 评审，但 HDI IDL 变更会经 miscservices 影响 NAPI。
+- **原生套件/公共 API**：本仓不直接提供 NAPI/原生开发套件（d.ts 在跨仓 `interface/sdk_c` 与 miscservices），本仓变更不触发 原生开发套件 评审，但 HDI IDL 变更会经 miscservices 影响 NAPI。
 
 ## syscap与产品适配
 

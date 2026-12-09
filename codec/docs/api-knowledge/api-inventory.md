@@ -56,4 +56,4 @@
 
 - **自由演进**：`hal/idl_service/`、`image/`、`zcodec/` 内部实现类与 `utils/` 工具无兼容承诺，可随版本变更；`codec_interface.h`/`codec_type.h` 等 VDI 头虽为 inner_kits，但当前无 syscap 冻结，演进时需同步下游 multimedia。
 - **需跨仓同步**：HDI 接口签名/序列化结构变更必须同步 `drivers/interface/codec`（及 `image`、`zcodec` 子目录）IDL，IDL 经 hdi-gen 重生成 proxy/stub，禁止手改生成代码；VDI 插件 `.so` 符号名与函数指针表结构变更需同步厂商 VDI 实现方；特性开关默认值翻转需同步 `codec.gni` 与 `bundle.json` features 列表。
-- **版本化/评审冻结**：HDI 接口走 HDI 版本管理（主 codec 当前 V4_0/V4_1、image V2_1、zcodec V1_0），IDL 变更需走 HDI 接口评审；当前模块 `bundle.json` 的 `syscap` 为空，无 NDK/d.ts 公共 API 评审冻结面。
+- **版本化/评审冻结**：HDI 接口走 HDI 版本管理（主 codec 当前 V4_0/V4_1、image V2_1、zcodec V1_0），IDL 变更需走 HDI 接口评审；当前模块 `bundle.json` 的 `syscap` 为空，无 原生套件/d.ts 公共 API 评审冻结面。

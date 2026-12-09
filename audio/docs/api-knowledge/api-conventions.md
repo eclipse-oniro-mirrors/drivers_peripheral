@@ -21,7 +21,7 @@
 ## 权限与安全
 
 - 本仓 HDI/VDI 接口无 `ohos.permission.*` 声明；权限控制在调用方（audio_service/multimedia 系统服务侧），本仓服务端经 HDF 设备类 `DEVICE_CLASS_AUDIO`（`HdfDeviceSetClass`）与 IPC 框架鉴权。
-- 系统 API 边界：本仓面向系统服务与厂商，无三方应用直连入口；NDK/NAPI 音频 API 在 multimedia 仓。
+- 系统 API 边界：本仓面向系统服务与厂商，无三方应用直连入口；原生套件/NAPI 音频 API 在 multimedia 仓。
 - 敏感信息约束：`AudioDevDump` 的 dump 内容按 `range`（brief/full）控制；日志不得输出 PCM 原始数据；`HDF_LOG_TAG` 统一为 `HDF_AUDIO_PRIMARY_DRV`/`HDF_AUDIO_PRIMARY_IMPL`/`HDF_AUDIO_EFFECT`（见各源文件头）。
 - 厂商 .so 加载路径固定 `/vendor/lib64/`（64 位）/`/vendor/lib/`（32 位），文件名 `<name>.z.so`（见 `effect/model/src/effect_model.c` 的 `LoadLibraryByName`）；厂商 .so 须自行做边界校验（`bounds_checking_function:libsec_shared`）。
 
@@ -35,7 +35,7 @@
 
 ## syscap与产品适配
 
-- syscap：本仓不直接声明 syscap（NDK/NAPI 音频 API 在 multimedia 仓）；`bundle.json` 的 `adapted_system_type` 为 `["standard", "small"]`。
+- syscap：本仓不直接声明 syscap（原生套件/NAPI 音频 API 在 multimedia 仓）；`bundle.json` 的 `adapted_system_type` 为 `["standard", "small"]`。
 - 特性开关与 API 行为：`audio.gni` 的 21 个 `declare_args()` 决定编译路径——`drivers_peripheral_audio_feature_community=true` 走 `hdi_service/primary_impl/src/`（遗留 HAL），`false` 走 `hdi_service/primary_impl/vdi_src/`（VDI）；`drivers_peripheral_audio_feature_effect` 控制音效模型构建；`drivers_peripheral_audio_feature_alsa_lib` 控制 ALSA 路径；`drivers_peripheral_audio_feature_offload`/`_multichannel`/`_frame_ec` 控制对应能力。
 - 适配范围：`community`（社区裁剪）与 `rich_device` 互斥，同时 true 行为未定义（`AGENTS.md` 项目特定陷阱）；`p7885` 为特定芯片开关，定义 `AUDIO_HAL_P7885` 改变 `PATHPLAN_COUNT`。
 - 开关双写铁律：`audio.gni` 的 `declare_args()` 默认值与 `bundle.json` 的 `component.features` 列表必须双向同步；`audio.gni` 内对应 `if` 块的 `defines` 也要同步（如 `ALSA_LIB_MODE`/`AUDIO_HAL_NOTSUPPORT_PATHSELECT`）。

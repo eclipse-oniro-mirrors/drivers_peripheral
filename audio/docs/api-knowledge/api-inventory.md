@@ -13,7 +13,7 @@
 | 配置声明格式 | `config/*.json`、`audio.gni`、`bundle.json` | 配置编写者/构建系统/解析方 | 自由演进（仓内可调，特性开关翻转需同步 `bundle.json`） | 配置声明格式（适配器与通路JSON + 特性开关） |
 | 遗留HAL C API | `interfaces/include/audio_manager.h` 等10个头文件 | community/passthrough 构建（`drivers_peripheral_audio_feature_community=true`）路径下的 HAL 适配层与上层 | 自由演进（遗留面，新需求走 HDI/VDI） | 遗留HAL C API（AudioManager/AudioAdapter/AudioRender/AudioCapture） |
 
-> 说明：本仓未定义 A1（C++ innerkits）、A2（SA IPC IDL）、A4/A5（NDK/NAPI）、A6（DDK）、A7（CLI工具）类API面；上层 JS/NDK 音频 API 与 SA 服务在 multimedia 仓，本仓只到 HDI/VDI 层。`test/sample/` 下有交互式样例（非产品CLI），不单列。
+> 说明：本仓未定义 A1（C++ innerkits）、A2（SA IPC IDL）、A4/A5（原生套件/NAPI）、A6（DDK）、A7（CLI工具）类API面；上层 JS/原生开发套件 音频 API 与 SA 服务在 multimedia 仓，本仓只到 HDI/VDI 层。`test/sample/` 下有交互式样例（非产品CLI），不单列。
 
 ## 各API面明细
 

@@ -94,7 +94,7 @@ LightIfService::~LightIfService() {
 | 需求描述 | 芯片厂商需适配具体灯光硬件，实现HAL层C接口与内核驱动对接。SDD设计时需先确定：HDF设备服务名（`hdf_light`）、IO命令码（`LightIoCmd`/`LightOpsCmd`）、灯光ID映射、支持的闪烁模式范围 |
 | 涉及API | [HAL-C-API](light-Api.md#hal-c-interfacelightinterface)：`NewLightInterfaceInstance` / `FreeLightInterfaceInstance` / `GetLightInfo` / `TurnOnLight` / `TurnOnMultiLights` / `TurnOffLight`；`hal/include/light_controller.h` 的 `LightDevice` / `LightIoCmd` / `LightOpsCmd` |
 | 用法骨架 | 见下方代码块 |
-| 约束检查点 | 1. `HdfIoServiceBind("hdf_light")` 必须成功——内核驱动需先注册名为 `hdf_light` 的HDF设备服务；2. `NewLightInterfaceInstance` 首次调用初始化互斥锁和IO Service绑定，后续调用返回缓存实例（非线程安全的幂等初始化）；3. `GetLightInfo` 首次查询后缓存于 `lightInfoEntry`，后续调用直接返回缓存（不重新查询内核）；4. `OnLightValidityJudgment` 拒绝 `LIGHT_FLASH_GRADIENT` 模式——仅支持 `NONE` 和 `BLINK`；5. `TurnOnMultiLights` 的 `count` 范围1~48（`MULTI_LIGHT_MAX_NUMBER`）；6. 所有IO操作通过 `OsalMutex` 串行化，不可在回调中重入；7. dump支持 `-h`（帮助）和 `-c`（通道信息）两个子命令 |
+| 约束检查点 | 1. `HdfIoServiceBind("hdf_light")` 必须成功——内核驱动需先注册名为 `hdf_light` 的HDF设备服务；2. `NewLightInterfaceInstance` 初次调用初始化互斥锁和IO Service绑定，后续调用返回缓存实例（非线程安全的幂等初始化）；3. `GetLightInfo` 初次查询后缓存于 `lightInfoEntry`，后续调用直接返回缓存（不重新查询内核）；4. `OnLightValidityJudgment` 拒绝 `LIGHT_FLASH_GRADIENT` 模式——仅支持 `NONE` 和 `BLINK`；5. `TurnOnMultiLights` 的 `count` 范围1~48（`MULTI_LIGHT_MAX_NUMBER`）；6. 所有IO操作通过 `OsalMutex` 串行化，不可在回调中重入；7. dump支持 `-h`（帮助）和 `-c`（通道信息）两个子命令 |
 | 常见错误 | `SendLightMsg` 返回 `HDF_FAILURE` → 根因：`ioService` 或 `dispatcher` 为NULL → 正确做法：确认 `NewLightInterfaceInstance` 成功执行（`HdfIoServiceBind` 成功）；`ReadLightInfo` 中 `HdfSbufReadString` 返回NULL → 根因：内核驱动sbuf格式不匹配 → 正确做法：内核驱动需按(lightNum:uint32 + N*(lightId:uint32 + name:string + lightNumber:uint32 + lightType:int32))格式写入reply |
 
 ```c
@@ -108,7 +108,7 @@ if (lightDev == NULL) {
     return;
 }
 
-// 2. 查询灯光信息（首次从内核读取，后续返回缓存）
+// 2. 查询灯光信息（初次从内核读取，后续返回缓存）
 struct LightInfo *lightInfo = NULL;
 uint32_t count = 0;
 int32_t ret = lightDev->GetLightInfo(&lightInfo, &count);

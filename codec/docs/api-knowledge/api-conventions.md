@@ -22,7 +22,7 @@
 ## 权限与安全
 
 - HDI IPC 入口由 HDF 鉴权，本仓无 `ohos.permission.*` 声明；passthrough 模式（主 codec `innerapi_tags = ["passthrough"]`，见 `hal/idl_service/BUILD.gn`）下同进程直连。
-- `bundle.json` 的 `syscap` 为空，当前无 NDK/d.ts 公共 API 评审冻结面，无系统应用 API 边界声明。
+- `bundle.json` 的 `syscap` 为空，当前无 原生套件/d.ts 公共 API 评审冻结面，无系统应用 API 边界声明。
 - 敏感信息约束：日志经 `utils/include/codec_log_wrapper.h` 的 CODEC_LOGI、CODEC_LOGE、CODEC_LOGW 宏，image 子域加 `LOG_TAG_IMAGE` 宏；dump 由 `CodecDfxService::DevCodecHostDump` 经 `DevHostRegisterDumpHost` 注册，避免输出码流明文与敏感参数。
 
 ## 兼容性与版本
@@ -30,7 +30,7 @@
 - **IPC与序列化**：HDI IDL 接口码与序列化结构跨仓在 `drivers/interface/codec`，由 hdi-gen 生成 proxy/stub，**禁止重排/删除/改签名**，新增方法追加新接口码；`OmxCodecBuffer`（`hal/idl_service/include/codec_buffer_wrapper.h`）为本仓与 IDL parcel 间的转换包装，其字段变更须同步 IDL parcel 头与 `Convert` 函数两侧。
 - **枚举与ID**：`componentId` 由 `CodecComponentManagerService::GetNextComponentId` 单调分配，非跨进程持久 ID；`ParamKey` 枚举值域按 codec 类型分段（`KEY_VIDEO_*`=`0x1000`、`KEY_SAMPLE_RATE`=`0x1500`、`KEY_VENDOR_START_NONE`=`0x60000000`），新增须遵守分段，厂商扩展用 `KEY_VENDOR_START_NONE` 以上区间。
 - **HDI版本化**：主 codec 当前 V4_0（`ICodecComponent`）/V4_1（`ICodecComponentManager`）双 stub 依赖（`libcodec_stub_4.0`+`libcodec_stub_4.1`，见 `hal/idl_service/BUILD.gn`）；image V2_1（独立版本，不与主 codec 版本号对应）；zcodec V1_0。IDL 版本升级走 HDI 评审，minor/major 变更须新建版本目录与命名空间。
-- **NDK/公共API**：本仓当前无 NDK/d.ts 公共 API；`codec_interface.h` 为 inner_kits 但无 syscap 冻结，演进须同步下游 multimedia。
+- **原生套件/公共API**：本仓当前无 原生套件/d.ts 公共 API；`codec_interface.h` 为 inner_kits 但无 syscap 冻结，演进须同步下游 multimedia。
 
 ## syscap与产品适配
 

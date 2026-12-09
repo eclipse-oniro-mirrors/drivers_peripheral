@@ -36,11 +36,11 @@
 - **HDI版本化**：v3_0 是含完整回调（`ISensorCallback`+`ISensorPlugCallback`）的基线版本，v3_1 通过 `proxy_deps`/`stub_deps` 复用 v3_0 回调（`drivers/interface/sensor/v3_1/BUILD.gn` 中 `proxy_deps=["../v3_0:libsensor_proxy_3.0"]`、`stub_deps=["../v3_0:libsensor_stub_3.0"]`、`no_other_header_files=true`）；新功能优先在 v3_1 开发，v3_0 仅维护兼容；**不要在 v3_1 目录新增 `ISensorCallback.idl` 或 `ISensorPlugCallback.idl`**（破坏复用机制）。
 - **转换层独立性**：`drivers/interface/sensor/convert/v1_0/` 传感器转换适配层与主接口解耦，独立 IDL、独立 BUILD.gn、独立 so；修改主接口不一定需要修改转换层，但需评估转换层是否引用主接口类型。
 - **legacy 版本**：跨仓 `drivers/interface/sensor/v1_0`、`v1_1`、`v2_0`、`v2_1` 是 legacy（不在活跃构建），本仓 `hdi_service/`（旧版 v1_0/v2_0 时代）对应 legacy，**不要降级使用旧版 `hdi_service/`**——新功能在 `hdi_service_3.0/` 开发（AGENTS.md 明确约束）。
-- **NDK/公共API**：本仓不直接维护 NDK/d.ts（`@ohos.sensor` d.ts 在跨仓 `interface/sdk_c`），本仓是 HDI 实现方；d.ts API 评审走 `interface/sdk_c` 流程，本仓不涉及。
+- **原生套件/公共API**：本仓不直接维护 原生套件/d.ts（`@ohos.sensor` d.ts 在跨仓 `interface/sdk_c`），本仓是 HDI 实现方；d.ts API 评审走 `interface/sdk_c` 流程，本仓不涉及。
 
 ## syscap与产品适配
 
-- `bundle.json` `syscap`=[]（本仓无 syscap 声明；NDK/d.ts syscap 在跨仓 `interface/sdk_c` 声明）。
+- `bundle.json` `syscap`=[]（本仓无 syscap 声明；原生套件/d.ts syscap 在跨仓 `interface/sdk_c` 声明）。
 - `adapted_system_type`=["standard","small"]：standard 系统构建 `hdi_service_3.0:hdi_sensor_service_3.0`（HD I服务+VDI），small（lite）系统构建 `hal:hdi_sensor`（直接 C 接口，见 `BUILD.gn:18-30` 的 `if (defined(ohos_lite))` 分支）。
 - 特性开关（`sensor.gni`）与 API 行为关系：
   - `drivers_peripheral_sensor_feature_community`（默认 true）：控制 `convert_sensor:libsensor_convert_interfaces_service_1.0` 与 `hdi_impl:libhdi_sensor_impl` 是否构建（`BUILD.gn:24-29`）；关闭后 HDI 服务无法加载 VDI（`HdfLoadVdi` 失败）。
