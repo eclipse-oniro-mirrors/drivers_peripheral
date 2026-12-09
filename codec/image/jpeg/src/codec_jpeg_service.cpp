@@ -40,7 +40,6 @@ int32_t CodecJpegService::JpegInit()
 {
     CODEC_LOGD("servcie impl!");
     CHECK_AND_RETURN_RET_LOG(core_ != nullptr, HDF_FAILURE, "core_ is null");
-    std::lock_guard<std::mutex> lk(initMutex_);
     int32_t ret = core_->JpegInit();
     if (ret != HDF_SUCCESS) {
         CODEC_LOGE("error = [%{public}d]", ret);

@@ -18,6 +18,7 @@
 
 #include "codec_jpeg_vdi.h"
 #include "v2_1/icodec_image.h"
+#include <shared_mutex>
 
 namespace OHOS {
 namespace HDI {
@@ -50,6 +51,7 @@ private:
     void *libHandle_ = nullptr;
     GetCodecJpegHwi getCodecJpegHwi_ = nullptr;
     ICodecJpegHwi *JpegHwi_ = nullptr;
+    std::shared_mutex JpgrwMutex_;
 };
 } // Image
 } // Codec
