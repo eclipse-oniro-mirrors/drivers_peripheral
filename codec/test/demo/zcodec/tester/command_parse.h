@@ -52,6 +52,10 @@ struct CommandOpt {
     std::optional<uint32_t> targetQuality; // 目标质量，可选
     std::optional<int32_t> targetQp; // 目标量化参数，可选
     std::optional<ColorAspects> colorAspects; // 色彩属性，可选
+    std::optional<bool> enableUnbindInput = false; // 编码器是否使能动态unbind input buffer
+    std::optional<bool> enableInputBindByUse = false; // 是否使能inputbuffer bind by use
+    std::optional<bool> enableOutputBindByUse = false; // 是否使能outputbuffer bind by use
+    std::optional<bool> decOutputLinear = false; // 解码器是否使能linear输出
 
     // decoder only
     uint32_t flushCnt = 0;
@@ -65,6 +69,9 @@ struct CommandOpt {
     uint32_t runTimes = 1;     // 循环编码次数，默认1次
 
     void Print() const;
+    void PrintEncoderParams() const;
+    void PrintDecoderParams() const;
+    void PrintDumpFiles() const;
     OHOS::GraphicPixelFormat ParseGraphicPixfmt(const char *cmd);
     std::string GetPixFmtPrintInfo() const;
     std::string GetProfilePrintInfo() const;

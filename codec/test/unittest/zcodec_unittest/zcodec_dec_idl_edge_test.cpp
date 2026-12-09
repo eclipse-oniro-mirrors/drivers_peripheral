@@ -25,6 +25,7 @@
 #include "v1_0/hdi_z_factory.h"
 #include "key_value.h"
 #include "codec_log_wrapper.h"
+#include "test_buffer_helper.h"
 
 #define ERR_COUNT (-1)
 
@@ -37,7 +38,7 @@ using namespace OHOS::HDI::Codec;
 using namespace OHOS::HDI::Codec::Zcodec::V1_0;
 using ZBufferId = uint32_t;
 
-namespace Vendor::ZCodec {
+namespace OHOS::HDI::Codec::Zcodec {
 
 class MyDecCallback : public HdiZCallback {
 public:
@@ -552,6 +553,205 @@ HWTEST_P(ZCodecHdiDecEdgeTest, ZCodecHdiDecEdgeTest_QueueOutputBuffers_EmptyInfo
     vector<HdiZBufferInfo> emptyInfos;
     vector<int32_t> errCodes;
     ret = instance->QueueOutputBuffers(emptyInfos, errCodes);
+    ASSERT_TRUE(ret != 0);
+}
+
+/**
+ * @tc.name: Dec_BindByUse_NullBuffer_001
+ * @tc.desc: BindBufferByUse with null buffer should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_NullBuffer_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    sptr<ParcelableParam> setParam = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    setParam->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(setParam);
+    ASSERT_TRUE(ret == 0);
+ 
+    sptr<ParcelableBuffer> nullBuf = nullptr;
+    uint64_t id = 0;
+    ret = instance->BindBufferByUse(nullBuf, nullptr, id);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: Dec_BindByUse_ImageBuffer_SmallerThanResolution_001
+ * @tc.desc: BindBufferByUse with image buffer smaller than codec resolution should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_ImageBuffer_SmallerThanResolution_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    // Set resolution to 1280x720
+    sptr<ParcelableParam> setParam = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    setParam->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(setParam);
+    ASSERT_TRUE(ret == 0);
+ 
+    // Create image buffer with smaller size (640x360) — should fail
+    sptr<ParcelableBuffer> imgBuf = TestCreateImageBuffer(640, 360,
+        GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        BUFFER_USAGE_CPU_READ | BUFFER_USAGE_CPU_WRITE | BUFFER_USAGE_MEM_DMA | BUFFER_USAGE_VIDEO_DECODER);
+    if (imgBuf == nullptr) {
+        GTEST_SKIP() << "TestCreateImageBuffer failed";
+    }
+    uint64_t id = 0;
+    ret = instance->BindBufferByUse(imgBuf, nullptr, id);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: Dec_BindByUse_ImageBuffer_WithoutVideoDecoderUsage_001
+ * @tc.desc: BindBufferByUse with image buffer missing VIDEO_DECODER usage should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_ImageBuffer_WithoutVideoDecoderUsage_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    sptr<ParcelableParam> setParam = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    setParam->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(setParam);
+    ASSERT_TRUE(ret == 0);
+ 
+    // Create image buffer WITHOUT BUFFER_USAGE_VIDEO_DECODER — should fail
+    sptr<ParcelableBuffer> imgBuf = TestCreateImageBuffer(1280, 720,
+        GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        BUFFER_USAGE_CPU_READ | BUFFER_USAGE_CPU_WRITE | BUFFER_USAGE_MEM_DMA);
+    if (imgBuf == nullptr) {
+        GTEST_SKIP() << "TestCreateImageBuffer failed";
+    }
+    uint64_t id = 0;
+    ret = instance->BindBufferByUse(imgBuf, nullptr, id);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: Dec_BindByUse_WithoutSetResolution_001
+ * @tc.desc: BindBufferByUse image buffer without setting KEY_RESOLUTION should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_WithoutSetResolution_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    // Do NOT set KEY_RESOLUTION — BindBufferByUse for image buffer should fail
+    sptr<ParcelableBuffer> imgBuf = TestCreateImageBuffer(1280, 720,
+        GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        BUFFER_USAGE_CPU_READ | BUFFER_USAGE_CPU_WRITE | BUFFER_USAGE_MEM_DMA | BUFFER_USAGE_VIDEO_DECODER);
+    if (imgBuf == nullptr) {
+        GTEST_SKIP() << "TestCreateImageBuffer failed";
+    }
+    uint64_t id = 0;
+    ret = instance->BindBufferByUse(imgBuf, nullptr, id);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: Dec_BindByUse_InputPoolFull_001
+ * @tc.desc: BindBufferByUse stream buffer beyond pool capacity should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_InputPoolFull_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    sptr<ParcelableParam> setParam = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    setParam->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(setParam);
+    ASSERT_TRUE(ret == 0);
+ 
+    // Bind MAX_IN_BUF_CNT (4) stream input buffers
+    uint32_t capacity = 1280 * 720 * 3 / 2;
+    for (int i = 0; i < 4; i++) {
+        sptr<ParcelableBuffer> streamBuf = TestCreateStreamBuffer(capacity);
+        if (streamBuf == nullptr) {
+            GTEST_SKIP() << "TestCreateStreamBuffer failed at index " << i;
+        }
+        uint64_t id = 0;
+        ret = instance->BindBufferByUse(streamBuf, nullptr, id);
+        ASSERT_TRUE(ret == 0) << "BindBufferByUse failed at index " << i;
+    }
+ 
+    // The 5th should fail
+    sptr<ParcelableBuffer> extraBuf = TestCreateStreamBuffer(capacity);
+    if (extraBuf == nullptr) {
+        GTEST_SKIP() << "TestCreateStreamBuffer failed for extra buffer";
+    }
+    uint64_t extraId = 0;
+    ret = instance->BindBufferByUse(extraBuf, nullptr, extraId);
+    ASSERT_TRUE(ret != 0);
+}
+ 
+/**
+ * @tc.name: Dec_BindByUse_OutputPoolFull_001
+ * @tc.desc: BindBufferByUse image buffer beyond pool capacity should fail
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiDecEdgeTest, Dec_BindByUse_OutputPoolFull_001, TestSize.Level1)
+{
+    if (!CheckCodecByStandard(Standard::AVC, false)) {
+        GTEST_SKIP() << "H264 decoder not supported";
+    }
+    int32_t ret = fac->CreateByStandard(Standard::AVC, false, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    sptr<ParcelableParam> setParam = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    setParam->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(setParam);
+    ASSERT_TRUE(ret == 0);
+ 
+    // Bind MAX_OUT_BUF_CNT (15) image output buffers
+    uint64_t usage = BUFFER_USAGE_CPU_READ | BUFFER_USAGE_CPU_WRITE | BUFFER_USAGE_MEM_DMA | BUFFER_USAGE_VIDEO_DECODER;
+    sptr<ParcelableParam> bindParam = ParcelableParam::Create();
+    bindParam->Set(KEY_BUFFER_TYPE, std::string(VALUE_OUTPUT_BUFFER));
+    for (int i = 0; i < 15; i++) {
+        sptr<ParcelableBuffer> imgBuf = TestCreateImageBuffer(1280, 720,
+            GRAPHIC_PIXEL_FMT_YCBCR_420_SP, usage);
+        if (imgBuf == nullptr) {
+            GTEST_SKIP() << "TestCreateImageBuffer failed at index " << i;
+        }
+        uint64_t id = 0;
+        ret = instance->BindBufferByUse(imgBuf, bindParam, id);
+        ASSERT_TRUE(ret == 0) << "BindBufferByUse failed at index " << i;
+    }
+ 
+    // The 16th should fail
+    sptr<ParcelableBuffer> extraBuf = TestCreateImageBuffer(1280, 720,
+        GRAPHIC_PIXEL_FMT_YCBCR_420_SP, usage);
+    if (extraBuf == nullptr) {
+        GTEST_SKIP() << "TestCreateImageBuffer failed for extra buffer";
+    }
+    uint64_t extraId = 0;
+    ret = instance->BindBufferByUse(extraBuf, nullptr, extraId);
     ASSERT_TRUE(ret != 0);
 }
 

@@ -32,9 +32,11 @@ ohos_unittest("zcodec_enc_idl_unit_test") {
       "graphic_surface:surface",
       "hilog:libhilog",
       "ipc:ipc_single",
+      "memory_utils:libdmabufheap"
   ]
   include_dirs = [
       "../../../utils/include",
+      "../../",
   ]
   install_images = [ "vendor" ]
   part_name = "video"
@@ -58,9 +60,11 @@ ohos_unittest("zcodec_dec_idl_unit_test") {
       "graphic_surface:surface",
       "hilog:libhilog",
       "ipc:ipc_single",
+      "memory_utils:libdmabufheap",
   ]
   include_dirs = [
       "../../../utils/include",
+      "../../"
   ]
   install_images = [ "vendor" ]
   part_name = "video"
@@ -88,6 +92,7 @@ ohos_unittest("zcodec_idl_buffer_unit_test") {
       "graphic_surface:surface",
       "hilog:libhilog",
       "ipc:ipc_single",
+      "memory_utils:libdmabufheap",
   ]
   include_dirs = [
     "../../demo/zcodec/tester",

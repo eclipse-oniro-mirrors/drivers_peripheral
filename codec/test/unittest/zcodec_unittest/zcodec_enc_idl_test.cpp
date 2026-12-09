@@ -24,8 +24,9 @@
 #include "v1_0/hdi_z_factory.h"
 #include "key_value.h"
 #include "codec_log_wrapper.h"
+#include "test_buffer_helper.h"
 
-namespace Vendor::ZCodec {
+namespace OHOS::HDI::Codec::Zcodec {
 
 #define ERR_COUNT (-1)
 
@@ -36,7 +37,7 @@ using OHOS::HDI::Base::NativeBuffer;
 using namespace std::chrono_literals;
 using namespace OHOS::HDI::Codec;
 using namespace OHOS::HDI::Codec::Zcodec::V1_0;
-using ZBufferId = uint32_t;
+using ZBufferId = uint64_t;
 
 class MyCallback : public HdiZCallback {
 public:
@@ -1084,7 +1085,30 @@ HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_UnbindBuffers_003, TestSize.Level1)
 
     const vector<uint64_t> ids {buf.id};
     ret = instance->UnbindBuffers(ids);
-    ASSERT_TRUE(ret != 0); // 暂不支持unbind
+    ASSERT_TRUE(ret == 0);
+}
+ 
+/**
+ * @tc.name: ZCodecHdiTest_UnbindBuffers_004
+ * @tc.desc: try to UnbindBuffers zcodec instance without start with bind
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_UnbindBuffers_004, TestSize.Level1)
+{
+    int32_t ret = fac->CreateByStandard(Standard::HEVC, true, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+ 
+    HdiBufferAllocInfo info {
+        true, 0, width, height, GRAPHIC_PIXEL_FMT_YCBCR_420_SP,
+        BUFFER_USAGE_CPU_READ | BUFFER_USAGE_CPU_WRITE | BUFFER_USAGE_MEM_DMA
+    };
+    HdiBufferWithId buf;
+    ret = instance->BindBufferByAlloc(info, nullptr, buf);
+    ASSERT_TRUE(ret == 0 && buf.buf != nullptr);
+ 
+    const vector<uint64_t> ids {buf.id};
+    ret = instance->UnbindBuffers(ids);
+    ASSERT_TRUE(ret != 0);
 }
 
 /**
@@ -1161,7 +1185,7 @@ HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_QueueInputBuffers_003, TestSize.Level1)
 
 /**
  * @tc.name: ZCodecHdiTest_BindBufferByUse_001
- * @tc.desc: try to BindBufferByUse zcodec instance - encoder should not support
+ * @tc.desc: try to BindBufferByUse zcodec instance after start
  * @tc.type: FUNC
  */
 HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_BindBufferByUse_001, TestSize.Level1)
@@ -1179,10 +1203,41 @@ HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_BindBufferByUse_001, TestSize.Level1)
     ret = instance->Start();
     ASSERT_TRUE(ret == 0);
 
-    sptr<ParcelableBuffer> buf = nullptr;
+    sptr<ParcelableBuffer> buf = TestCreateImageBuffer(1280, 720);
+    if (buf == nullptr) {
+        GTEST_SKIP() << "TestCreateImageBuffer failed";
+    }
     uint64_t id;
-    ret = instance->BindBufferByUse(buf, nullptr, id);
-    ASSERT_TRUE(ret != 0);  // 编码器不支持主动bind buffer
+    ret = instance->BindBufferByUse(buf, param, id);
+    ASSERT_TRUE(ret == 0);
+}
+ 
+/**
+ * @tc.name: ZCodecHdiTest_BindBufferByUse_002
+ * @tc.desc: try to BindBufferByUse for stream buffer zcodec instance before start
+ * @tc.type: FUNC
+ */
+HWTEST_P(ZCodecHdiEncTest, ZCodecHdiTest_BindBufferByUse_002, TestSize.Level1)
+{
+    int32_t ret = fac->CreateByStandard(Standard::HEVC, true, zcb, nullptr, instance);
+    ASSERT_TRUE(instance != nullptr && ret == 0);
+    
+    // 先设置分辨率参数
+    sptr<ParcelableParam> param = ParcelableParam::Create();
+    Resolution reso {1280, 720};
+    param->Set(KEY_RESOLUTION, reso);
+    ret = instance->SetParam(param);
+    ASSERT_TRUE(ret == 0);
+ 
+    ZBufferId id;
+    sptr<ParcelableBuffer> buf = TestCreateStreamBuffer(reso.w * reso.h * 3 / 2);
+    if (buf == nullptr) {
+        GTEST_SKIP() << "TestCreateStreamBuffer failed";
+    }
+    sptr<ParcelableParam> bindParam = ParcelableParam::Create();
+    bindParam->Set(KEY_BUFFER_TYPE, std::string(VALUE_OUTPUT_BUFFER));
+    ret = instance->BindBufferByUse(buf, bindParam, id);
+    ASSERT_TRUE(ret == 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(

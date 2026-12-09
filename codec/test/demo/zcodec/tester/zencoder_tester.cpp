@@ -20,6 +20,7 @@
 #include <cinttypes>
 #include <fstream>
 #include <sstream>
+#include <random>
 #include "surface_type.h"
 #include "surface_buffer.h"
 #include "v1_0/hdi_z_factory.h"
@@ -28,6 +29,7 @@
 #include "codec_log_wrapper.h"
 #include "command_parse.h"
 #include "zencoder_tester.h"
+#include "test_buffer_helper.h"
 
 using namespace std;
 using namespace std::chrono_literals;
@@ -126,6 +128,56 @@ int32_t TestZEncoder::ConfigureEncoder()
     return OK;
 }
 
+int32_t TestZEncoder::AllocInputBuffers()
+{
+    bool enableBindByUse = false;
+    if (mOpt.enableInputBindByUse.has_value() && mOpt.enableInputBindByUse.value()) {
+        enableBindByUse = true;
+        CODEC_LOGI("enbale input buffer bind byuse");
+    }
+    for (int32_t index = 0; index < 2; ++index) { // 2: 先申请2个buffer
+        std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = AllocOneInputBuffer(enableBindByUse);
+        if (buf.second == nullptr) {
+            return -1;
+        }
+        mInputBufferPool[buf.first] = buf.second;
+        mInAvaliableBuffers.push_back(buf.first);
+        CODEC_LOGI("alloc succ, id=%{public}lu, fd=%{public}d, now pool size=%{public}zu",
+            buf.first, buf.second->GetFileDescriptor(), mInputBufferPool.size());
+    }
+    return 0;
+}
+ 
+int32_t TestZEncoder::AllocOutputBuffers()
+{
+    // 只有使能输出bufferr bind byuse的时候才申请buffer, 否则encoder启动之后内部申请输出buffer
+    if (mOpt.enableOutputBindByUse.has_value() && mOpt.enableOutputBindByUse.value()) {
+        CODEC_LOGI("enbale output buffer bind byuse");
+        static constexpr uint32_t outputBufferCnt = 5;
+        uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
+        for (int32_t index = 0; index < outputBufferCnt; ++index) {
+            ZBufferId id;
+            sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(bufferSize);
+            if (buf == nullptr) {
+                CODEC_LOGE("create stream buffer failed");
+                return -1;
+            }
+            sptr<ParcelableParam> param = ParcelableParam::Create();
+            param->Set(KEY_BUFFER_TYPE, std::string(VALUE_OUTPUT_BUFFER));
+            int32_t ret = mZCodec->BindBufferByUse(buf, param, id);
+            if (ret != 0) {
+                CODEC_LOGE("bind output buffer byuse failed");
+                return -1;
+            }
+            mOutputBufferPool[id] = buf;
+            mOutAvaliableBuffers.push_back(HdiZBufferInfo{.id = id});
+            CODEC_LOGI("alloc stream buffer succ, id=%{public}lu, now pool size=%{public}zu",
+                id, mOutputBufferPool.size());
+        }
+    }
+    return 0;
+}
+
 int32_t TestZEncoder::ThreadFunInner()
 {
     for (uint32_t runIdx = 1; runIdx <= mOpt.runTimes; runIdx++) {
@@ -180,15 +232,16 @@ int32_t TestZEncoder::ThreadFunInner()
             return ret;
         }
 
-        for (int32_t index = 0; index < 2; ++index) { // 2: 先申请2个buffer
-            std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = CreateOneBuffer();
-            if (buf.second == nullptr) {
-                return -1;
-            }
-            mInputBufferPool[buf.first] = buf.second;
-            mInAvaliableBuffers.push_back(buf.first);
-            CODEC_LOGI("alloc succ, id=%{public}lu, fd=%{public}d, now pool size=%{public}zu",
-                buf.first, buf.second->GetFileDescriptor(), mInputBufferPool.size());
+        ret = AllocInputBuffers();
+        if (ret != 0) {
+            CODEC_LOGE("alloc inputbuffers failed");
+            return ret;
+        }
+
+        ret = AllocOutputBuffers();
+        if (ret != 0) {
+            CODEC_LOGE("alloc outputbuffers failed");
+            return ret;
         }
 
         ret = mZCodec->Start();
@@ -356,7 +409,7 @@ int32_t TestZEncoder::ReadOneFrame(sptr<SurfaceBuffer>& buffer)
     }
 }
 
-std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::CreateOneBuffer()
+sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByAlloc(ZBufferId& id)
 {
     HdiBufferAllocInfo allocInfo {
         .isImage = true,
@@ -368,21 +421,86 @@ std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::CreateOneBuffer()
     HdiBufferWithId buf;
     int32_t ret = mZCodec->BindBufferByAlloc(allocInfo, nullptr, buf);
     if (ret != 0 || buf.buf == nullptr) {
-        CODEC_LOGW("BindImageBuffers failed");
-        return {0, nullptr};
+        CODEC_LOGE("BindImageBuffers failed");
+        return nullptr;
     }
     BufferHandle* cloned = buf.buf->Clone();
     if (cloned == nullptr) {
         CODEC_LOGE("CloneNativeBufferHandle failed");
-        return {0, nullptr};
+        return nullptr;
     }
+    id = buf.id;
     sptr<SurfaceBuffer> surfaceBuf = SurfaceBuffer::Create();
     surfaceBuf->SetBufferHandle(cloned);
-    return {buf.id, surfaceBuf};
+    return surfaceBuf;
+}
+
+sptr<SurfaceBuffer> TestZEncoder::AllocInputBufferByUse(ZBufferId& id)
+{
+    OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
+    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(mOpt.w, mOpt.h, surfaceBuf,
+        mOpt.pixfmt);
+    if (buf == nullptr) {
+        CODEC_LOGE("TestCreateImageBuffer failed");
+        return nullptr;
+    }
+ 
+    int ret = mZCodec->BindBufferByUse(buf, nullptr, id);
+    if (ret != OK) {
+        CODEC_LOGE("BindBufferByUse failed");
+        return nullptr;
+    }
+ 
+    return surfaceBuf;
+}
+ 
+std::pair<ZBufferId, sptr<SurfaceBuffer>> TestZEncoder::AllocOneInputBuffer(bool enableBindByUse)
+{
+    ZBufferId id;
+    sptr<SurfaceBuffer> surfaceBuf;
+    if (enableBindByUse) {
+        surfaceBuf = AllocInputBufferByUse(id);
+    } else {
+        surfaceBuf = AllocInputBufferByAlloc(id);
+    }
+    return {id, surfaceBuf};
+}
+ 
+void TestZEncoder::UnBindInputBufferRandomly()
+{
+    vector<ZBufferId> unBindIds;
+    std::random_device rd;  // 用于获取随机种子
+    std::mt19937 gen(rd()); // 用 Mersenne Twister 引擎
+    std::uniform_int_distribution<> dist(0, 1); // 均匀分布，范围 [0, 1]
+    {
+        unique_lock<mutex> lk(mInMtx);
+        for (auto& it : mInputBufferPool) {
+            ZBufferId id = it.first;
+            // 从buffer池子当中随机选择buffer进行unbind
+            if (dist(gen)) {
+                unBindIds.push_back(id);
+            }
+        }
+        for (auto& id : unBindIds) {
+            mInputBufferPool.erase(id);
+            CODEC_LOGI("unbind input buffer id = %{public}" PRIu64, id);
+        }
+    }
+    if (!unBindIds.empty()) {
+        int32_t ret = mZCodec->UnbindBuffers(unBindIds);
+        if (ret != 0) {
+            CODEC_LOGI("unbindBuffers failed %{public}d", ret);
+        }
+    }
 }
 
 void TestZEncoder::InputLoop()
 {
+    bool enableBindByUse = false;
+    if (mOpt.enableInputBindByUse.has_value() && mOpt.enableInputBindByUse.value()) {
+        enableBindByUse = true;
+        CODEC_LOGI("enbale input buffer bind byuse loop");
+    }
     while (true) {
         HdiZBufferInfo info;
         sptr<SurfaceBuffer> imageBuf;
@@ -400,7 +518,7 @@ void TestZEncoder::InputLoop()
                     continue;
                 }
                 lk.unlock();
-                std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = CreateOneBuffer();
+                std::pair<ZBufferId, sptr<SurfaceBuffer>> buf = AllocOneInputBuffer(enableBindByUse);
                 lk.lock();
                 if (buf.second == nullptr) {
                     continue;
@@ -448,6 +566,10 @@ void TestZEncoder::InputLoop()
             CODEC_LOGI("input eos, quit loop");
             return;
         }
+    }
+    if (mOpt.enableUnbindInput.has_value() && mOpt.enableUnbindInput.value()) {
+            CODEC_LOGI("perform an unbind inputbuffer randomly");
+            UnBindInputBufferRandomly();
     }
 }
 

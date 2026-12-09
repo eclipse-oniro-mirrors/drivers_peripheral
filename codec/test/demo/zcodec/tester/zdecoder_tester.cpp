@@ -27,6 +27,7 @@
 #include "start_code_detector.h"
 #include "v1_0/hdi_z_factory.h"
 #include "zdecoder_tester.h"
+#include "test_buffer_helper.h"
 
 using namespace OHOS::HDI::Codec::Zcodec::V1_0;
 using namespace std::chrono_literals;
@@ -95,6 +96,8 @@ void TestZDecoder::ThreadFunInner()
         std::cout << "[inst_" << instanceId_ << "] ConfigureDecoder: " << (ret ? "true" : "false") << std::endl;
         ret = ret ? AllocateInputBuffer() : ret;
         std::cout << "[inst_" << instanceId_ << "] AllocateInputBuffer: " << (ret ? "true" : "false") << std::endl;
+        ret = ret ? AllocateOutputBuffer() : ret;
+        std::cout << "[inst_" << instanceId_ << "] AllocateOutputBuffer: " << (ret ? "true" : "false") << std::endl;
         ret = ret ? StartDecoder() : ret;
         std::cout << "[inst_" << instanceId_ << "] StartDecoder: " << (ret ? "true" : "false") << std::endl;
         ret = ret ? PrepareInputStream() : ret;
@@ -151,6 +154,9 @@ bool TestZDecoder::ConfigureDecoder()
     } else {
         param->Set(KEY_UV_ORDER, false);
     }
+    if (opt_.decOutputLinear.has_value() && opt_.decOutputLinear.value()) {
+        param->Set(KEY_CONSUMER_USAGE, BUFFER_USAGE_CPU_READ);
+    }
     int32_t ret = zCodec_->SetParam(param);
     if (ret != OK) {
         CODEC_LOGE("[inst_%{public}u] SetParam failed", instanceId_);
@@ -160,27 +166,101 @@ bool TestZDecoder::ConfigureDecoder()
     return true;
 }
 
+sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByAlloc(ZBufferId& id)
+{
+    HdiBufferAllocInfo info {
+        .isImage = false,
+        .capacity = opt_.w * opt_.h * 3 / 2,
+    };
+    HdiBufferWithId buf {};
+    if (zCodec_->BindBufferByAlloc(info, nullptr, buf) != OK) {
+        return nullptr;
+    }
+    id = buf.id;
+    return buf.buf;
+}
+ 
+sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
+{
+    static constexpr uint32_t yuv420BytesPerPixelNum = 3;
+    static constexpr uint32_t yuv420BytesPerPixelDen = 2;
+    sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(
+        opt_.w * opt_.h * yuv420BytesPerPixelNum / yuv420BytesPerPixelDen);
+    if (buf == nullptr) {
+        CODEC_LOGE("create stream buffer failed");
+        return nullptr;
+    }
+    if (zCodec_->BindBufferByUse(buf, nullptr, id)) {
+        return nullptr;
+    }
+    return buf;
+}
+
 bool TestZDecoder::AllocateInputBuffer()
 {
     static constexpr uint32_t INPUT_BUFFER_CNT = 4;
-    for (uint32_t i = 0; i < INPUT_BUFFER_CNT; ++i) {
-        HdiBufferAllocInfo info {
-            .isImage = false,
-            .capacity = opt_.w * opt_.h * 1.5,
-        };
-        HdiBufferWithId buf {};
-        int32_t ret = zCodec_->BindBufferByAlloc(info, nullptr, buf);
-        if (ret != OK) {
+    static constexpr uint32_t inputBufferCnt = 4;
+    if (opt_.enableInputBindByUse.has_value() && opt_.enableInputBindByUse.value()) {
+        enableBindByUse = true;
+        CODEC_LOGI("enbale input buffer bind byuse");
+    }
+    for (uint32_t i = 0; i < inputBufferCnt; ++i) {
+        ZBufferId id;
+        sptr<ParcelableBuffer> buf;
+        if (enableBindByUse) {
+            buf = AllocInputBufferByUse(id);
+        } else {
+            buf = AllocInputBufferByAlloc(id);
+        }
+        if (buf == nullptr) {
             CODEC_LOGE("[inst_%{public}u] AllocateInputBuffer(%{public}u/%{public}u) failed",
-                       instanceId_, (i + 1), INPUT_BUFFER_CNT);
+                instanceId_, (i + 1), inputBufferCnt);
             inputBufferPool_.clear();
             return false;
         }
-        CODEC_LOGI("[inst_%{public}u] add buf(id:%{public}lu) to inputBufferPool", instanceId_, buf.id);
-        inputBufferPool_[buf.id] = buf.buf;
-        inAvaliableBuffers_.push_back(buf.id);
+        CODEC_LOGI("[inst_%{public}u] add buf(id:%{public}lu) to inputBufferPool", instanceId_, id);
+        inputBufferPool_[id] = buf;
+        inAvaliableBuffers_.push_back(id);
     }
-    CODEC_LOGI("[inst_%{public}u] AllocateInputBuffer(%{public}u) succeed", instanceId_, INPUT_BUFFER_CNT);
+    CODEC_LOGI("[inst_%{public}u] AllocateInputBuffer(%{public}u) succeed", instanceId_, inputBufferCnt);
+    return true;
+}
+
+bool TestZDecoder::AllocateOutputBuffer()
+{
+    // bind outputbuffer byalloc return directly
+    if (!(opt_.enableOutputBindByUse.has_value() && opt_.enableOutputBindByUse.value())) {
+        return true;
+    }
+ 
+    int32_t ret;
+    CODEC_LOGI("enbale output buffer bind byuse");
+    static constexpr uint32_t outputBufferCnt = 5;
+    for (int32_t index = 0; index < outputBufferCnt; ++index) {
+        uint64_t usage = OHOS::BUFFER_USAGE_CPU_READ | OHOS::BUFFER_USAGE_CPU_WRITE | OHOS::BUFFER_USAGE_MEM_DMA |
+            OHOS::BUFFER_USAGE_VIDEO_DECODER;
+        OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
+        sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateImageBuffer(
+            opt_.w, opt_.h, surfaceBuf, opt_.pixfmt, usage);
+        if (buf == nullptr) {
+            CODEC_LOGE("TestCreateImageBuffer failed");
+            return false;
+        }
+ 
+        sptr<ParcelableParam> param = ParcelableParam::Create();
+        param->Set(KEY_BUFFER_TYPE, std::string(VALUE_OUTPUT_BUFFER));
+        ZBufferId id;
+        ret = zCodec_->BindBufferByUse(buf, param, id);
+        if (ret != OK) {
+            CODEC_LOGE("BindBufferByUse failed");
+            return false;
+        }
+ 
+        outputBufferPool_[id] = buf;
+        outAvaliableBuffers_.push_back(HdiZBufferInfo{.id = id});
+        CODEC_LOGI("alloc image buffer succ, id=%{public}lu, now pool size=%{public}zu",
+            id, outAvaliableBuffers_.size());
+    }
     return true;
 }
 
