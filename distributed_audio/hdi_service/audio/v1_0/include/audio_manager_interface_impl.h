@@ -22,6 +22,8 @@
 #include <mutex>
 #include <string>
 #include <chrono>
+#include <new>
+#include <shared_mutex>
 
 #include "hdf_device_desc.h"
 #include "iremote_object.h"
@@ -59,13 +61,25 @@ class AudioManagerInterfaceImpl : public IAudioManager {
 public:
     static AudioManagerInterfaceImpl *GetAudioManager()
     {
+        std::shared_lock<std::shared_mutex> lifeLck(audioManagerLifeMtx_);
         if (audioManager_ == nullptr) {
             std::unique_lock<std::mutex> mgr_mutex(audioManagerMtx_);
             if (audioManager_ == nullptr) {
-                audioManager_ = new AudioManagerInterfaceImpl();
+                audioManager_ = new (std::nothrow) AudioManagerInterfaceImpl();
             }
         }
         return audioManager_;
+    }
+
+    static AudioManagerInterfaceImpl *GetAudioManagerIfExist()
+    {
+        std::lock_guard<std::mutex> mgr_mutex(audioManagerMtx_);
+        return audioManager_;
+    }
+
+    static std::shared_mutex &GetLifeMutex()
+    {
+        return audioManagerLifeMtx_;
     }
 
     ~AudioManagerInterfaceImpl() override;
@@ -146,6 +160,7 @@ private:
 private:
     static AudioManagerInterfaceImpl *audioManager_;
     static std::mutex audioManagerMtx_;
+    static std::shared_mutex audioManagerLifeMtx_;
     std::mutex removeDeviceMtx_;
     struct HdfDeviceObject *deviceObject_ = nullptr;
     static constexpr int32_t LOW_LATENCY_RENDER_ID = 1 << 1 | 1 << 0;
@@ -161,6 +176,30 @@ private:
     std::mutex destructMtx_;
     std::condition_variable destructCond_;
     static constexpr int32_t DESTRUCT_WAIT_MS = 8000;
+};
+
+class AudioManagerGuard {
+public:
+    AudioManagerGuard()
+        : lck_(AudioManagerInterfaceImpl::GetLifeMutex()),
+          mgr_(AudioManagerInterfaceImpl::GetAudioManagerIfExist())
+    {
+    }
+    ~AudioManagerGuard() = default;
+
+    AudioManagerInterfaceImpl *Get() const
+    {
+        return mgr_;
+    }
+
+    bool Valid() const
+    {
+        return mgr_ != nullptr && !mgr_->GetAudioMgrState();
+    }
+
+private:
+    std::shared_lock<std::shared_mutex> lck_;
+    AudioManagerInterfaceImpl *mgr_ = nullptr;
 };
 } // V2_0
 } // Audio

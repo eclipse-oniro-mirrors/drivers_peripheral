@@ -44,7 +44,6 @@ extern "C" IDAudioManager *DAudioManagerImplGetInstance(void)
 DAudioManagerInterfaceImpl::DAudioManagerInterfaceImpl()
 {
     DHLOGI("Distributed audio ext manager constructed.");
-    audioMgr_ = AudioManagerInterfaceImpl::GetAudioManager();
 }
 
 DAudioManagerInterfaceImpl::~DAudioManagerInterfaceImpl()
@@ -57,14 +56,15 @@ int32_t DAudioManagerInterfaceImpl::RegisterAudioDevice(const std::string &adpNa
 {
     DHLOGI("Register audio device, name: %{public}s, device: %{public}s.", GetAnonyString(adpName).c_str(),
         GetChangeDevIdMap(devId).c_str());
-    if (audioMgr_ == nullptr) {
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManagerIfExist();
+    if (audioMgr == nullptr || audioMgr->GetAudioMgrState()) {
         DHLOGE("Audio manager is null.");
         return HDF_FAILURE;
     }
 
     std::string param = capability;
 
-    int32_t ret = audioMgr_->AddAudioDevice(adpName, devId, param, callbackObj);
+    int32_t ret = audioMgr->AddAudioDevice(adpName, devId, param, callbackObj);
     if (ret != DH_SUCCESS) {
         DHLOGE("Register audio device failed, ret = %{public}d", ret);
         return HDF_FAILURE;
@@ -78,12 +78,13 @@ int32_t DAudioManagerInterfaceImpl::UnRegisterAudioDevice(const std::string &adp
 {
     DHLOGI("UnRegister audio device, name: %{public}s, device: %{public}s.", GetAnonyString(adpName).c_str(),
         GetChangeDevIdMap(devId).c_str());
-    if (audioMgr_ == nullptr || audioMgr_->GetAudioMgrState()) {
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManagerIfExist();
+    if (audioMgr == nullptr || audioMgr->GetAudioMgrState()) {
         DHLOGE("Audio manager is null or destructing...");
         return HDF_FAILURE;
     }
 
-    int32_t ret = audioMgr_->RemoveAudioDevice(adpName, devId);
+    int32_t ret = audioMgr->RemoveAudioDevice(adpName, devId);
     if (ret != DH_SUCCESS) {
         DHLOGE("UnRegister audio devcie failed. ret = %{public}d", ret);
         return HDF_FAILURE;
@@ -96,13 +97,14 @@ int32_t DAudioManagerInterfaceImpl::UnRegisterAudioDevice(const std::string &adp
 int32_t DAudioManagerInterfaceImpl::NotifyEvent(const std::string &adpName, int32_t devId,
     int32_t streamId, const DAudioEvent &event)
 {
-    if (audioMgr_ == nullptr || audioMgr_->GetAudioMgrState()) {
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManagerIfExist();
+    if (audioMgr == nullptr || audioMgr->GetAudioMgrState()) {
         DHLOGE("Audio manager is null or destructing...");
         return HDF_FAILURE;
     }
 
     DAudioEvent newEvent = event;
-    uint32_t triggerFirstTokenId = audioMgr_->GetTriggerFirstTokenId();
+    uint32_t triggerFirstTokenId = audioMgr->GetTriggerFirstTokenId();
     if (triggerFirstTokenId != 0) {
         cJSON *json = cJSON_Parse(newEvent.content.c_str());
         if (json != nullptr) {
@@ -122,7 +124,7 @@ int32_t DAudioManagerInterfaceImpl::NotifyEvent(const std::string &adpName, int3
     }
 
     DHLOGI("Notify event. event type = %{public}d", event.type);
-    int32_t ret = audioMgr_->Notify(adpName, devId, streamId, newEvent);
+    int32_t ret = audioMgr->Notify(adpName, devId, streamId, newEvent);
     if (ret != DH_SUCCESS) {
         DHLOGE("Notify audio event failed. ret = %{public}d", ret);
         return HDF_FAILURE;
@@ -139,13 +141,13 @@ int32_t DAudioManagerInterfaceImpl::RegisterAudioHdfListener(const std::string &
         DHLOGE("Audio hdf callback is null.");
         return HDF_FAILURE;
     }
-
-    if (audioMgr_ == nullptr) {
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManagerIfExist();
+    if (audioMgr == nullptr || audioMgr->GetAudioMgrState()) {
         DHLOGE("Audio manager is null.");
         return HDF_FAILURE;
     }
 
-    int32_t ret = audioMgr_->RegisterAudioHdfListener(serviceName, callbackObj);
+    int32_t ret = audioMgr->RegisterAudioHdfListener(serviceName, callbackObj);
     if (ret != DH_SUCCESS) {
         DHLOGE("Register audio HDF listener failed, ret = %{public}d", ret);
         return HDF_FAILURE;
@@ -158,12 +160,13 @@ int32_t DAudioManagerInterfaceImpl::RegisterAudioHdfListener(const std::string &
 int32_t DAudioManagerInterfaceImpl::UnRegisterAudioHdfListener(const std::string &serviceName)
 {
     DHLOGI("Unregister audio HDF listener, serviceName: %{public}s.", GetAnonyString(serviceName).c_str());
-    if (audioMgr_ == nullptr) {
+    auto *audioMgr = AudioManagerInterfaceImpl::GetAudioManagerIfExist();
+    if (audioMgr == nullptr || audioMgr->GetAudioMgrState()) {
         DHLOGE("Audio manager is null.");
         return HDF_FAILURE;
     }
 
-    int32_t ret = audioMgr_->UnRegisterAudioHdfListener(serviceName);
+    int32_t ret = audioMgr->UnRegisterAudioHdfListener(serviceName);
     if (ret != DH_SUCCESS) {
         DHLOGE("Unregister audio HDF listener failed. ret = %{public}d", ret);
         return HDF_FAILURE;

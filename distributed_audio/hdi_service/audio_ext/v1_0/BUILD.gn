@@ -80,6 +80,7 @@ ohos_shared_library("libdaudio_ext_driver") {
 
   include_dirs = [
     "${hdf_ser_aud_ext_path}/include",
+    "${hdf_ser_aud_path}/include",
     "${hdf_service_path}/hdi_service/common/log/include",
   ]
 
