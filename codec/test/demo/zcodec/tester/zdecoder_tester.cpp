@@ -198,7 +198,6 @@ sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
 
 bool TestZDecoder::AllocateInputBuffer()
 {
-    static constexpr uint32_t INPUT_BUFFER_CNT = 4;
     static constexpr uint32_t inputBufferCnt = 4;
     bool enableBindByUse = false;
     if (opt_.enableInputBindByUse.has_value() && opt_.enableInputBindByUse.value()) {
