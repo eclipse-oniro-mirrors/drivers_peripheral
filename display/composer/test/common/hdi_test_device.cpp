@@ -15,6 +15,7 @@
 
 #include "hdi_test_device.h"
 #include <mutex>
+#include <unistd.h>
 #include "v1_0/include/idisplay_buffer.h"
 #include "v1_6/display_composer_type.h"
 #include "hdi_test_device_common.h"
@@ -51,7 +52,15 @@ void HdiTestDevice::HotPlug(uint32_t outputId, bool connected, void* data)
 
 int32_t HdiTestDevice::InitDevice()
 {
-    displayDevice_ = Composer::V1_6::IDisplayComposerInterface::Get();
+    constexpr int32_t getComposerRetryCnt = 20;
+    constexpr int32_t getComposerRetryIntervalUs = 100 * 1000; // 100ms
+    for (int i = 0; i < getComposerRetryCnt; i++) {
+        displayDevice_ = Composer::V1_6::IDisplayComposerInterface::Get();
+        if (displayDevice_ != nullptr) {
+            break;
+        }
+        usleep(getComposerRetryIntervalUs);
+    }
     DISPLAY_TEST_CHK_RETURN((displayDevice_ == nullptr), DISPLAY_FAILURE,
         DISPLAY_TEST_LOGE("get IDisplayComposerInterface failed"));
 
