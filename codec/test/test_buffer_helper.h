@@ -25,7 +25,10 @@
 #include "codec_log_wrapper.h"
  
 namespace OHOS::HDI::Codec::Zcodec {
- 
+
+inline constexpr char KEY_BUFFER_TYPE[] = "bufferType";
+inline constexpr char VALUE_OUTPUT_BUFFER[] = "outputBuffer";
+
 /**
  * Allocate a real DMA buffer via /dev/dma_heap/system_heap and wrap as ParcelableBuffer.
  * Mimics ZBuffer::CreateDmaBuffer(capacity, isCached) at the HDI test layer.

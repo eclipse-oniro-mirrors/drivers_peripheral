@@ -200,6 +200,7 @@ bool TestZDecoder::AllocateInputBuffer()
 {
     static constexpr uint32_t INPUT_BUFFER_CNT = 4;
     static constexpr uint32_t inputBufferCnt = 4;
+    bool enableBindByUse = false;
     if (opt_.enableInputBindByUse.has_value() && opt_.enableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse");
@@ -236,7 +237,7 @@ bool TestZDecoder::AllocateOutputBuffer()
     int32_t ret;
     CODEC_LOGI("enbale output buffer bind byuse");
     static constexpr uint32_t outputBufferCnt = 5;
-    for (int32_t index = 0; index < outputBufferCnt; ++index) {
+    for (uint32_t index = 0; index < outputBufferCnt; ++index) {
         uint64_t usage = OHOS::BUFFER_USAGE_CPU_READ | OHOS::BUFFER_USAGE_CPU_WRITE | OHOS::BUFFER_USAGE_MEM_DMA |
             OHOS::BUFFER_USAGE_VIDEO_DECODER;
         OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
