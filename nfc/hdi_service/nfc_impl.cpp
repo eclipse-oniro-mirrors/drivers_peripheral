@@ -65,7 +65,8 @@ extern "C" INfcInterface *NfcInterfaceImplGetInstance(void)
 
 NfcImpl::NfcImpl()
 {
-    remoteDeathRecipient_ = new RemoteDeathRecipient(&NfcImpl::OnRemoteDied);
+    remoteDeathRecipient_ =
+        new RemoteDeathRecipient(std::bind(&NfcImpl::OnRemoteDied, this, std::placeholders::_1));
 }
 
 NfcImpl::~NfcImpl()

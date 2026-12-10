@@ -42,7 +42,7 @@ public:
     int32_t DoFactoryReset(NfcStatus &status) override;
     int32_t Shutdown(NfcStatus &status) override;
 private:
-    static void OnRemoteDied(const wptr<IRemoteObject> &object);
+    void OnRemoteDied(const wptr<IRemoteObject> &object);
     int32_t AddNfcDeathRecipient(const sptr<INfcCallback> &callbackObj);
     int32_t RemoveNfcDeathRecipient(const sptr<INfcCallback> &callbackObj);
 
