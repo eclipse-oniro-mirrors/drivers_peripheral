@@ -64,6 +64,19 @@ HAL（hal/，厂商适配层）
 
 ## 2. 知识路由
 
+### 知识文档路由（docs/knowledge）
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、职责边界与上下游 | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| 架构、调用关系、部署与并发边界 | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| 修改代码前的领域约束 | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| 术语和易混概念 | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| 实体、状态、关系和生命周期 | [docs/knowledge/audio-Entity.md](docs/knowledge/audio-Entity.md) |
+| 技术原理、使用方式和限制 | [docs/knowledge/audio-Technology.md](docs/knowledge/audio-Technology.md) |
+
+按需阅读顺序：先 `business-context.md` 了解职责边界 → `architecture.md` 理解分层与调用链 → `glossary.md` 消除术语歧义 → 按任务读 `coding-standards.md`（改码前）、`audio-Entity.md`（改实体/流生命周期）、`audio-Technology.md`（改机制/适配）。
+
 ### Task-based routing
 
 | 任务类型 | 读取 |

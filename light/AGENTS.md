@@ -57,6 +57,21 @@ HAL（hal/）— 厂商灯光硬件适配
 
 ## 2. 知识路由
 
+### 知识文档索引
+
+详细的业务实体、技术机制与领域知识已生成在 `docs/knowledge/`，按任务类型先读对应文档：
+
+| 问题 | 先读 |
+|---|---|
+| 业务定位、职责边界与上下游 | [docs/knowledge/business-context.md](docs/knowledge/business-context.md) |
+| 架构、调用关系、部署与并发边界 | [docs/knowledge/architecture.md](docs/knowledge/architecture.md) |
+| 修改代码前的领域约束 | [docs/knowledge/coding-standards.md](docs/knowledge/coding-standards.md) |
+| 术语和易混概念 | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
+| 实体、状态、关系和生命周期（LightInterface/LightDevice/LightInfo/LightEffect/LightIfService/LightInterfaceImpl/HDF入口） | [docs/knowledge/light-Entity.md](docs/knowledge/light-Entity.md) |
+| 技术原理、使用方式和限制（HDF驱动注册/VDI动态加载/HdfSBuf序列化/单例互斥/DevHost Dump） | [docs/knowledge/light-Technology.md](docs/knowledge/light-Technology.md) |
+
+建议阅读顺序：业务背景 → 架构 → 编码规范 → 术语 → 实体 → 技术机制。从任务进入相关知识而非一次加载所有文件。
+
 ### Task-based routing
 
 | 任务类型 | 读取 |
