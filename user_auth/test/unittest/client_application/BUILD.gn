@@ -1,0 +1,125 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("UserAuthClientApplicationTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "../../../cfi_blocklist.txt"
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_user_auth/drivers_peripheral_user_auth"
+
+  cflags = [ "-DIAM_TEST_ENABLE" ]
+
+  include_dirs = [
+    "../../../hdi_service/adaptor/inc",
+    "../../../hdi_service/client_application/service/inc",
+    "../../../hdi_service/coauth/inc",
+    "../../../hdi_service/common/inc",
+    "../../../hdi_service/database/inc",
+    "../../../hdi_service/idm/inc",
+    "../../../hdi_service/interface",
+    "../../../hdi_service/key_mgr/inc",
+    "../../../hdi_service/user_auth/inc",
+    "../../../hdi_service/utils/inc",
+    "../../../common/logs",
+    "../../../common/utils",
+    "../../../test/unittest/mocks/inc",
+  ]
+
+  sources = [
+    "../../../hdi_service/adaptor/src/buffer.c",
+    "../../../hdi_service/client_application/service/src/data_parcel.c",
+    "../../../hdi_service/client_application/service/src/data_parcel_object.cpp",
+    "../../../hdi_service/client_application/service/src/user_auth.cpp",
+    "../../../hdi_service/database/src/idm_common.c",
+    "../../../hdi_service/service/user_auth_interface_service_tee.cpp",
+    "../../../hdi_service/utils/src/attribute.c",
+    "../../../hdi_service/utils/src/c_array.c",
+    "../../../hdi_service/utils/src/linked_list.c",
+    "../../../test/unittest/mocks/src/mock_adaptor_memory.cpp",
+    "data_parcel_test.cpp",
+    "mock_client_application_node.cpp",
+    "user_auth_test.cpp",
+    "user_auth_interface_service_tee_test.cpp",
+  ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_user_auth:libuser_auth_stub_4.0",
+    "drivers_interface_user_auth:libuser_auth_stub_4.1",
+    "googletest:gmock",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+    "ipc:ipc_single",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_user_auth"
+}
+
+ohos_unittest("ClientApplicationNodeTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "../../../cfi_blocklist.txt"
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_user_auth/drivers_peripheral_user_auth"
+
+  cflags = [ "-DIAM_TEST_ENABLE" ]
+
+  include_dirs = [
+    "../../../hdi_service/adaptor/inc",
+    "../../../hdi_service/client_application/service/inc",
+    "../../../hdi_service/common/inc",
+    "../../../hdi_service/utils/inc",
+    "../../../common/logs",
+    "../../../common/utils",
+    "../../../test/unittest/mocks/inc",
+  ]
+
+  sources = [
+    "../../../hdi_service/client_application/service/src/client_application_node.cpp",
+    "mock_tee_client_api.cpp",
+    "client_application_node_test.cpp",
+  ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "googletest:gmock",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "tee_client:libteec",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_user_auth"
+}

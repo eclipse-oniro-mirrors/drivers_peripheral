@@ -26,7 +26,7 @@ namespace FaceAuth {
 class FaceAuthInterfaceService : public IFaceAuthInterface {
 public:
     FaceAuthInterfaceService();
-    ~FaceAuthInterfaceService() override = default;
+    ~FaceAuthInterfaceService() override;
 
     int32_t GetExecutorList(std::vector<sptr<IAllInOneExecutor>> &executorList) override;
     int32_t SetBufferProducer(const sptr<BufferProducerSequenceable> &bufferProducer) override;

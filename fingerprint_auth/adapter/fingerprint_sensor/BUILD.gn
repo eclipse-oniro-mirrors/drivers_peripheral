@@ -1,0 +1,108 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//drivers/peripheral/fingerprint_auth/fingerprint_auth.gni")
+
+config("header_config") {
+  include_dirs = [ "include" ]
+}
+
+ohos_shared_library("fingerprint_auth_sensor_adapter") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  include_dirs = [
+    "//drivers/peripheral/fingerprint_auth/algorithm/include",
+    "include",
+  ]
+
+  sources = [
+    "src/mock_sensor_adapter.cpp",
+  ]
+
+  deps = [
+    "//drivers/peripheral/fingerprint_auth/common:common_source_set",
+  ]
+
+  defines = []
+
+  # FP_SENSOR_DEFERRED_CONNECT: decouple driver service from hardware at boot.
+  # When enabled, plugin loading tolerates init/testConnect failures (hardware
+  # may be absent); connection is re-checked and re-init attempted at capture time.
+  if (fp_enable_debug) {
+    defines += [ "FP_SENSOR_DEFERRED_CONNECT" ]
+  }
+
+  # F4: independent security module proxy.
+  if (fingerprint_capture_site == "module" && fingerprint_algo_site == "module") {
+    sources += [
+      "src/mock_module_proxy.cpp",
+      "src/module_proxy_plugin.cpp",
+    ]
+    defines += [ "FP_MODULE_PROXY_MOCK" ]
+  }
+
+  if (fingerprint_capture_site == "ree") {
+    # REE capture side: runtime plugin loading via dlopen.
+    # Used by F1 (ree+tee) and F3 (ree+ree): sensor is accessed from REE,
+    # so the plugin .so is loaded at runtime by PluginManager.
+    defines += [ "FP_SENSOR_REE_PLUGIN" ]
+    sources += [
+      "src/plugin_manager.cpp",
+      "src/plugin_adapter.cpp",
+      "src/sensor_adapter_factory.cpp",
+    ]
+  } else {
+    # F2 (TEE capture) / F4 (module): sensor is not accessed from REE.
+    # Provide mock factory for link-time satisfaction only; it is never
+    # called at runtime (TeeExecutor/ModuleExecutor do not use sensor_).
+    sources += [ "src/sensor_adapter_factory.cpp" ]
+  }
+
+  public_configs = [
+    ":header_config"
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "c_utils:utils",
+    "ipc:ipc_single",
+  ]
+
+  install_images = [ chipset_base_dir ]
+  part_name = "drivers_peripheral_fingerprint_auth"
+  subsystem_name = "hdf"
+}
+
+# Group target: framework + selected vendor plugin (REE capture side).
+# The parent BUILD.gn references ":fingerprint_sensor_all" to build both.
+group("fingerprint_sensor_all") {
+  deps = [ ":fingerprint_auth_sensor_adapter" ]
+  if (fingerprint_capture_site == "ree" && fingerprint_sensor_plugin_target != "") {
+    deps += [ fingerprint_sensor_plugin_target ]
+  }
+  if (fingerprint_capture_site == "module" && fingerprint_algo_site == "module" &&
+      fingerprint_module_plugin_target != "") {
+    deps += [ fingerprint_module_plugin_target ]
+  }
+}

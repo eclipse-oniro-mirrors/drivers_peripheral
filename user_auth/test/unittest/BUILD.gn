@@ -19,6 +19,8 @@ group("driver_userauth_unittest") {
   deps = [
     "attribute_test:UserAuthAttributeTest",
     "base_test:UserAuthBaseTest",
+    "client_application:ClientApplicationNodeTest",
+    "client_application:UserAuthClientApplicationTest",
     "co_auth:UserAuthCoAuthTest",
     "database:UserAuthDatabaseTest",
     "idm_test:UserAuthIdmTest",

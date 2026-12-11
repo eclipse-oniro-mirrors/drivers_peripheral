@@ -87,7 +87,7 @@ int HdfFaceAuthInterfaceDriverBind(struct HdfDeviceObject *deviceObject)
     }
     auto *hdfFaceAuthInterfaceHost = new (std::nothrow) HdfFaceAuthInterfaceHost;
     if (hdfFaceAuthInterfaceHost == nullptr) {
-        IAM_LOGE("failed to create create HdfFaceAuthInterfaceHost object");
+        IAM_LOGE("failed to create HdfFaceAuthInterfaceHost object");
         return HDF_FAILURE;
     }
 
@@ -97,7 +97,7 @@ int HdfFaceAuthInterfaceDriverBind(struct HdfDeviceObject *deviceObject)
 
     auto serviceImpl = IFaceAuthInterface::Get(true);
     if (serviceImpl == nullptr) {
-        IAM_LOGE("failed to get of implement service");
+        IAM_LOGE("failed to get implement service");
         delete hdfFaceAuthInterfaceHost;
         return HDF_FAILURE;
     }

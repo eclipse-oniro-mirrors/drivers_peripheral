@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+# Keep this switch in sync with hdi_service/BUILD.gn. Declared here so the
+# unit-test group can be evaluated independently of load order.
+declare_args() {
+  if (defined(global_parts_info) &&
+      defined(global_parts_info.tee_tee_os_kernel)) {
+    face_auth_ut_with_tee_enable = true
+  } else {
+    face_auth_ut_with_tee_enable = false
+  }
+}
+
+group("face_auth_unittest") {
+  testonly = true
+  deps = [
+    # REE-only tests: do not depend on tee_executor, always built.
+    "common_define_test:FaceAuthCommonDefineTest",
+    "hdi_service_test:FaceAuthHdiServiceTest",
+  ]
+  if (face_auth_ut_with_tee_enable) {
+    deps += [
+      # TEE tests: depend on tee_executor, only built when TEE is enabled.
+      "algo_ca_test:FaceAuthAlgoCaTest",
+      "attribute_test:FaceAuthAttributeTest",
+      "c_array_test:TeeExecutorCArrayTest",
+      "camera_adapter_test:FaceAuthCameraAdapterTest",
+      "data_parcel_test:TeeExecutorDataParcelTest",
+      "double_linked_list_test:FaceAuthDoubleLinkedListTest",
+      "face_algo_adapter_test:FaceAuthFaceAlgoAdapterTest",
+      "framework_ca_test:FaceAuthFrameworkCaTest",
+      "hdi_service_test:FaceAuthHdiServiceTeeTest",
+      "memory_adapter_test:TeeExecutorMemoryAdapterTest",
+      "semaphore_test:TeeExecutorSemaphoreTest",
+      "state_machine_test:TeeExecutorStateMachineTest",
+      "ta_emulator_test:FaceAuthTaEmulatorTest",
+      "ta_proxy_test:FaceAuthTaProxyTest",
+      "ta_proxy_test:FaceAuthTeeTrustChannelTest",
+      "task_queue_test:TeeExecutorTaskQueueTest",
+    ]
+  }
+}

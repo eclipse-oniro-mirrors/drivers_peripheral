@@ -5,39 +5,47 @@
     "license": "Apache License 2.0",
     "publishAs": "code-segment",
     "segment": {
-      "destPath": "drivers/peripheral/face_auth"
+        "destPath": "drivers/peripheral/face_auth"
     },
     "dirs": {},
     "scripts": {},
     "component": {
-      "name": "drivers_peripheral_face_auth",
-      "subsystem": "hdf",
-      "adapted_system_type": ["standard"],
-      "features": ["drivers_peripheral_face_auth_enabled"],
-      "rom": "1000KB",
-      "ram": "1000KB",
-      "deps": {
-        "components": [
-          "ipc",
-          "hdf_core",
-          "hilog",
-          "c_utils",
-          "drivers_interface_camera",
-          "drivers_interface_face_auth",
-          "graphic_surface"
+        "name": "drivers_peripheral_face_auth",
+        "subsystem": "hdf",
+        "adapted_system_type": [
+            "standard"
         ],
-        "third_party": [
-        ]
-      },
-      "build": {
-        "sub_component": [
-          "//drivers/peripheral/face_auth:face_auth_entry"
+        "features": [
+            "drivers_peripheral_face_auth_enabled",
+            "drivers_peripheral_face_auth_tee_enable"
         ],
-        "test": [
-          "//drivers/peripheral/face_auth/test/fuzztest/face_auth:hdf_face_auth_fuzztest"
-        ],
-        "inner_kits": [
-        ]
-      }
+        "rom": "1000KB",
+        "ram": "1000KB",
+        "deps": {
+            "components": [
+                "ipc",
+                "hdf_core",
+                "hilog",
+                "c_utils",
+                "drivers_interface_camera",
+                "drivers_interface_face_auth",
+                "graphic_surface",
+                "tee_client",
+                "bounds_checking_function",
+                "openssl",
+                "drivers_interface_display",
+                "libjpeg-turbo"
+            ]
+        },
+        "build": {
+            "sub_component": [
+                "//drivers/peripheral/face_auth:face_auth_entry"
+            ],
+            "test": [
+                "//drivers/peripheral/face_auth/test/fuzztest/face_auth:hdf_face_auth_fuzztest",
+                "//drivers/peripheral/face_auth/test/unittest:face_auth_unittest"
+            ],
+            "inner_kits": []
+        }
     }
-  }
+}

@@ -13,17 +13,21 @@
  * limitations under the License.
  */
 
-#ifndef EXECUTOR_IMPL_H
-#define EXECUTOR_IMPL_H
+#ifndef FACE_AUTH_ALL_IN_ONE_EXECUTOR_IMPL_H
+#define FACE_AUTH_ALL_IN_ONE_EXECUTOR_IMPL_H
 
 #include <vector>
 
 #include "face_auth_hdi.h"
 
+#ifdef FACE_AUTH_TEE_ENABLE
+#include "iframework_ca.h"
+#endif
+
 namespace OHOS {
 namespace HDI {
 namespace FaceAuth {
-class AllInOneExecutorImpl : public IAllInOneExecutor {
+class AllInOneExecutorImpl final : public IAllInOneExecutor {
 public:
     AllInOneExecutorImpl();
 
@@ -61,8 +65,13 @@ public:
 
 private:
     ExecutorInfo executorInfo_;
+
+#ifdef FACE_AUTH_TEE_ENABLE
+    void CallError(const sptr<IExecutorCallback> &callbackObj, ResultCode errorCode);
+    std::shared_ptr<IFrameworkCa> frameworkCa_ = IFrameworkCa::GetInstance();
+#endif //FACE_AUTH_TEE_ENABLE
 };
 } // namespace FaceAuth
 } // namespace HDI
 } // namespace OHOS
-#endif // EXECUTOR_IMPL_H
+#endif // FACE_AUTH_ALL_IN_ONE_EXECUTOR_IMPL_H

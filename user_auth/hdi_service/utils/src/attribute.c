@@ -76,7 +76,8 @@ AttributeKey g_attributeKeyArray[] = {
 };
 
 #define ARRAY_LENGTH(array) (uint32_t)(sizeof(array) / sizeof((array)[0]))
-#define ATTRIBUTE_LEN (ARRAY_LENGTH(g_attributeKeyArray))
+/* ATTRIBUTE_LEN comes from attribute.h; verify it tracks g_attributeKeyArray. */
+typedef char AttributeLenStaticAssert[(ATTRIBUTE_LEN == ARRAY_LENGTH(g_attributeKeyArray)) ? 1 : -1];
 
 typedef struct {
     Uint8Array *values[ATTRIBUTE_LEN];
@@ -523,4 +524,9 @@ ResultCode GetMultiDataSerializedMsg(Uint8Array *sourceArrayMsg, uint32_t size, 
     }
     retMsg->len = writeIndex;
     return SUCCESS;
+}
+
+int32_t GetAttributeLen(void)
+{
+    return ATTRIBUTE_LEN;
 }

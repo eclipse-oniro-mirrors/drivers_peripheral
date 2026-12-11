@@ -108,6 +108,12 @@ typedef enum {
 
 #define MAX_SUB_MSG_NUM 10
 
+/* Must match the element count of g_attributeKeyArray in attribute.c
+ * (enforced by a compile-time assertion there). Single source of truth for
+ * attribute table size shared with client_application.
+ */
+#define ATTRIBUTE_LEN 42
+
 typedef void Attribute;
 
 #define MAX_EXECUTOR_MSG_LEN 2048
@@ -131,6 +137,8 @@ ResultCode SetAttributeUint64Array(Attribute *attribute, AttributeKey key, const
 
 ResultCode ParseMultiDataSerializedMsg(const Uint8Array msg, Uint8Array *subMsgData, int *subMsgSize);
 ResultCode GetMultiDataSerializedMsg(Uint8Array *sourceArrayMsg, uint32_t size, Uint8Array *retMsg);
+
+int32_t GetAttributeLen(void);
 
 #ifdef __cplusplus
 }

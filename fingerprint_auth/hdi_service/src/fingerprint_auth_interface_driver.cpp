@@ -44,7 +44,7 @@ int32_t FingerprintAuthInterfaceDriverDispatch(
 
     auto *hdfFingerprintAuthInterfaceHost =
         CONTAINER_OF(client->device->service, struct HdfFingerprintAuthInterfaceHost, ioService);
-    if (hdfFingerprintAuthInterfaceHost == nullptr || hdfFingerprintAuthInterfaceHost->stub == nullptr) {
+    if (hdfFingerprintAuthInterfaceHost->stub == nullptr) {
         IAM_LOGE("hdfFingerprintAuthInterfaceHost is invalid");
         return HDF_ERR_INVALID_PARAM;
     }
@@ -88,17 +88,17 @@ int HdfFingerprintAuthInterfaceDriverBind(struct HdfDeviceObject *deviceObject)
     }
     auto *hdfFingerprintAuthInterfaceHost = new (std::nothrow) HdfFingerprintAuthInterfaceHost;
     if (hdfFingerprintAuthInterfaceHost == nullptr) {
-        IAM_LOGE("failed to create create HdfFingerprintAuthInterfaceHost object");
+        IAM_LOGE("failed to create HdfFingerprintAuthInterfaceHost object");
         return HDF_FAILURE;
     }
 
     hdfFingerprintAuthInterfaceHost->ioService.Dispatch = FingerprintAuthInterfaceDriverDispatch;
-    hdfFingerprintAuthInterfaceHost->ioService.Open = NULL;
-    hdfFingerprintAuthInterfaceHost->ioService.Release = NULL;
+    hdfFingerprintAuthInterfaceHost->ioService.Open = nullptr;
+    hdfFingerprintAuthInterfaceHost->ioService.Release = nullptr;
 
     auto serviceImpl = IFingerprintAuthInterface::Get(true);
     if (serviceImpl == nullptr) {
-        IAM_LOGE("failed to get of implement service");
+        IAM_LOGE("failed to get implementation service");
         delete hdfFingerprintAuthInterfaceHost;
         return HDF_FAILURE;
     }
@@ -125,10 +125,6 @@ void HdfFingerprintAuthInterfaceDriverRelease(struct HdfDeviceObject *deviceObje
     }
     auto *hdfFingerprintAuthInterfaceHost =
         CONTAINER_OF(deviceObject->service, struct HdfFingerprintAuthInterfaceHost, ioService);
-    if (hdfFingerprintAuthInterfaceHost == nullptr) {
-        IAM_LOGE("hdfFingerprintAuthInterfaceHost is nullptr");
-        return;
-    }
     delete hdfFingerprintAuthInterfaceHost;
     IAM_LOGI("success");
 }

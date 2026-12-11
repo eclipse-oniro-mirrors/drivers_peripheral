@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//drivers/peripheral/face_auth/tee_executor/face_auth_tee_executor.gni")
+
+ohos_shared_library("face_auth_executor_algo_ta") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  include_dirs = [
+    "include",
+    "//drivers/peripheral/face_auth/tee_executor/storage/include"
+  ]
+  sources = [
+    "src/algo_ta.c"
+  ]
+
+  if (face_auth_ta_env == "REE") {
+    defines = [
+      "TA_ENV_IN_REE"
+    ]
+  }
+
+  public_deps = [
+    "//drivers/peripheral/face_auth/tee_executor/utils/c_array:c_array_source_set"
+  ]
+
+  deps = [
+    "//drivers/peripheral/face_auth/common:common_source_set",
+    "//drivers/peripheral/face_auth/tee_executor/ta_emulator/storage/cache:template_cache_source_set",
+    "//drivers/peripheral/face_auth/tee_executor/ta_emulator/adapter/crypto:crypto_adapter_source_set",
+    "//drivers/peripheral/face_auth/tee_executor/adapter/memory:memory_adapter_source_set",
+    "//drivers/peripheral/face_auth/tee_executor/ta_emulator/adapter/face_algo:face_compare_algo_source_set"
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+  ]
+
+  install_images = [ chipset_base_dir ]
+  part_name = "drivers_peripheral_face_auth"
+  subsystem_name = "hdf"
+}

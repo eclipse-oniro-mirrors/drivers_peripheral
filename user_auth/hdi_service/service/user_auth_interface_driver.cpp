@@ -27,6 +27,10 @@
 #undef LOG_TAG
 #define LOG_TAG "USER_AUTH_HDI"
 
+#ifdef USER_AUTH_TEE_ENABLE
+#include "client_application_node.h"
+#endif
+
 namespace {
 struct HdfUserAuthInterfaceHost {
     struct IDeviceIoService ioService;
@@ -113,7 +117,9 @@ int HdfUserAuthInterfaceDriverBind(struct HdfDeviceObject *deviceObject)
     }
 
     deviceObject->service = &hdfUserAuthInterfaceHost->ioService;
+#ifndef USER_AUTH_TEE_ENABLE
     OHOS::UserIam::Common::Init();
+#endif
     return HDF_SUCCESS;
 }
 
@@ -124,6 +130,9 @@ void HdfUserAuthInterfaceDriverRelease(struct HdfDeviceObject *deviceObject)
         IAM_LOGE("deviceObject is invalid");
         return;
     }
+#ifdef USER_AUTH_TEE_ENABLE
+        OHOS::HDI::UserAuth::TeeClose();
+#endif
     auto *hdfUserAuthInterfaceHost = CONTAINER_OF(deviceObject->service, struct HdfUserAuthInterfaceHost, ioService);
     if (hdfUserAuthInterfaceHost == nullptr) {
         IAM_LOGE("hdfUserAuthInterfaceHost is nullptr");

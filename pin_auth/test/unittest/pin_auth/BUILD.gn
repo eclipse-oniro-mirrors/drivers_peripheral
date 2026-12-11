@@ -37,6 +37,8 @@ ohos_unittest("PinAuthHdiUtTest") {
     "../../../hdi_service/database/inc",
     "../../../hdi_service/main/inc",
     "../../../hdi_service/service/inc",
+    "../../../common/logs",
+    "../../../common/utils",
   ]
 
   sources = [
@@ -54,9 +56,12 @@ ohos_unittest("PinAuthHdiUtTest") {
     "main/src/all_in_one_func_test.cpp",
     "main/src/pin_auth_test.cpp",
     "service/src/all_in_one_impl_test.cpp",
+    "../../../hdi_service/service/src/pin_auth_interface_service.cpp"
   ]
 
   deps = [ "../../../hdi_service:libpin_auth_interface_service_4.0" ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
   external_deps = [
     "c_utils:utils",

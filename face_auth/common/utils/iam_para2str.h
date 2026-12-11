@@ -24,9 +24,8 @@
 namespace OHOS {
 namespace UserIam {
 namespace Common {
-using namespace std;
 const int32_t MASK_WIDTH = 4;
-static inline std::string GetMaskedString(uint16_t val)
+inline std::string GetMaskedString(uint16_t val)
 {
     std::ostringstream ss;
     ss << "0xXXXX" << std::setfill('0') << std::setw(MASK_WIDTH) << std::hex << val;
@@ -35,7 +34,7 @@ static inline std::string GetMaskedString(uint16_t val)
 
 #define GET_MASKED_STRING(val) OHOS::UserIam::Common::GetMaskedString(static_cast<uint16_t>(val))
 
-static inline std::string GetPointerNullStateString(void *p)
+inline std::string GetPointerNullStateString(void *p)
 {
     return p == nullptr ? "null" : "non-null";
 }

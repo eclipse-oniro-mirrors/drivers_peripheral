@@ -13,7 +13,11 @@
 
 import("//build/ohos.gni")
 
-ohos_shared_library("libuser_auth_interface_service_4.1") {
+declare_args() {
+  drivers_peripheral_user_auth_enable_tee = false
+}
+
+ohos_source_set("user_auth_interface_service_set") {
   sanitize = {
     integer_overflow = true
     ubsan = true
@@ -62,7 +66,6 @@ ohos_shared_library("libuser_auth_interface_service_4.1") {
     "key_mgr/src/hmac_key.c",
     "key_mgr/src/token_key.c",
     "key_mgr/src/udid_manager.c",
-    "service/user_auth_interface_service.cpp",
     "user_auth/src/auth_level.c",
     "user_auth/src/auth_token_signer.c",
     "user_auth/src/context_manager.c",
@@ -85,11 +88,113 @@ ohos_shared_library("libuser_auth_interface_service_4.1") {
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
-  install_images = [ chipset_base_dir ]
   subsystem_name = "hdf"
   part_name = "drivers_peripheral_user_auth"
 }
 
+if (drivers_peripheral_user_auth_enable_tee) {
+  ohos_shared_library("libuser_auth_interface_service_4.1") {
+    sanitize = {
+      integer_overflow = true
+      ubsan = true
+      boundary_sanitize = true
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+
+    defines = [ "USER_AUTH_TEE_ENABLE" ]
+
+    include_dirs = [
+      "adaptor/inc",
+      "client_application/service/inc",
+      "coauth/inc",
+      "common/inc",
+      "database/inc",
+      "idm/inc",
+      "interface",
+      "key_mgr/inc",
+      "main/inc",
+      "service/inc",
+      "user_auth/inc",
+      "utils/inc",
+      "../common/logs",
+      "../common/utils",
+    ]
+    sources = [
+      "adaptor/src/adaptor_memory.c",
+      "adaptor/src/buffer.c",
+      "client_application/service/src/client_application_node.cpp",
+      "client_application/service/src/data_parcel.c",
+      "client_application/service/src/data_parcel_object.cpp",
+      "client_application/service/src/user_auth.cpp",
+      "database/src/idm_common.c",
+      "service/user_auth_interface_service_tee.cpp",
+      "utils/src/attribute.c",
+      "utils/src/c_array.c",
+      "utils/src/linked_list.c",
+    ]
+    external_deps = [
+      "c_utils:utils",
+      "drivers_interface_user_auth:libuser_auth_stub_4.0",
+      "drivers_interface_user_auth:libuser_auth_stub_4.1",
+      "hdf_core:libhdf_utils",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+      "tee_client:libteec",
+    ]
+
+    install_images = [ chipset_base_dir ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_user_auth"
+  }
+} else {
+  ohos_shared_library("libuser_auth_interface_service_4.1") {
+    sanitize = {
+      integer_overflow = true
+      ubsan = true
+      boundary_sanitize = true
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+    include_dirs = [
+      "adaptor/inc",
+      "coauth/inc",
+      "common/inc",
+      "database/inc",
+      "interface",
+      "idm/inc",
+      "key_mgr/inc",
+      "service",
+      "user_auth/inc",
+      "utils/inc",
+      "../common/logs",
+      "../common/utils",
+    ]
+    sources = [
+      "service/user_auth_interface_service.cpp",
+    ]
+    external_deps = [
+      "c_utils:utils",
+      "drivers_interface_user_auth:libuser_auth_stub_4.0",
+      "drivers_interface_user_auth:libuser_auth_stub_4.1",
+      "hdf_core:libhdf_utils",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+      "openssl:libcrypto_shared",
+    ]
+
+    deps = [ ":user_auth_interface_service_set" ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+    install_images = [ chipset_base_dir ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_user_auth"
+  }
+}
 ohos_shared_library("libuser_auth_driver") {
   sanitize = {
     integer_overflow = true
@@ -107,6 +212,14 @@ ohos_shared_library("libuser_auth_driver") {
   ]
   sources = [ "service/user_auth_interface_driver.cpp" ]
   deps = [ ":libuser_auth_interface_service_4.1" ]
+  if (drivers_peripheral_user_auth_enable_tee) {
+    defines = [ "USER_AUTH_TEE_ENABLE" ]
+    include_dirs += [
+      "adaptor/inc",
+      "client_application/service/inc",
+      "utils/inc",
+    ]
+  }
 
   external_deps = [
     "c_utils:utils",

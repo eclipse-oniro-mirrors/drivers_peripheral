@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//drivers/peripheral/face_auth/tee_executor/face_auth_tee_executor.gni")
+
+config("header_config") {
+    include_dirs = [ "include" ]
+}
+
+config("flag_config") {
+  cflags_cc = [ "-fexceptions" ]
+}
+
+ohos_shared_library("face_auth_executor_algo_adapter") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  public_configs = [ ":header_config" ]
+
+  configs = [ ":flag_config" ]
+
+  sources = [
+    "src/face_algo_adapter.cpp",
+  ]
+
+  if (drivers_peripheral_face_auth_seetaface_plugin_enabled || face_algo == "seetaFace6") {
+      defines = [ "FACE_ALGO_PLUGIN_LIB_NAME=\"libface_auth_seetaface_v6_plugin.z.so\"" ]
+  } else if (face_algo == "mock") {
+      defines = [ "FACE_ALGO_PLUGIN_LIB_NAME=\"libmock_algo_plugin.z.so\"" ]
+  } else {
+    # For third-party prebuilt algorithm plugins.
+    # Set face_algo to the plugin's .so filename (without "lib" prefix and ".so" suffix).
+    # The plugin must implement the C-ABI defined in face_algo_plugin_api.h:
+    #   - FaceAlgoPluginInit(CreateFaceAlgoAdapterFunc*)
+    #   - FaceAlgoPluginDestroy()
+    # Place the prebuilt .so as "lib<face_algo>_plugin.so" in the system library path.
+    defines = [ "FACE_ALGO_PLUGIN_LIB_NAME=\"lib${face_algo}_plugin.so\"" ]
+  }
+
+  deps = [
+    "//drivers/peripheral/face_auth/common:common_source_set",
+    "//drivers/peripheral/face_auth/tee_executor/utils/c_array:c_array_source_set",
+  ]
+
+  # The SeetaFace v6 plugin is built by //base/useriam/useriam_ta:face_algo
+  # and loaded at runtime by FACE_ALGO_PLUGIN_LIB_NAME (dlopen), so no
+  # build-time dependency is needed here.
+  if (face_algo == "mock") {
+    deps += [ "mock_algo_plugin:libmock_algo_plugin" ]
+  }
+# For third-party prebuilt algorithm plugins, no build-time dep is needed.
+# The plugin .so is loaded at runtime via dlopen using FACE_ALGO_PLUGIN_LIB_NAME.
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "hilog:libhilog",
+    "hdf_core:libhdf_utils",
+    "c_utils:utils",
+  ]
+  install_images = [ chipset_base_dir ]
+  part_name = "drivers_peripheral_face_auth"
+  subsystem_name = "hdf"
+}

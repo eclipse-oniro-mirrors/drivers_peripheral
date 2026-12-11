@@ -24,13 +24,18 @@
 #include "parameter.h"
 #include "securec.h"
 #include "sysparam_errno.h"
-
-#include "adaptor_memory.h"
+#include "pin_auth_hdi.h"
 #include "adaptor_log.h"
+
+#ifdef PIN_AUTH_TEE_ENABLE
+#include "client_application_node.h"
+#include "pinauth_ca.h"
+#else
+#include "adaptor_memory.h"
 #include "collector_func.h"
 #include "executor_func_common.h"
-#include "pin_auth_hdi.h"
 #include "verifier_func.h"
+#endif
 
 namespace OHOS {
 namespace UserIam {
@@ -49,11 +54,12 @@ std::map<int32_t, ResultCodeForCoAuth> g_convertResult = {
 };
 }
 
+#ifndef PIN_AUTH_TEE_ENABLE
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::Init()
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     if (!LoadPinDb()) {
         LOG_ERROR("LoadPinDb fail!");
         return PinResultToCoAuthResult(RESULT_GENERAL_ERROR);
@@ -79,7 +85,7 @@ int32_t PinAuth::Init()
 int32_t PinAuth::Close()
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     DestroyAllInOneKeyPair();
     DestroyCollectorKeyPair();
     DestroyVerifierKeyPair();
@@ -88,6 +94,45 @@ int32_t PinAuth::Close()
 
     return RESULT_SUCCESS;
 }
+#else
+int32_t PinAuth::Close()
+{
+    LOG_INFO("start");
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (DoClose() != RESULT_SUCCESS) {
+        LOG_ERROR("DoClose fail!");
+        return PinResultToCoAuthResult(RESULT_GENERAL_ERROR);
+    }
+
+    ResultCode ret = TeeClose();
+    if (ret != RESULT_SUCCESS) {
+        LOG_ERROR("TeeClose failed, result=%{public}d", ret);
+        return PinResultToCoAuthResult(RESULT_GENERAL_ERROR);
+    }
+
+    return RESULT_SUCCESS;
+}
+
+int32_t PinAuth::Init()
+{
+    LOG_INFO("start");
+    std::lock_guard<std::mutex> guard(mutex_);
+
+    ResultCode ret = TeeInit();
+    if (ret != RESULT_SUCCESS) {
+        LOG_ERROR("TeeInit failed, result=%{public}d", ret);
+        return ret;
+    }
+
+    ret = DoInit();
+    if (ret != RESULT_SUCCESS) {
+        LOG_ERROR("DoInit failed, result=%{public}d", ret);
+        return ret;
+    }
+
+    return RESULT_SUCCESS;
+}
+#endif
 
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::PinResultToCoAuthResult(int32_t resultCode)
@@ -105,7 +150,7 @@ int32_t PinAuth::PinResultToCoAuthResult(int32_t resultCode)
 int32_t PinAuth::EnrollPin(PinEnrollParam &pinEnrollParam, std::vector<uint8_t> &resultTlv)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     Buffer *retTlv = CreateBufferBySize(RESULT_TLV_LEN);
     if (!IsBufferValid(retTlv)) {
         LOG_ERROR("retTlv is unValid!");
@@ -160,7 +205,7 @@ int32_t PinAuth::AllInOneAuth(
     uint64_t scheduleId, uint64_t templateId, const std::vector<uint8_t> &extraInfo, PinAlgoParam &pinAlgoParam)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     AlgoParamOut authAlgoParam = {};
     ResultCode result = DoAllInOneAuth(scheduleId, templateId, extraInfo.data(), extraInfo.size(), &authAlgoParam);
     if (result != RESULT_SUCCESS) {
@@ -189,7 +234,7 @@ int32_t PinAuth::AuthPin(PinAuthParam &pinAuthParam,
     const std::vector<uint8_t> &extraInfo, std::vector<uint8_t> &resultTlv)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     Buffer *extra = CreateBufferByData(extraInfo.data(), extraInfo.size());
     if (!IsBufferValid(extra)) {
         LOG_ERROR("extraInfo is unValid!");
@@ -225,7 +270,7 @@ ERROR:
 int32_t PinAuth::QueryPinInfo(uint64_t templateId, PinCredentialInfo &pinCredentialInfoRet)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     PinCredentialInfos pinCredentialInfosRet = {};
     int32_t result = DoQueryPinInfo(templateId, &pinCredentialInfosRet);
     if (result != RESULT_SUCCESS) {
@@ -245,7 +290,7 @@ int32_t PinAuth::QueryPinInfo(uint64_t templateId, PinCredentialInfo &pinCredent
 int32_t PinAuth::DeleteTemplate(uint64_t templateId)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     ResultCode result = DoDeleteTemplate(templateId);
     if (result != RESULT_SUCCESS) {
         LOG_ERROR("DoDeleteTemplate fail!");
@@ -260,7 +305,7 @@ int32_t PinAuth::GetExecutorInfo(int32_t executorRole, std::vector<uint8_t> &pub
     uint32_t &maxTemplateAcl)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     PinExecutorInfo pinExecutorInfo = {};
     int32_t result = RESULT_GENERAL_ERROR;
     switch (executorRole) {
@@ -302,7 +347,7 @@ int32_t PinAuth::SetAllInOneFwkParam(
     const std::vector<uint64_t> &templateIdList, const std::vector<uint8_t> &frameworkPublicKey)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     uint32_t templateIdListLen = templateIdList.size();
     if (templateIdListLen > MAX_TEMPLATEID_LEN) {
         LOG_ERROR("check templateIdListLen fail!");
@@ -320,7 +365,7 @@ int32_t PinAuth::SetAllInOneFwkParam(
 void PinAuth::WriteAntiBrute(uint64_t templateId)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     if (DoWriteAntiBruteInfoToFile(templateId) != RESULT_SUCCESS) {
         LOG_ERROR("DoWriteAntiBruteInfoToFile fail!");
     }
@@ -329,7 +374,7 @@ void PinAuth::WriteAntiBrute(uint64_t templateId)
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::SetCollectorFwkParam(const std::vector<uint8_t> &frameworkPublicKey)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     int32_t result = DoSetCollectorFwkParam(frameworkPublicKey.data(), frameworkPublicKey.size());
     if (result != RESULT_SUCCESS) {
         LOG_ERROR("DoSetCollectorFwkParam fail!");
@@ -354,7 +399,7 @@ int32_t PinAuth::SetVectorByBuffer(std::vector<uint8_t> &vec, const uint8_t *buf
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::Collect(uint64_t scheduleId, const std::vector<uint8_t> &extraInfo, std::vector<uint8_t> &msg)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     uint8_t *out = new (std::nothrow) uint8_t[MAX_EXECUTOR_MSG_LEN];
     if (out == nullptr) {
         LOG_ERROR("malloc out fail!");
@@ -378,7 +423,7 @@ int32_t PinAuth::Collect(uint64_t scheduleId, const std::vector<uint8_t> &extraI
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::CancelCollect()
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     int32_t result = DoCancelCollect();
     if (result != RESULT_SUCCESS) {
         LOG_ERROR("DoCancelCollect fail!");
@@ -390,7 +435,7 @@ int32_t PinAuth::CancelCollect()
 int32_t PinAuth::SendMessageToCollector(
     uint64_t scheduleId, const std::vector<uint8_t> &msg, PinAlgoParam &pinAlgoParam)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     AlgoParamOut algoParam = {};
     int32_t result = DoSendMessageToCollector(scheduleId, msg.data(), msg.size(), &algoParam);
     if (result != RESULT_SUCCESS) {
@@ -416,7 +461,7 @@ int32_t PinAuth::SendMessageToCollector(
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::SetDataToCollector(uint64_t scheduleId, const std::vector<uint8_t> &data, std::vector<uint8_t> &msg)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     int32_t result = RESULT_GENERAL_ERROR;
     uint8_t *pinData = const_cast<uint8_t *>(data.data());
     uint8_t *out = new (std::nothrow) uint8_t[MAX_EXECUTOR_MSG_LEN];
@@ -448,7 +493,7 @@ EXIT:
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::SetVerifierFwkParam(const std::vector<uint8_t> &frameworkPublicKey)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     int32_t result = DoSetVerifierFwkParam(frameworkPublicKey.data(), frameworkPublicKey.size());
     if (result != RESULT_SUCCESS) {
         LOG_ERROR("DoSetVerifierFwkParam fail!");
@@ -460,7 +505,7 @@ int32_t PinAuth::SetVerifierFwkParam(const std::vector<uint8_t> &frameworkPublic
 int32_t PinAuth::VerifierAuth(
     uint64_t scheduleId, uint64_t templateId, const std::vector<uint8_t> &extraInfo, std::vector<uint8_t> &msgOut)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     uint8_t *out = new (std::nothrow) uint8_t[MAX_EXECUTOR_MSG_LEN];
     if (out == nullptr) {
         LOG_ERROR("new out fail!");
@@ -496,7 +541,7 @@ int32_t PinAuth::VerifierAuth(
 /* This is for example only, Should be implemented in trusted environment. */
 int32_t PinAuth::CancelVerifierAuth()
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     int32_t result = DoCancelVerifierAuth();
     if (result != RESULT_SUCCESS) {
         LOG_ERROR("DoCancelVerifierAuth fail!");
@@ -508,7 +553,7 @@ int32_t PinAuth::CancelVerifierAuth()
 int32_t PinAuth::SendMessageToVerifier(uint64_t scheduleId,
     const std::vector<uint8_t> &msgIn, std::vector<uint8_t> &msgOut, bool &isAuthEnd, int32_t &compareResult)
 {
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     uint8_t *out = new (std::nothrow) uint8_t[MAX_EXECUTOR_MSG_LEN];
     if (out == nullptr) {
         LOG_ERROR("new out fail!");
@@ -544,7 +589,7 @@ int32_t PinAuth::Abandon(uint64_t scheduleId, uint64_t templateId, const std::ve
     std::vector<uint8_t> &resultTlv)
 {
     LOG_INFO("start");
-    std::lock_guard<std::mutex> gurard(mutex_);
+    std::lock_guard<std::mutex> guard(mutex_);
     if (extraInfo.size() == 0) {
         LOG_ERROR("get bad params!");
         return PinResultToCoAuthResult(RESULT_BAD_PARAM);

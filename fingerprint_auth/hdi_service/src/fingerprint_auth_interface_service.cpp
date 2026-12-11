@@ -48,11 +48,11 @@ FingerprintAuthInterfaceService::FingerprintAuthInterfaceService()
 
 int32_t FingerprintAuthInterfaceService::GetExecutorList(std::vector<sptr<IAllInOneExecutor>> &executorList)
 {
-    IAM_LOGI("interface mock start");
-    for (auto executor : executorList_) {
+    IAM_LOGI("GetExecutorList start");
+    for (const auto &executor : executorList_) {
         executorList.push_back(executor);
     }
-    IAM_LOGI("interface mock success");
+    IAM_LOGI("GetExecutorList success, size=%{public}zu", executorList.size());
     return HDF_SUCCESS;
 }
 } // namespace FingerprintAuth

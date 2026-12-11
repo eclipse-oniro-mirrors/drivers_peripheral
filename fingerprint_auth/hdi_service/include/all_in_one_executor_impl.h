@@ -20,6 +20,10 @@
 
 #include "fingerprint_auth_hdi.h"
 
+#ifdef FINGERPRINT_AUTH_TEE_ENABLE
+#include "iframework_ca.h"
+#endif
+
 namespace OHOS {
 namespace HDI {
 namespace FingerprintAuth {
@@ -61,6 +65,10 @@ public:
 
 private:
     ExecutorInfo executorInfo_;
+#ifdef FINGERPRINT_AUTH_TEE_ENABLE
+    std::shared_ptr<IFrameworkCa> frameworkCa_ = nullptr;
+    void CallError(const sptr<IExecutorCallback> &callbackObj, ResultCode errorCode);
+#endif
 };
 } // namespace FingerprintAuth
 } // namespace HDI

@@ -51,7 +51,7 @@ ohos_unittest("UserAuthBaseTest") {
     "src/key_mgr_test.cpp",
   ]
 
-  deps = [ "../../../hdi_service:libuser_auth_interface_service_4.1" ]
+  deps = [ "../../../hdi_service:user_auth_interface_service_set" ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 
