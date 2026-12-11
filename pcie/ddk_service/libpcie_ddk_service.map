@@ -1,0 +1,11 @@
+{
+  global:
+    PcieInterfaceImplGetInstance;
+    __cfi_check;
+    _ZTVN4OHOS3HDI4Pcie4V1_014PcieDdkServiceE;
+    _ZTTN4OHOS3HDI4Pcie4V1_014PcieDdkServiceE;
+    _ZTCN4OHOS3HDI4Pcie4V1_014PcieDdkServiceE0_NS2_14IPcieInterfaceE;
+    _ZTCN4OHOS3HDI4Pcie4V1_014PcieDdkServiceE0_NS0_7HdiBaseE;
+  local:
+    *;
+};
