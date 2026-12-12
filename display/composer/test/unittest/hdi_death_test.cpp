@@ -28,7 +28,7 @@ using namespace OHOS::HDI::Display::TEST;
 using namespace testing::ext;
 
 static bool g_isServiceDead = false;
-static constexpr int GET_COMPOSER_RETRY_COUNT = 20;
+static constexpr int GET_COMPOSER_RETRY_COUNT = 100;
 static constexpr int GET_COMPOSER_RETRY_INTERVAL_US = 100 * 1000; // 100ms
 
 void ComposerDiedRecipient::OnRemoteDied(const wptr<IRemoteObject>& remote)

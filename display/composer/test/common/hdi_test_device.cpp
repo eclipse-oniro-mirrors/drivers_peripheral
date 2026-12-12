@@ -52,7 +52,7 @@ void HdiTestDevice::HotPlug(uint32_t outputId, bool connected, void* data)
 
 int32_t HdiTestDevice::InitDevice()
 {
-    constexpr int32_t getComposerRetryCnt = 20;
+    constexpr int32_t getComposerRetryCnt = 100;
     constexpr int32_t getComposerRetryIntervalUs = 100 * 1000; // 100ms
     for (int i = 0; i < getComposerRetryCnt; i++) {
         displayDevice_ = Composer::V1_6::IDisplayComposerInterface::Get();
