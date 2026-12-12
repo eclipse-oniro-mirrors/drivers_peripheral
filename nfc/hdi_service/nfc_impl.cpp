@@ -38,19 +38,29 @@ static std::mutex g_openCloseMutex {};
 
 static void EventCallback(unsigned char event, unsigned char status)
 {
-    std::lock_guard<std::mutex> guard(g_callbacksMutex);
-    if (g_callbackV1_1 != nullptr) {
-        g_callbackV1_1->OnEvent((NfcEvent)event, (NfcStatus)status);
+    sptr<INfcCallback> callback;
+    {
+        std::lock_guard<std::mutex> guard(g_callbacksMutex);
+        callback = g_callbackV1_1;
+    }
+    if (callback != nullptr) {
+        callback->OnEvent((NfcEvent)event, (NfcStatus)status);
     }
 }
 
 static void DataCallback(uint16_t len, uint8_t *data)
 {
-    std::lock_guard<std::mutex> guard(g_callbacksMutex);
-    if (g_callbackV1_1 != nullptr) {
-        std::vector<uint8_t> vec(data, data + len / sizeof(uint8_t));
-        g_callbackV1_1->OnData(vec);
+    sptr<INfcCallback> callback;
+    {
+        std::lock_guard<std::mutex> guard(g_callbacksMutex);
+        callback = g_callbackV1_1;
     }
+    if (callback == nullptr) {
+        HDF_LOGE("DataCallback, callback is nullptr!");
+        return;
+    }
+    std::vector<uint8_t> vec(data, data + len / sizeof(uint8_t));
+    callback->OnData(vec);
 }
 
 extern "C" INfcInterface *NfcInterfaceImplGetInstance(void)
