@@ -242,7 +242,7 @@ int32_t RilImpl::EnableEmcRescueNetworkSearch(int32_t slotId, int32_t serialId, 
     return TaskSchedule(&Telephony::HRilManager::EnableEmcRescueNetworkSearch, slotId, serialId, state);
 }
 
-int32_t RilImpl::StartEmcRescueService(int32_t slotId, int32_t serialId, int32_t ueId, int32_t state)
+int32_t RilImpl::StartEmcRescueService(int32_t slotId, int32_t serialId, int64_t ueId, int32_t state)
 {
     return TaskSchedule(&Telephony::HRilManager::StartEmcRescueService, slotId, serialId, ueId, state);
 }

@@ -189,7 +189,7 @@ public:
     // EmcRescue
     int32_t EnableEmcRescue(int32_t slotId, int32_t serialId, int32_t state) override;
     int32_t EnableEmcRescueNetworkSearch(int32_t slotId, int32_t serialId, int32_t state) override;
-    int32_t StartEmcRescueService(int32_t slotId, int32_t serialId, int32_t ueId, int32_t state) override;
+    int32_t StartEmcRescueService(int32_t slotId, int32_t serialId, int64_t ueId, int32_t state) override;
     int32_t ConfigEmcRescueRsrpReport(int32_t slotId, int32_t serialId, int32_t enable, int32_t chgThresh) override;
     int32_t SendEmcRescueMessage(int32_t slotId, int32_t serialId, int32_t remoteId,
         const std::string &message) override;
