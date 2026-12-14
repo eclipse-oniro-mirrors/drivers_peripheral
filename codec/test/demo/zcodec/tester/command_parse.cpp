@@ -376,7 +376,7 @@ void CommandOpt::Print() const
     if (isEncoder) {
         PrintEncoderParams();
     } else {
-        PrintDumpFiles();
+        PrintDecoderParams();
     }
     cout << "isPassthrough:   " << isPassthrough << endl;
     cout << "inputFile:       " << inputFile << endl;
