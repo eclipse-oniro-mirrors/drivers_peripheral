@@ -299,7 +299,7 @@ bool DataParcelWriteBuffer(DataParcel *parcel, const void *data, uint32_t size)
 
     if (size > parcel->bufferLeft) {
         LOG_ERROR("DataParcelWriteBuffer failed, size = %" LOG_PUBLIC "zu, bufferLeft = %" LOG_PUBLIC "zu",
-                size, parcel->bufferLeft);
+                (size_t)size, (size_t)parcel->bufferLeft);
         return false;
     }
 
