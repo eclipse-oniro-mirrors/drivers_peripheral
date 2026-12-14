@@ -87,6 +87,7 @@ inline OHOS::sptr<OHOS::HDI::Codec::ParcelableBuffer> TestCreateImageBuffer(
         CODEC_LOGE("TestCreateImageBuffer: SurfaceBuffer::Alloc failed, err=%d", err);
         return nullptr;
     }
+
     // Get BufferHandle from SurfaceBuffer, clone it for NativeBuffer ownership.
     // NativeBuffer(isOwner=true) will own the cloned handle and free it on destruction.
     // The original handle remains owned by SurfaceBuffer.
@@ -123,7 +124,7 @@ inline OHOS::sptr<OHOS::HDI::Codec::ParcelableBuffer> TestCreateImageBuffer(
     OHOS::sptr<OHOS::SurfaceBuffer> surfaceBuf;
     return TestCreateImageBuffer(width, height, surfaceBuf, format, usage);
 }
- 
+
 }  // namespace OHOS::HDI::Codec::Zcodec
  
 #endif  // TEST_BUFFER_HELPER_H
