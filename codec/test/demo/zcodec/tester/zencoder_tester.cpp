@@ -566,10 +566,10 @@ void TestZEncoder::InputLoop()
             CODEC_LOGI("input eos, quit loop");
             return;
         }
-    }
-    if (mOpt.enableUnbindInput.has_value() && mOpt.enableUnbindInput.value()) {
+        if (mOpt.enableUnbindInput.has_value() && mOpt.enableUnbindInput.value()) {
             CODEC_LOGI("perform an unbind inputbuffer randomly");
             UnBindInputBufferRandomly();
+        }
     }
 }
 

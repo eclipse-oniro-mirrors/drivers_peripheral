@@ -157,6 +157,7 @@ bool TestZDecoder::ConfigureDecoder()
     if (opt_.decOutputLinear.has_value() && opt_.decOutputLinear.value()) {
         param->Set(KEY_CONSUMER_USAGE, BUFFER_USAGE_CPU_READ);
     }
+
     int32_t ret = zCodec_->SetParam(param);
     if (ret != OK) {
         CODEC_LOGE("[inst_%{public}u] SetParam failed", instanceId_);
@@ -198,8 +199,8 @@ sptr<ParcelableBuffer> TestZDecoder::AllocInputBufferByUse(ZBufferId& id)
 
 bool TestZDecoder::AllocateInputBuffer()
 {
-    static constexpr uint32_t INPUT_BUFFER_CNT = 4;
     static constexpr uint32_t inputBufferCnt = 4;
+    bool enableBindByUse = false;
     if (opt_.enableInputBindByUse.has_value() && opt_.enableInputBindByUse.value()) {
         enableBindByUse = true;
         CODEC_LOGI("enbale input buffer bind byuse");
