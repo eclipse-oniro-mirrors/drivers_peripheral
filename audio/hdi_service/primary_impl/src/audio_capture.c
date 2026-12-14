@@ -785,9 +785,14 @@ int32_t AudioCaptureCaptureFrame(
     struct IAudioCapture *capture, int8_t *frame, uint32_t *frameLen, uint64_t *replyBytes)
 {
     struct AudioHwCapture *hwCapture = (struct AudioHwCapture *)capture;
+    if (hwCapture == NULL || frame == NULL || frameLen == NULL) {
+        AUDIO_FUNC_LOGE("Param is NULL Fail!");
+        return AUDIO_ERR_INVALID_PARAM;
+    }
     pthread_mutex_lock(&hwCapture->captureParam.frameCaptureMode.mutex);
-    if (hwCapture == NULL || frame == NULL || frameLen == NULL || hwCapture->devDataHandle == NULL ||
+    if (hwCapture->devDataHandle == NULL ||
         hwCapture->captureParam.frameCaptureMode.buffer == NULL) {
+        pthread_mutex_unlock(&hwCapture->captureParam.frameCaptureMode.mutex);
         AUDIO_FUNC_LOGE("Param is NULL Fail!");
         return AUDIO_ERR_INVALID_PARAM;
     }
@@ -796,9 +801,6 @@ int32_t AudioCaptureCaptureFrame(
     if (pInterfaceLibModeCapture == NULL || *pInterfaceLibModeCapture == NULL) {
         pthread_mutex_unlock(&hwCapture->captureParam.frameCaptureMode.mutex);
         AUDIO_FUNC_LOGE("pInterfaceLibModeCapture Fail!");
-        return AUDIO_ERR_INTERNAL;
-    }
-    if (hwCapture->devDataHandle == NULL) {
         return AUDIO_ERR_INTERNAL;
     }
 

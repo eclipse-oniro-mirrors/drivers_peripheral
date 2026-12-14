@@ -364,6 +364,11 @@ static int32_t AudioReadCardPortToDesc(struct HdfSBuf *reply, struct AudioAdapte
             AudioMemFree((void **)&desc->ports);
             return HDF_FAILURE;
         }
+        if (desc->ports[i].portName == NULL) {
+            AUDIO_FUNC_LOGE("strdup portName fail!");
+            AudioMemFree((void **)&desc->ports);
+            return HDF_ERR_MALLOC_FAIL;
+        }
         desc->ports[i].portId = portId;
     }
 

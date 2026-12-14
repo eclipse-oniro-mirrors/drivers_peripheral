@@ -436,7 +436,7 @@ static int32_t AudioManagerVendorUnloadAdapterLocked(struct IAudioManager *manag
 
     struct IAudioAdapterVdi *vdiAdapter = AudioGetVdiAdapterByDescIndexVdi(descIndex);
     if (vdiAdapter == NULL) {
-        AUDIO_FUNC_LOGW("audio vdiManager vdiAdapter had unloaded, index=%{public}d", descIndex);
+        AUDIO_FUNC_LOGW("audio vdiManager vdiAdapter had unloaded, index=%{public}u", descIndex);
         return HDF_SUCCESS;
     }
 
@@ -480,7 +480,7 @@ int32_t ReleaseAudioManagerVendorObject(struct IAudioManager *manager)
         AudioEnforceClearAdapterRefCntVdi(descIndex);
         int32_t ret = AudioManagerVendorUnloadAdapterLocked(manager, priv->descs[descIndex].adapterName);
         if (ret != HDF_SUCCESS) {
-            AUDIO_FUNC_LOGW("audio unload adapter error, ret=%{pulbic}d, adaptername=%{pulbic}s", ret,
+            AUDIO_FUNC_LOGW("audio unload adapter error, ret=%{public}d, adaptername=%{public}s", ret,
                 priv->descs[descIndex].adapterName);
         }
     }
@@ -537,7 +537,7 @@ struct IAudioManager *AudioManagerCreateIfInstance(void)
 
     int32_t ret = AudioManagerLoadVendorLib(priv);
     if (ret != HDF_SUCCESS) {
-        AUDIO_FUNC_LOGE("audio load lib failed ret=%{pulbic}d", ret);
+        AUDIO_FUNC_LOGE("audio load lib failed ret=%{public}d", ret);
         OsalMemFree((void *)priv);
         return NULL;
     }

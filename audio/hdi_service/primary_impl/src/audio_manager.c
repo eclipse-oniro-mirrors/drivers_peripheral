@@ -494,12 +494,13 @@ static int32_t AudioManagerServiceRemvAdapter(struct IAudioManager *manager, uin
         return AudioManagerDecreaseAdapterRef(manager, pos);
     }
 
-    StubCollectorRemoveObject(IAUDIOADAPTER_INTERFACE_DESC, hwAdapter);
-
     if (hwAdapter == NULL) {
         AUDIO_FUNC_LOGE("manager == NULL || hwAdapter == NULL");
         return AUDIO_ERR_INVALID_PARAM;
     }
+
+    StubCollectorRemoveObject(IAUDIOADAPTER_INTERFACE_DESC, hwAdapter);
+
     if (hwAdapter->portCapabilitys != NULL) {
         uint32_t portsLen = hwAdapter->adapterDescriptor.portsLen;
         uint32_t i = 0;

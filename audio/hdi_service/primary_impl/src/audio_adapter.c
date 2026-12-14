@@ -784,7 +784,6 @@ int32_t AudioAdapterDestroyRender(struct IAudioAdapter *adapter, uint32_t render
     }
 #endif
     AudioMemFree((void **)&render);
-    hwAdapter->infos.renderServicePtr[renderId] = NULL;
     return AUDIO_SUCCESS;
 }
 
@@ -1332,7 +1331,6 @@ int32_t AudioAdapterDestroyCapture(struct IAudioAdapter *adapter, uint32_t captu
     }
 #endif
     AudioMemFree((void **)&capture);
-    hwAdapter->infos.captureServicePtr[captureId] = NULL;
     return AUDIO_SUCCESS;
 }
 
@@ -1405,7 +1403,7 @@ static int32_t AudioDeepCopySubCapability(
                 return AUDIO_ERR_MALLOC_FAIL;
             }
             int32_t ret = memcpy_s(
-                dstSubPorts[i].desc, strlen(srcSubPorts[i].desc), srcSubPorts[i].desc, strlen(srcSubPorts[i].desc));
+                dstSubPorts[i].desc, strlen(srcSubPorts[i].desc) + 1, srcSubPorts[i].desc, strlen(srcSubPorts[i].desc));
             if (ret != EOK) {
                 AUDIO_FUNC_LOGE("memcpy_s fail");
                 return AUDIO_ERR_INTERNAL;

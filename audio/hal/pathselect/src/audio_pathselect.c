@@ -67,7 +67,7 @@ int32_t AudioPathSelGetConfToJsonObj(void)
     }
     fpJson = fopen(CJSONFILE_CONFIG_PATH, "r");
     if (fpJson == NULL) {
-        AUDIO_FUNC_LOGE("open %{pulbic}s fail!", CJSONFILE_CONFIG_PATH);
+        AUDIO_FUNC_LOGE("open %{public}s fail!", CJSONFILE_CONFIG_PATH);
         return HDF_FAILURE;
     }
     if (fseek(fpJson, 0, SEEK_END) != HDF_SUCCESS) {

@@ -822,7 +822,7 @@ int32_t AudioCaptureReqMmapBufferVdi(struct IAudioCapture *capture, int32_t reqS
     int32_t ret = vdiCapture->ReqMmapBuffer(vdiCapture, reqSize, &vdiDesc);
     pthread_rwlock_unlock(&g_rwVdiCaptureLock[captureId]);
     if (ret != HDF_SUCCESS) {
-        AUDIO_FUNC_LOGE("audio capture ReqMmapBuffer fail, ret=%{pubilc}d", ret);
+        AUDIO_FUNC_LOGE("audio capture ReqMmapBuffer fail, ret=%{public}d", ret);
         return ret;
     }
 

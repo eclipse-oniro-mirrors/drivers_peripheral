@@ -194,6 +194,10 @@ static int32_t CfgDumpAdapterInfo(struct AlsaAdapterCfgInfo *info)
     }
 
     int32_t idx = g_alsaAdapterList[cardType].num;
+    if (idx >= AUDIO_MAX_CARD_NUM) {
+        AUDIO_FUNC_LOGE("adapter list full, max num is %{public}d", AUDIO_MAX_CARD_NUM);
+        return HDF_FAILURE;
+    }
     int32_t ret = memcpy_s((void*)&g_alsaAdapterList[cardType].list[idx], sizeof(struct AlsaAdapterCfgInfo),
         (void*)info, sizeof(struct AlsaAdapterCfgInfo));
     if (ret != EOK) {
@@ -960,9 +964,13 @@ int32_t AudioGetAllCardInfo(struct AudioAdapterDescriptor **descs, int32_t *sndC
     int32_t idx = 0;
     for (enum SndCardType type = SND_CARD_PRIMARY; type < SND_CARD_MAX; ++type) {
         for (int32_t i = 0; i < g_alsaAdapterList[type].num; ++i) {
-            (*descs)[idx].adapterName = strdup(g_alsaAdapterList[type].list[i].adapterName);
-            AudioInitPorts(&(*descs)[idx], type);
-            AUDIO_FUNC_LOGI("adapter name : %{public}s", (*descs)[idx].adapterName);
+    (*descs)[idx].adapterName = strdup(g_alsaAdapterList[type].list[i].adapterName);
+    if ((*descs)[idx].adapterName == NULL) {
+        AUDIO_FUNC_LOGE("strdup adapterName fail!");
+        return HDF_ERR_MALLOC_FAIL;
+    }
+    AudioInitPorts(&(*descs)[idx], type);
+    AUDIO_FUNC_LOGI("adapter name : %{public}s", (*descs)[idx].adapterName);
             idx++;
         }
     }

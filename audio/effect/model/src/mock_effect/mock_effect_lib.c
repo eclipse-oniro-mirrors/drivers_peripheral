@@ -189,7 +189,7 @@ static int32_t MockCpyDesc(const char *src, char **dest)
         return HDF_ERR_MALLOC_FAIL;
     }
 
-    if (memcpy_s((void *)(*dest), HDF_EFFECT_NAME_LEN, src, strlen(src)) != EOK) {
+    if (memcpy_s((void *)(*dest), HDF_EFFECT_NAME_LEN, src, strlen(src) + 1) != EOK) {
         HDF_LOGE("%{public}s: memcpy_s effect desc fail!", __func__);
         return HDF_FAILURE;
     }

@@ -219,6 +219,7 @@ int32_t AudioCtlCaptureGetVolThreshold(
     ret = captureIns->GetVolThreshold(captureIns, &volMin, &volMax);
     if (ret != HDF_SUCCESS) {
         AUDIO_FUNC_LOGE("Capture get volume threshold failed!");
+        return ret;
     }
     handleData->captureMode.ctlParam.volThreshold.volMax = (int)volMax;
     handleData->captureMode.ctlParam.volThreshold.volMin = (int)volMin;
