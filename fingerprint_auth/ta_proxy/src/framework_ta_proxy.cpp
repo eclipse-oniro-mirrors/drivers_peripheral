@@ -386,7 +386,7 @@ ResultCode FrameworkTaProxy::EndAuth(uint64_t scheduleId, ResultCode reason, con
         return RESULT_SERIALIZE_FAILED;
     }
     if (result != RESULT_SUCCESS) {
-        LOG_ERROR("EndAuth failed");
+        LOG_ERROR("EndAuth failed, taResult=%{public}d replySize=%{public}zu", result, reply.size());
         return static_cast<ResultCode>(result);
     }
     uint32_t outSize = 0;

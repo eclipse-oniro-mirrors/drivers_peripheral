@@ -733,7 +733,11 @@ std::optional<FingerprintTipCode> AlgoCa::ConvertTipCode(ResultCode code)
         { RESULT_FP_INSUFFICIENT, FINGERPRINT_TIP_INSUFFICIENT },
         { RESULT_ALREADY_ENROLLED, FINGERPRINT_TIP_FINGER_ALREADY_ENROLLED },
         { RESULT_ENROLL_PROGRESS, FINGERPRINT_TIP_ENROLL_PROGRESS },
-        { RESULT_FP_SINGLE_AUTH_RESULT, FINGERPRINT_TIP_SINGLE_PRESS_RESULT },
+        /* Standard single-auth-result tip (8): the fingerprint_auth SA maps it
+         * to UserAuth::USER_AUTH_TIP_SINGLE_AUTH_RESULT (9999), which is the
+         * only tip the user_auth framework parses. The vendor 10001
+         * (SINGLE_PRESS_RESULT) was ignored and produced a wrong UI prompt. */
+        { RESULT_FP_SINGLE_AUTH_RESULT, FINGERPRINT_TIP_SINGLE_AUTH_RESULT },
     };
 
     if (auto iter = fingerprintTipCodeMap.find(code); iter != fingerprintTipCodeMap.cend()) {
