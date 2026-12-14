@@ -76,6 +76,9 @@ enum AudioCategoryVdi {
     AUDIO_VDI_TTS = 11,
     AUDIO_VDI_D2D = 12,
     AUDIO_VDI_ULTRA_LOW_LAT = 13,
+    AUDIO_VDI_IMMERSIVE_CALL =14,
+    AUDIO_VDI_CAST =15,
+    AUDIO_VDI_CAST_VOIP =16,
     AUDIO_VDI_CATEGORY_BUTT,
 };
 
@@ -320,6 +323,10 @@ enum AudioInputTypeVdi {
     AUDIO_VDI_INPUT_OFFLOAD_CAPTURE_TYPE     = 1 << 13,
     AUDIO_VDI_INPUT_ULTRASONIC_TYPE          = 1 << 14,
     AUDIO_VDI_INPUT_RAW_AI_TYPE              = 1 << 15,
+    AUDIO_VDI_INPUT_INIERPHONE_TYPE          = 1 << 16,
+    AUDIO_VDI_INPUT_ONBOARD_MIC_TYPE         = 1 << 17,
+    AUDIO_VDI_INPUT_VOICE_MESSAGE_TYPE       = 1 << 18,
+    AUDIO_VDI_INPUT_IMMERSIVE_CALL_TYPE      = 1 << 19,
 };
 
 enum AudioCaptureCallbackTypeVdi {
