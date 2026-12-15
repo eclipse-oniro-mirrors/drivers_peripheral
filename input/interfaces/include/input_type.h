@@ -132,6 +132,9 @@ enum InputDevType {
     INDEV_TYPE_ROCKER,              /**< ROCKER */
     INDEV_TYPE_TRACKBALL,           /**< TRACKBALL */
     INDEV_TYPE_TOUCHPAD,            /**< Touchpad */
+    INDEV_TYPE_TOUCHSCREEN,        /**< Touchscreen */
+    INDEV_TYPE_JOYSTICK,           /**< Joystick */
+    INDEV_TYPE_GAMEPAD,            /**< Gamepad */
     INDEV_TYPE_UNKNOWN,             /**< Unknown input device type */
 };
 
