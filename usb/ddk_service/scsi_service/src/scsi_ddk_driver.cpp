@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,7 +18,6 @@
 #include <hdf_sbuf_ipc.h>
 #include "v1_0/scsi_peripheral_ddk_stub.h"
 #include "hdf_log.h"
-#include "scsi_ddk_service.h"
 #include "usbd_wrapper.h"
 
 #define HDF_LOG_TAG scsi_ddk_driver
@@ -48,7 +47,6 @@ static int32_t ScsiDdkDriverDispatch(struct HdfDeviceIoClient *client, int cmdId
         return HDF_ERR_INVALID_PARAM;
     }
 
-    ScsiDdkReplyFd replyFd;
     return hdfScsiDdkHost->stub->SendRequest(cmdId, *dataParcel, *replyParcel, option);
 }
 
@@ -114,8 +112,8 @@ static struct HdfDriverEntry g_scsiddkDriverEntry = {
 
 #ifdef __cplusplus
 extern "C" {
-#endif /* C++ 编译分支结束 */
+#endif /* __cplusplus */
 HDF_INIT(g_scsiddkDriverEntry);
 #ifdef __cplusplus
 }
-#endif /* C++ 编译分支结束 */
+#endif /* __cplusplus */

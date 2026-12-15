@@ -24,12 +24,12 @@
 
 
 using OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk;
+using OHOS::HDI::Usb::ScsiDdk::V1_0::ScsiPeripheralDevice;
 
 namespace OHOS {
 namespace SCSI {
-int32_t ScsiFuzzTestHostModeInit(const sptr<IScsiPeripheralDdk> &scsiPeripheralDdk, uint64_t &deviceId);
+int32_t ScsiFuzzTestHostModeInit(const sptr<IScsiPeripheralDdk> &scsiPeripheralDdk, ScsiPeripheralDevice &device);
 
-constexpr uint8_t SCSI_FUZZ_INTERFACE_INDEX = 0;
 const int32_t SLEEP_TIME = 3;
 } // namespace SCSI
 } // namespace OHOS
