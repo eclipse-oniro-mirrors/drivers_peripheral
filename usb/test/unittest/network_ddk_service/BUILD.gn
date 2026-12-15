@@ -1,0 +1,89 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//drivers/peripheral/usb/usb.gni")
+
+declare_args() {
+  network_ddk_service_test_coverage = false
+}
+config("network_ddk_service_test_config") {
+  include_dirs = [
+    "include",
+    "${usb_driver_path}/ddk_service/network_service/include",
+    "${usb_driver_path}/ddk_service/network_service/src",
+    "//drivers/peripheral/usb/ddk/host/include",
+    "//drivers/peripheral/usb/ddk_service/common/include",
+    "//drivers/peripheral/usb/hdf_usb/include",
+    "//drivers/peripheral/usb/utils/include",
+  ]
+  if (network_ddk_service_test_coverage) {
+    cflags_cc = [ "-fprofile-instr-generate", "-fcoverage-mapping" ]
+    ldflags = [ "-fprofile-instr-generate" ]
+  }
+}
+foreach(test_name, [
+          "network_ddk_service_test",
+          "network_linux_adapter_test",
+          "network_ddk_driver_test",
+        ]) {
+  ohos_unittest(test_name) {
+    module_out_path = "drivers_peripheral_usb/drivers_peripheral_usb"
+    sources = [ "src/${test_name}.cpp" ]
+    # 白盒测试在同一翻译单元中编译真实实现，inputs 显式登记拆分后的源文件。
+    if (test_name == "network_ddk_service_test") {
+      inputs = [
+        "${usb_driver_path}/ddk_service/network_service/src/network_ddk_service.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_service_config.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_service_rx.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_service_tx.cpp",
+      ]
+    } else if (test_name == "network_linux_adapter_test") {
+      inputs = [
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_adapter.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_descriptor.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_notification.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_parser.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_protocol.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_rndis.cpp",
+        "${usb_driver_path}/ddk_service/network_service/src/network_linux_usb.cpp",
+      ]
+    }
+
+    configs = [ ":network_ddk_service_test_config" ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+    cflags_cc = [ "-std=c++17" ]
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "c_utils:utils",
+      "drivers_interface_usb:libnetwork_ddk_proxy_1.0",
+      "drivers_interface_usb:libnetwork_ddk_stub_1.0",
+      "googletest:gmock_main",
+      "googletest:gtest_main",
+      "hdf_core:libhdi",
+      "hdf_core:libhdf_host",
+      "hdf_core:libhdf_ipc_adapter",
+      "hdf_core:libhdf_utils",
+      "hilog:libhilog",
+      "ipc:ipc_core",
+    ]
+  }
+}
+group("network_ddk_service_unittest") {
+  testonly = true
+  deps = [
+    ":network_ddk_service_test",
+    ":network_linux_adapter_test",
+    ":network_ddk_driver_test",
+  ]
+}

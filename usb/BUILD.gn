@@ -39,6 +39,9 @@ if (defined(ohos_lite)) {
       deps += [
         "./ddk_service/common:libusb_ddk_service_common",
         "./ddk_service/scsi_service:scsi_ddk_target",
+        "./ddk_service/audio_service:audio_ddk_target",
+        "./ddk_service/blockstorage_service:blockstorage_ddk_target",
+        "./ddk_service/network_service:network_ddk_target",
         "./ddk_service/serial_service:usb_serial_ddk_target",
         "./ddk_service/usb_service:usb_ddk_target",
       ]
