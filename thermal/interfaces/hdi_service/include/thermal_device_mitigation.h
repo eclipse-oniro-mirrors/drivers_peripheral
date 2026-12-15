@@ -34,6 +34,8 @@ public:
 
     int32_t ChargerRequest(uint32_t current);
     int32_t ExecuteChargerRequest(uint32_t current, const std::string &path);
+    int32_t FanRequest(int32_t duty);
+    int32_t ExecuteFanRequest(int32_t raw, const std::string &path);
     int32_t BatteryCurrentRequest(uint32_t current);
     int32_t BatteryVoltageRequest(uint32_t voltage);
     int32_t WriteSysfsFd(int32_t fd, std::string buf, size_t bytesSize);

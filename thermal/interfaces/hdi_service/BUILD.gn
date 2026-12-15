@@ -17,6 +17,7 @@ ohos_shared_library("libthermal_interface_service_1.1") {
   include_dirs = [ "include" ]
   sources = [
     "src/base_info_config.cpp",
+    "src/fan_info_config.cpp",
     "src/isolate_info_config.cpp",
     "src/sensor_info_config.cpp",
     "src/thermal_device_mitigation.cpp",

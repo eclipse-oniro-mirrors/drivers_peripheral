@@ -36,6 +36,8 @@ namespace {
 
 const std::string HDI_XML_PATH = "etc/thermal_config/thermal_hdi_config.xml";
 const std::string VENDOR_HDI_XML_PATH = "/vendor/etc/thermal_config/thermal_hdi_config.xml";
+const int32_t FAN_DUTY_MIN = 0;
+const int32_t FAN_DUTY_MAX = 100;
 bool g_isHdiStart = false;
 }
 static sptr<IThermalCallback> theramalCb_ = nullptr;
@@ -156,6 +158,22 @@ int32_t ThermalInterfaceImpl::SetBatteryCurrent(int32_t current)
         int32_t ret = mitigation_->ChargerRequest(current);
         if (ret != HDF_SUCCESS) {
             THERMAL_HILOGE(COMP_HDI, "failed to set current %{public}d", ret);
+            return ret;
+        }
+    }
+    return HDF_SUCCESS;
+}
+
+int32_t ThermalInterfaceImpl::SetFanSpeed(int32_t duty)
+{
+    if (duty < FAN_DUTY_MIN || duty > FAN_DUTY_MAX) {
+        THERMAL_HILOGE(COMP_HDI, "invalid fan duty %{public}d", duty);
+        return HDF_ERR_INVALID_PARAM;
+    }
+    if (mitigation_ != nullptr) {
+        int32_t ret = mitigation_->FanRequest(duty);
+        if (ret != HDF_SUCCESS) {
+            THERMAL_HILOGE(COMP_HDI, "failed to set fan duty %{public}d, ret %{public}d", duty, ret);
             return ret;
         }
     }

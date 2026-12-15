@@ -34,6 +34,8 @@ public:
 
     int32_t SetBatteryCurrent(int32_t current) override;
 
+    int32_t SetFanSpeed(int32_t duty) override;
+
     int32_t GetThermalZoneInfo(HdfThermalCallbackInfo& event) override;
 
     int32_t IsolateCpu(int32_t num) override;
