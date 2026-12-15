@@ -188,6 +188,7 @@ int32_t WifiExtIface::GetCoexictenceChannelList(const std::string& ifName, std::
     auto vendorHalLock = vendorHal_.lock();
     if (vendorHalLock == nullptr) {
         HDF_LOGE("vendorHal_ is null, cannot get coexistence channel list. Line: %{public}d", __LINE__);
+        return HDF_FAILURE;
     }
     WifiError status = vendorHalLock->GetCoexictenceChannelList(ifName, paramBuf);
     if (status == HAL_SUCCESS) {
