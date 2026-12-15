@@ -185,7 +185,16 @@ int32_t WifiExtIface::RegisterActionFrameReceiver(const std::string& ifName, con
 
 int32_t WifiExtIface::GetCoexictenceChannelList(const std::string& ifName, std::vector<uint8_t>& paramBuf)
 {
-    return HDF_ERR_NOT_SUPPORT;
+    auto vendorHalLock = vendorHal_.lock();
+    if (vendorHalLock == nullptr) {
+        HDF_LOGE("vendorHal_ is null, cannot get coexistence channel list. Line: %{public}d", __LINE__);
+        return HDF_FAILURE;
+    }
+    WifiError status = vendorHalLock->GetCoexictenceChannelList(ifName, paramBuf);
+    if (status == HAL_SUCCESS) {
+        return HDF_SUCCESS;
+    }
+    return HDF_FAILURE;
 }
 
 int32_t WifiExtIface::SetProjectionScreenParam(const std::string& ifName, const ProjectionScreenCmdParam& param)
