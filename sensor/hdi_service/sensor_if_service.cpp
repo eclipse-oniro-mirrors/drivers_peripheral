@@ -508,6 +508,17 @@ int32_t SensorIfService::RemoveCallbackMap(int32_t groupId, int serviceId,
         HDF_LOGE("%{public}s: groupId [%{public}d] callbackObj not registered", __func__, groupId);
         return HDF_FAILURE;
     }
+    if (!RemoveCallbackFromMap(groupId, callbackObj)) {
+        return HDF_FAILURE;
+    }
+    for (const auto sensorId : CollectUnusedSensors(serviceId)) {
+        DisableSensorHandle(sensorId);
+    }
+    return SENSOR_SUCCESS;
+}
+
+bool SensorIfService::RemoveCallbackFromMap(int32_t groupId, const sptr<V2_0::ISensorCallback> &callbackObj)
+{
     auto callBackIter =
         find_if(callbackMap[groupId].begin(), callbackMap[groupId].end(),
         [&callbackObj](const sptr<V2_0::ISensorCallback> &callbackRegistered) {
@@ -517,7 +528,7 @@ int32_t SensorIfService::RemoveCallbackMap(int32_t groupId, int serviceId,
         });
     if (callBackIter == callbackMap[groupId].end()) {
         HDF_LOGE("%{public}s: groupId [%{public}d] callbackObj not registered", __func__, groupId);
-        return HDF_FAILURE;
+        return false;
     }
     int32_t removeResult = RemoveSensorDeathRecipient(*callBackIter);
     if (removeResult != SENSOR_SUCCESS) {
@@ -528,6 +539,12 @@ int32_t SensorIfService::RemoveCallbackMap(int32_t groupId, int serviceId,
     } else {
         callbackMap.erase(groupId);
     }
+    return true;
+}
+
+std::vector<int32_t> SensorIfService::CollectUnusedSensors(int serviceId)
+{
+    std::vector<int32_t> unusedSensors;
     std::unordered_map<int, std::set<int>> sensorEnabled = SensorClientsManager::GetInstance()->GetSensorUsed();
     for (auto iter : sensorEnabled) {
         if (iter.second.find(serviceId) == iter.second.end()) {
@@ -538,15 +555,20 @@ int32_t SensorIfService::RemoveCallbackMap(int32_t groupId, int serviceId,
         }
         std::unordered_map<int, std::set<int>> sensorUsed = SensorClientsManager::GetInstance()->GetSensorUsed();
         if (sensorUsed.find(iter.first) == sensorUsed.end()) {
-            SENSOR_TRACE_START("sensorVdiImpl_->Disable");
-            int32_t ret = sensorVdiImpl_->Disable(iter.first);
-            SENSOR_TRACE_FINISH;
-            if (ret != SENSOR_SUCCESS) {
-                HDF_LOGE("%{public}s Disable failed, error code is %{public}d", __func__, ret);
-            }
+            unusedSensors.push_back(iter.first);
         }
     }
-    return SENSOR_SUCCESS;
+    return unusedSensors;
+}
+
+void SensorIfService::DisableSensorHandle(int32_t sensorId)
+{
+    SENSOR_TRACE_START("sensorVdiImpl_->Disable");
+    int32_t ret = sensorVdiImpl_->Disable(sensorId);
+    SENSOR_TRACE_FINISH;
+    if (ret != SENSOR_SUCCESS) {
+        HDF_LOGE("%{public}s Disable failed, error code is %{public}d", __func__, ret);
+    }
 }
 
 int32_t SensorIfService::AddSensorDeathRecipient(const sptr<V2_0::ISensorCallback> &callbackObj)
@@ -589,53 +611,86 @@ int32_t SensorIfService::RemoveSensorDeathRecipient(const sptr<V2_0::ISensorCall
     return SENSOR_SUCCESS;
 }
 
-void SensorIfService::OnRemoteDied(const wptr<IRemoteObject> &object)
+sptr<SensorCallbackVdi> SensorIfService::CollectPendingUnregister(int32_t groupId,
+    const sptr<IRemoteObject> &callbackObject, std::vector<int32_t> &pendingDisables)
 {
-    SENSOR_TRACE_PID;
-    HDF_LOGI("%{public}s: service %{public}d", __func__, static_cast<uint32_t>(HdfRemoteGetCallingPid()));
-    std::unique_lock<std::mutex> lock(sensorServiceMutex_);
-    sptr<IRemoteObject> callbackObject = object.promote();
-    if (callbackObject == nullptr) {
-        return;
-    }
-
-    for (int32_t groupId = TRADITIONAL_SENSOR_TYPE; groupId < SENSOR_GROUP_TYPE_MAX; groupId++) {
-        auto groupIdIter = callbackMap.find(groupId);
-        if (groupIdIter == callbackMap.end()) {
-            continue;
-        }
-        auto callBackIter =
+    auto callBackIter =
         find_if(callbackMap[groupId].begin(), callbackMap[groupId].end(),
         [&callbackObject](const sptr<V2_0::ISensorCallback> &callbackRegistered) {
             return callbackObject.GetRefPtr() ==
                 (OHOS::HDI::hdi_objcast<V2_0::ISensorCallback>(callbackRegistered)).GetRefPtr();
         });
-        if (callBackIter != callbackMap[groupId].end()) {
-            int32_t serviceId = SensorClientsManager::GetInstance()->GetServiceId(groupId, *callBackIter);
-            if (sensorVdiImpl_ == nullptr) {
-                HDF_LOGE("%{public}s: get sensor vdi impl failed", __func__);
+    if (callBackIter == callbackMap[groupId].end()) {
+        return nullptr;
+    }
+
+    sptr<V2_0::ISensorCallback> cb = *callBackIter;
+    int32_t serviceId = SensorClientsManager::GetInstance()->GetServiceId(groupId, cb);
+
+    if (!RemoveCallbackFromMap(groupId, cb)) {
+        HDF_LOGE("%{public}s: RemoveCallbackFromMap failed groupId[%{public}d]", __func__, groupId);
+        return nullptr;
+    }
+
+    std::vector<int32_t> disables = CollectUnusedSensors(serviceId);
+    pendingDisables.insert(pendingDisables.end(), disables.begin(), disables.end());
+
+    if (!SensorClientsManager::GetInstance()->IsClientsEmpty(groupId)) {
+        HDF_LOGD("%{public}s: clients is not empty, do not unregister", __func__);
+        return nullptr;
+    }
+
+    sptr<SensorCallbackVdi> sensorCb = GetSensorCb(groupId, cb, UNREGISTER_SENSOR);
+    if (sensorCb == nullptr) {
+        HDF_LOGE("%{public}s: get sensorcb fail, groupId[%{public}d]", __func__, groupId);
+        return nullptr;
+    }
+    return sensorCb;
+}
+
+void SensorIfService::OnRemoteDied(const wptr<IRemoteObject> &object)
+{
+    SENSOR_TRACE_PID;
+    HDF_LOGI("%{public}s: service %{public}d", __func__, static_cast<uint32_t>(HdfRemoteGetCallingPid()));
+    sptr<IRemoteObject> callbackObject = object.promote();
+    if (callbackObject == nullptr) {
+        return;
+    }
+
+    struct PendingUnregister {
+        int32_t groupId;
+        sptr<SensorCallbackVdi> sensorCb;
+    };
+    std::vector<PendingUnregister> pendingUnregisters;
+    std::vector<int32_t> pendingDisables;
+
+    {
+        std::unique_lock<std::mutex> lock(sensorServiceMutex_);
+        for (int32_t groupId = TRADITIONAL_SENSOR_TYPE; groupId < SENSOR_GROUP_TYPE_MAX; groupId++) {
+            if (callbackMap.find(groupId) == callbackMap.end()) {
                 continue;
             }
-            int32_t ret = RemoveCallbackMap(groupId, serviceId, *callBackIter);
-            if (ret != SENSOR_SUCCESS) {
-                HDF_LOGE("%{public}s: Unregister failed groupId[%{public}d]", __func__, groupId);
-            }
-            if (!SensorClientsManager::GetInstance()->IsClientsEmpty(groupId)) {
-                HDF_LOGD("%{public}s: clients is not empty, do not unregister", __func__);
-                continue;
-            }
-            sptr<SensorCallbackVdi> sensorCb = GetSensorCb(groupId, *callBackIter, UNREGISTER_SENSOR);
-            if (sensorCb == nullptr) {
-                HDF_LOGE("%{public}s: get sensorcb fail, groupId[%{public}d]", __func__, groupId);
-                continue;
-            }
-            SENSOR_TRACE_START("sensorVdiImpl_->Unregister");
-            ret = sensorVdiImpl_->Unregister(groupId, sensorCb);
-            SENSOR_TRACE_FINISH;
-            if (ret != SENSOR_SUCCESS) {
-                HDF_LOGE("%{public}s: Unregister failed, error code is %{public}d", __func__, ret);
+            sptr<SensorCallbackVdi> sensorCb = CollectPendingUnregister(groupId, callbackObject, pendingDisables);
+            if (sensorCb != nullptr) {
+                pendingUnregisters.push_back({groupId, sensorCb});
             }
         }
+    }
+
+    if (sensorVdiImpl_ == nullptr) {
+        HDF_LOGE("%{public}s: get sensor vdi impl failed", __func__);
+        return;
+    }
+    for (const auto &work : pendingUnregisters) {
+        SENSOR_TRACE_START("sensorVdiImpl_->Unregister");
+        int32_t ret = sensorVdiImpl_->Unregister(work.groupId, work.sensorCb);
+        SENSOR_TRACE_FINISH;
+        if (ret != SENSOR_SUCCESS) {
+            HDF_LOGE("%{public}s: Unregister failed, error code is %{public}d", __func__, ret);
+        }
+    }
+    for (const auto sensorId : pendingDisables) {
+        DisableSensorHandle(sensorId);
     }
 }
 
