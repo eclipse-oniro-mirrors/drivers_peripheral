@@ -162,6 +162,9 @@ void UsbPortImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &obj
         UsbPortImpl::subscribers_[i].subscriber = nullptr;
         subscribers_[i].remote = nullptr;
         subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].impl = nullptr;
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
         HDF_LOGI("%{public}s: remote died, unbind port subscriber, index: %{public}d.", __func__, i);
     }
     if (DdkListenerMgrRemove(&UsbPortImpl::subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
@@ -274,7 +277,7 @@ int32_t UsbPortImpl::RegisterSubscriber(int32_t i, const sptr<IUsbdSubscriber> &
     subscribers_[i].usbPnpListener.callBack = UsbdPnpLoaderEventReceived;
     subscribers_[i].usbPnpListener.priv = &subscribers_[i];
     subscribers_[i].remote = remote;
-    sptr<IRemoteObject::DeathRecipient> recipient(new UsbPortImpl::UsbDeathRecipient(subscriber));
+    sptr<IRemoteObject::DeathRecipient> recipient(new (std::nothrow) UsbPortImpl::UsbDeathRecipient(subscriber));
     if (recipient == nullptr) {
         HDF_LOGE("%{public}s: new deathRecipient failed", __func__);
         subscribers_[i].subscriber = nullptr;
@@ -320,6 +323,9 @@ void UsbPortImpl::CleanupSubscriber(int32_t i, const sptr<IUsbdSubscriber> &subs
     }
     subscribers_[i].subscriber = nullptr;
     subscribers_[i].remote = nullptr;
+    subscribers_[i].impl = nullptr;
+    subscribers_[i].usbPnpListener.callBack = nullptr;
+    subscribers_[i].usbPnpListener.priv = nullptr;
 }
 
 int32_t UsbPortImpl::UnbindUsbdPortSubscriber(const sptr<IUsbdSubscriber> &subscriber)
@@ -351,6 +357,9 @@ int32_t UsbPortImpl::UnbindUsbdPortSubscriber(const sptr<IUsbdSubscriber> &subsc
         subscribers_[i].subscriber = nullptr;
         subscribers_[i].remote = nullptr;
         subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].impl = nullptr;
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
         HDF_LOGI("%{public}s: unbind port subscriber, index: %{public}d.", __func__, i);
     }
     // subscriberOpMutex_ guarantees no concurrent Bind is registering this slot, so the
