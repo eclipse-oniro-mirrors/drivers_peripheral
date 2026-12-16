@@ -20,6 +20,13 @@
 #include "enumerator_manager.h"
 #include "project_hardware.h"
 #include "v4l2_metadata.h"
+#include <linux/videodev2.h>
+#ifdef CAMERA_UVC_FORMAT_OVERRIDE
+#include "parameters.h"
+#endif
+#include <algorithm>
+#include <map>
+#include <string>
 
 constexpr int ITEM_CAPACITY_SIZE = 30;
 constexpr int DATA_CAPACITY_SIZE = 2000;
@@ -339,6 +346,16 @@ std::string V4L2DeviceManager::CameraIdToHardware(CameraId cameraId, ManagerId m
     return nullptr;
 }
 
+uint32_t V4L2DeviceManager::GetPreferredFormat(CameraId cameraId)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    auto iter = preferredFormats_.find(cameraId);
+    if (iter == preferredFormats_.end()) {
+        return V4L2_PIX_FMT_YUYV;
+    }
+    return iter->second;
+}
+
 bool V4L2DeviceManager::CheckFormatSupportMjpeg(CameraId cameraId, int width, int height)
 {
     (void)cameraId;
@@ -395,6 +412,7 @@ void V4L2DeviceManager::UvcCallBack(const std::string hardwareName, std::vector<
         std::shared_ptr<CameraMetadata> meta = std::make_shared<CameraMetadata>(ITEM_CAPACITY_SIZE,
             DATA_CAPACITY_SIZE);
         CHECK_IF_PTR_NULL_RETURN_VOID(meta);
+        UpdatePreferredFormat(id, deviceFormat);
 
         Convert(deviceControl, deviceFormat, meta);
         CHECK_IF_PTR_NULL_RETURN_VOID(uvcCb_);
@@ -410,6 +428,7 @@ void V4L2DeviceManager::UvcCallBack(const std::string hardwareName, std::vector<
         bool needNotify = false;
         {
             std::lock_guard<std::mutex> l(mtx_);
+            preferredFormats_.erase(id);
             for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend();) {
                 if ((*iter).cameraId != id) {
                     iter++;
@@ -713,6 +732,66 @@ void V4L2DeviceManager::ConvertAbilityFpsRangesToOhos(std::shared_ptr<CameraMeta
     AddOrUpdateOhosTag(metadata, OHOS_ABILITY_FPS_RANGES, fpsRangesVector);
 }
 
+uint32_t V4L2DeviceManager::SelectPreferredFormats(const std::vector<DeviceFormat>& deviceFormat)
+{
+#ifdef CAMERA_UVC_FORMAT_OVERRIDE
+    const std::string requestedFormat = OHOS::system::GetParameter("uvc.test.selectPreferredFormat", "");
+    if (!requestedFormat.empty()) {
+        static const std::map<std::string, uint32_t> formatCodes = {
+            {"mjpeg", V4L2_PIX_FMT_MJPEG},
+            {"h264", V4L2_PIX_FMT_H264},
+            {"h265", V4L2_PIX_FMT_HEVC},
+            {"nv12", V4L2_PIX_FMT_NV12},
+            {"yuyv", V4L2_PIX_FMT_YUYV},
+        };
+        const auto it = formatCodes.find(requestedFormat);
+        if (it == formatCodes.end()) {
+            CAMERA_LOGW("Invalid UVC format, falling back to automatic selection");
+        } else if (std::any_of(deviceFormat.begin(), deviceFormat.end(),
+            [format = it->second](const DeviceFormat& item) { return item.fmtdesc.pixelformat == format; })) {
+            CAMERA_LOGI("Selected UVC format: %{public}s, code: %{public}u", requestedFormat.c_str(), it->second);
+            return it->second;
+        } else {
+            CAMERA_LOGW("Requested UVC format not supported, falling back to automatic selection");
+        }
+    }
+#endif
+    struct FormatPriority {
+        uint32_t format;
+        uint32_t priority;
+    };
+
+    const std::map<uint32_t, uint32_t> preferredFormats = {
+        {V4L2_PIX_FMT_MJPEG, 5},
+        {V4L2_PIX_FMT_H264, 4},
+        {V4L2_PIX_FMT_HEVC, 3},
+        {V4L2_PIX_FMT_NV12, 2},
+        {V4L2_PIX_FMT_YUYV, 1},
+    };
+
+    std::vector<FormatPriority> supportFormats;
+    for (auto& it : deviceFormat) {
+        auto iter = preferredFormats.find(it.fmtdesc.pixelformat);
+        if (iter != preferredFormats.end()) {
+            supportFormats.push_back({it.fmtdesc.pixelformat, iter->second});
+        }
+    }
+    if (supportFormats.empty()) {
+        return V4L2_PIX_FMT_YUYV;
+    }
+    auto iter = std::max_element(supportFormats.begin(), supportFormats.end(),
+        [](const FormatPriority& lhs, const FormatPriority& rhs) {
+            return lhs.priority < rhs.priority;
+        });
+    return iter->format;
+}
+
+void V4L2DeviceManager::UpdatePreferredFormat(CameraId cameraId, const std::vector<DeviceFormat>& deviceFormat)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    preferredFormats_[cameraId] = SelectPreferredFormats(deviceFormat);
+}
+
 void V4L2DeviceManager::ConvertAbilityStreamAvailableExtendConfigurationsToOhos(
     std::shared_ptr<CameraMetadata> metadata, const std::vector<DeviceFormat>& deviceFormat)
 {
@@ -721,16 +800,18 @@ void V4L2DeviceManager::ConvertAbilityStreamAvailableExtendConfigurationsToOhos(
     const int PREVIEW_STREAM = 0;
     const int CAPTURE_STREAM = 2;
     const int VIDEO_STREAM = 1;
-    const int FORMAT = 1;
-    std::string name = "YUYV 4:2:2";
+    // Pipelines advertising NV21 must convert raw YUYV and NV12 before delivering frames.
+    // The RK3568 UVC pipeline relies on RKDecodec for this conversion.
+    const int FORMAT = OHOS_CAMERA_FORMAT_YCRCB_420_SP;
     std::vector<int32_t> formatVector;
     int32_t fpsValue = 0;
+    const uint32_t preferredFormat = SelectPreferredFormats(deviceFormat);
     for (auto& it : deviceFormat) {
-        if (it.fmtdesc.description != name || it.fmtdesc.fps.numerator == 0) {
+        if (it.fmtdesc.pixelformat != preferredFormat || it.fmtdesc.fps.numerator == 0) {
             continue;
         }
         fpsValue = it.fmtdesc.fps.denominator / it.fmtdesc.fps.numerator;
-        if (fpsValue > MINIMUM_FPS) {
+        if (fpsValue >= MINIMUM_FPS) {
             formatVector.push_back(FORMAT);
             formatVector.push_back(it.fmtdesc.width);
             formatVector.push_back(it.fmtdesc.height);
@@ -904,8 +985,8 @@ void V4L2DeviceManager::AddDefaultAbilityStreamAvailableBasicConfigurations(std:
 
 void V4L2DeviceManager::AddDefaultSensorOrientation(std::shared_ptr<CameraMetadata> metadata)
 {
-    std::vector<uint8_t> sensorOrientationVector;
-    const uint8_t sensorOrientation = 0;
+    std::vector<int32_t> sensorOrientationVector;
+    const int32_t sensorOrientation = 0;
     sensorOrientationVector.push_back(sensorOrientation);
     AddOrUpdateOhosTag(metadata, OHOS_SENSOR_ORIENTATION, sensorOrientationVector);
 }

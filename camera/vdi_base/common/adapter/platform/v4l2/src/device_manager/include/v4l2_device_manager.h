@@ -50,6 +50,7 @@ public:
     void SetAbilityMetaDataTag(std::vector<int32_t> abilityMetaDataTag);
     void SetMemoryType(uint8_t &memType);
     CameraId HardwareToCameraId(std::string hardwareName) override;
+    uint32_t GetPreferredFormat(CameraId cameraId) override;
     bool CheckFormatSupportMjpeg(CameraId cameraId, int width, int height) override;
 
 private:
@@ -72,6 +73,8 @@ private:
     void AddDefaultOhosTag(std::shared_ptr<CameraMetadata> cameraMetadata, std::vector<DeviceFormat>& deviceFormat);
     RetCode ConvertEntryToOhos(std::shared_ptr<CameraMetadata> metadata, int ohosTag,
                                const DeviceControl& deviceControl);
+    uint32_t SelectPreferredFormats(const std::vector<DeviceFormat>& deviceFormat);
+    void UpdatePreferredFormat(CameraId cameraId, const std::vector<DeviceFormat>& deviceFormat);
 
     template<typename T>
     void MergeMetadata(camera_metadata_item_t& entry, std::vector<T>& ohosTagVec)
@@ -151,6 +154,7 @@ private:
     void AddDefaultFocalLength(std::shared_ptr<CameraMetadata> metadata);
 
 private:
+    std::map<CameraId, uint32_t> preferredFormats_;
     HotplugDevCb uvcCb_ = nullptr;
     std::shared_ptr<EnumeratorManager> enumeratorManager_;
     std::vector<HardwareConfiguration> hardwareList_;

@@ -37,6 +37,7 @@ public:
     RetCode ConfigStart();
     RetCode ConfigStop();
     RetCode Start(int buffCont, DeviceFormat& format);
+    RetCode Start(int buffCont, DeviceFormat& format, unsigned int* actualCount);
     RetCode Stop();
     RetCode ProbeStreamOn();
 
@@ -120,6 +121,7 @@ private:
     std::mutex metaDataFlaglock_;
     bool metaDataFlag_ = false;
     int buffCont_ = 0;
+    unsigned int allocatedBufferCount_ = 0;
     std::shared_ptr<HosV4L2Dev> sensorVideo_;
     static std::map<int32_t, uint32_t> tagV4L2CidMap_;
     static std::map<int32_t, TagFunType> tagMethodMap_;

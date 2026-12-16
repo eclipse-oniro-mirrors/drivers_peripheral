@@ -61,9 +61,27 @@ std::shared_ptr<IBufferPool> BufferManager::GetBufferPool(uint64_t id)
     return bufferPoolMap_[id].lock();
 }
 
+void BufferManager::SetCaptureBufferCount(uint64_t id, uint32_t count)
+{
+    std::lock_guard<std::mutex> l(lock_);
+    if (count == 0) {
+        captureBufferCounts_.erase(id);
+    } else if (bufferPoolMap_.find(id) != bufferPoolMap_.end()) {
+        captureBufferCounts_[id] = count;
+    }
+}
+
+uint32_t BufferManager::GetCaptureBufferCount(uint64_t id)
+{
+    std::lock_guard<std::mutex> l(lock_);
+    auto it = captureBufferCounts_.find(id);
+    return it == captureBufferCounts_.end() ? 0 : it->second;
+}
+
 void BufferManager::EraseBufferPoolMapById(uint64_t id)
 {
     std::lock_guard<std::mutex> l(lock_);
+    captureBufferCounts_.erase(id);
     auto findIter = bufferPoolMap_.find(id);
     if (findIter != bufferPoolMap_.end()) {
         bufferPoolMap_.erase(findIter);

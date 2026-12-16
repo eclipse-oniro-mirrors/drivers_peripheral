@@ -60,10 +60,14 @@ public:
 
     virtual ~HosV4L2Buffers();
 
-    RetCode V4L2ReqBuffers(int fd, int unsigned buffCont);
+    RetCode V4L2ReqBuffers(int fd, unsigned int buffCont);
+    RetCode V4L2ReqBuffers(int fd, unsigned int buffCont, unsigned int* actualCount);
     RetCode V4L2ReleaseBuffers(int fd);
 
     RetCode V4L2QueueBuffer(int fd, const std::shared_ptr<FrameSpec>& frameSpec);
+#ifndef V4L2_EMULATOR
+    RetCode V4L2PrepareBuffer(int fd, const std::shared_ptr<FrameSpec>& frameSpec);
+#endif
     RetCode V4L2DequeueBuffer(int fd);
 
     RetCode V4L2AllocBuffer(int fd, const std::shared_ptr<FrameSpec>& frameSpec);
@@ -79,6 +83,9 @@ private:
     void SetInqueueBuffer(struct v4l2_buffer &buf, const std::shared_ptr<FrameSpec>& frameSpec);
     void SetMmapInqueueBuffer(struct v4l2_buffer &buf, const std::shared_ptr<FrameSpec>& frameSpec);
     void SetDmaInqueueBuffer(struct v4l2_buffer &buf, const std::shared_ptr<FrameSpec>& frameSpec);
+    RetCode GetDequeuedFrameSpec(int fd, struct v4l2_buffer &buf, std::shared_ptr<FrameSpec>& frameSpec);
+    RetCode CopyDequeuedBufferToUser(struct v4l2_buffer &buf);
+    RetCode ProcessDequeuedBuffer(int fd, struct v4l2_buffer &buf);
 
 private:
     BufCallback dequeueBuffer_;

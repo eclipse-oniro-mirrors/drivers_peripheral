@@ -31,21 +31,24 @@ public:
     RetCode Flush(const int32_t streamId) override;
     RetCode Start(const int32_t streamId) override;
     RetCode Stop(const int32_t streamId) override;
+    RetCode Capture(const int32_t streamId, const int32_t captureId) override;
     CameraId ConvertCameraId(const std::string &cameraId);
     RetCode GetDeviceController();
     RetCode SetCallback() override;
     void SetBufferCallback() override;
+    RetCode CreateBuffers() override;
     RetCode ProvideBuffers(std::shared_ptr<FrameSpec> frameSpec) override;
     void DeliverBuffer(std::shared_ptr<IBuffer>& buffer) override;
 private:
     void OnMetadataChanged(const std::shared_ptr<CameraMetadata>& metadata);
     int32_t GetStreamId(const CaptureMeta &meta);
     void GetUpdateFps(const std::shared_ptr<CameraMetadata>& metadata);
-    void YUV422To420(uint8_t yuv422[], uint8_t yuv420[], int width, int height);
 
 private:
     std::mutex requestLock_;
     std::map<int32_t, std::list<int32_t>> captureRequests_ = {};
+    bool deliversNativeFrames_ = false;
+    DeviceFormat captureFormat_ {};
     std::shared_ptr<SensorController> sensorController_ = nullptr;
     std::shared_ptr<IDeviceManager> deviceManager_ = nullptr;
     std::shared_ptr<CameraMetadata> meta_ = nullptr;

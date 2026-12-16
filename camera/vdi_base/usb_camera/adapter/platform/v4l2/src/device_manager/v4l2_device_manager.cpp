@@ -374,6 +374,12 @@ std::string V4L2DeviceManager::CameraIdToHardware(CameraId cameraId, ManagerId m
     return "";
 }
 
+uint32_t V4L2DeviceManager::GetPreferredFormat(CameraId cameraId)
+{
+    (void)cameraId;
+    return V4L2_PIX_FMT_YUYV;
+}
+
 CameraId V4L2DeviceManager::HardwareToCameraId(std::string hardwareName)
 {
     CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());

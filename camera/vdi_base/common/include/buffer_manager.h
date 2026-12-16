@@ -33,6 +33,8 @@ public:
     // get a buffer pool from id.
     std::shared_ptr<IBufferPool> GetBufferPool(uint64_t id);
 
+    void SetCaptureBufferCount(uint64_t id, uint32_t count);
+    uint32_t GetCaptureBufferCount(uint64_t id);
     void EraseBufferPoolMapById(uint64_t id);
 
 private:
@@ -45,7 +47,8 @@ private:
     ~BufferManager() = default;
 
     std::mutex lock_;
-    std::map<int64_t, std::weak_ptr<IBufferPool>> bufferPoolMap_;
+    std::map<uint64_t, std::weak_ptr<IBufferPool>> bufferPoolMap_;
+    std::map<uint64_t, uint32_t> captureBufferCounts_;
 };
 } // namespace OHOS::Camera
 #endif

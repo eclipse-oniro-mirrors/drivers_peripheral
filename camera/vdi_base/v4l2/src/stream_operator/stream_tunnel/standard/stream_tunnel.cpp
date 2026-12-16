@@ -21,8 +21,9 @@
 
 namespace {
 constexpr uint32_t REQUEST_TIMEOUT = 0;
-constexpr uint32_t STRIDE_ALIGNMENT = 8;
+constexpr uint32_t STRIDE_ALIGNMENT = 16;
 constexpr int32_t JPEG_ENCODE_TYPE = 3;
+constexpr int32_t INVALID_CAPTURE_INDEX = -1;
 } // namespace
 
 namespace OHOS::Camera {
@@ -65,9 +66,43 @@ void StreamTunnel::CleanBuffers()
     index = -1;
     lastReturnedBuffer_ = nullptr;
     outstandingIndices_.clear();
+    captureBufferLimit_ = 0;
 }
 
 const int32_t BLOB_MAX_SIZE = 24 * 1024 * 1024;
+
+bool StreamTunnel::ReserveCaptureIndex(int32_t& captureIndex)
+{
+    std::unique_lock<std::mutex> l(lock_);
+    if (captureBufferLimit_ == 0) {
+        return true;
+    }
+    captureSlotCV_.wait(l, [this] {
+        return stop_ || outstandingIndices_.size() < static_cast<size_t>(captureBufferLimit_);
+    });
+    if (stop_) {
+        return false;
+    }
+    for (int32_t i = 0; i < captureBufferLimit_; ++i) {
+        if (outstandingIndices_.insert(i).second) {
+            captureIndex = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+void StreamTunnel::ReleaseCaptureIndex(int32_t captureIndex)
+{
+    if (captureIndex == INVALID_CAPTURE_INDEX) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> l(lock_);
+        outstandingIndices_.erase(captureIndex);
+    }
+    captureSlotCV_.notify_one();
+}
 
 std::shared_ptr<IBuffer> StreamTunnel::GetBuffer()
 {
@@ -77,6 +112,29 @@ std::shared_ptr<IBuffer> StreamTunnel::GetBuffer()
         bufferQueue = bufferQueue_;
     }
     CHECK_IF_PTR_NULL_RETURN_VALUE(bufferQueue, nullptr);
+    int32_t captureIndex = INVALID_CAPTURE_INDEX;
+    if (!ReserveCaptureIndex(captureIndex)) {
+        return nullptr;
+    }
+
+    auto sb = RequestSurfaceBuffer(bufferQueue);
+    if (sb == nullptr) {
+        ReleaseCaptureIndex(captureIndex);
+        return nullptr;
+    }
+
+    auto cb = GetCameraBufferAndUpdateInfo(sb, captureIndex);
+    if (cb == nullptr) {
+        stats_.CancelBufferResult(bufferQueue->CancelBuffer(sb));
+        ReleaseCaptureIndex(captureIndex);
+        return nullptr;
+    }
+    restBuffers.fetch_add(1, std::memory_order_release);
+    return cb;
+}
+
+OHOS::sptr<OHOS::SurfaceBuffer> StreamTunnel::RequestSurfaceBuffer(const OHOS::sptr<OHOS::Surface>& bufferQueue)
+{
     OHOS::sptr<OHOS::SurfaceBuffer> sb = nullptr;
     int32_t fence = 0;
     constexpr int32_t sleepTime = 2000;
@@ -87,7 +145,7 @@ std::shared_ptr<IBuffer> StreamTunnel::GetBuffer()
         sfError = bufferQueue->RequestBuffer(sb, fence, tmpConfig);
         if (sfError == OHOS::SURFACE_ERROR_NO_BUFFER) {
             std::unique_lock<std::mutex> l(waitLock_);
-            waitCV_.wait(l, [this] { return wakeup_ == true; });
+            waitCV_.wait(l, [this] { return wakeup_ || stop_; });
             usleep(sleepTime);
             timtCount++;
         }
@@ -114,10 +172,7 @@ std::shared_ptr<IBuffer> StreamTunnel::GetBuffer()
             CameraHalHisysevent::CreateMsg("request graphic buffer failed rc:%s", SurfaceErrorStr(sfError).c_str()));
         return nullptr;
     }
-
-    std::shared_ptr<IBuffer> cb = GetCameraBufferAndUpdateInfo(sb);
-    restBuffers.fetch_add(1, std::memory_order_release);
-    return cb;
+    return sb;
 }
 
 static void PrepareBufferBeforeFlush(const std::shared_ptr<IBuffer>& buffer, const OHOS::sptr<OHOS::SurfaceBuffer> &sb)
@@ -171,6 +226,7 @@ RetCode StreamTunnel::PutBuffer(const std::shared_ptr<IBuffer>& buffer)
     CHECK_IF_PTR_NULL_RETURN_VALUE(buffer, RC_ERROR);
     OHOS::sptr<OHOS::Surface> bufferQueue = nullptr;
     OHOS::sptr<OHOS::SurfaceBuffer> sb = nullptr;
+    int32_t captureIndex = INVALID_CAPTURE_INDEX;
     {
         std::lock_guard<std::mutex> l(lock_);
         bufferQueue = bufferQueue_;
@@ -184,10 +240,30 @@ RetCode StreamTunnel::PutBuffer(const std::shared_ptr<IBuffer>& buffer)
             return RC_ERROR;
         }
         sb = it->second;
-        lastReturnedBuffer_ = buffer;
-        outstandingIndices_.erase(buffer->GetIndex());
+        if (captureBufferLimit_ > 0) {
+            captureIndex = buffer->GetIndex();
+        } else {
+            lastReturnedBuffer_ = buffer;
+            outstandingIndices_.erase(buffer->GetIndex());
+        }
     }
 
+    ReturnSurfaceBuffer(buffer, bufferQueue, sb);
+
+    restBuffers.fetch_sub(1, std::memory_order_release);
+    ReleaseCaptureIndex(captureIndex);
+    finishCV_.notify_all();
+    {
+        std::unique_lock<std::mutex> l(waitLock_);
+        wakeup_ = true;
+        waitCV_.notify_one();
+    }
+    return RC_OK;
+}
+
+void StreamTunnel::ReturnSurfaceBuffer(const std::shared_ptr<IBuffer>& buffer,
+    const OHOS::sptr<OHOS::Surface>& bufferQueue, OHOS::sptr<OHOS::SurfaceBuffer>& sb)
+{
     if (buffer->GetBufferStatus() == CAMERA_BUFFER_STATUS_OK) {
         CAMERAHALPERFSYSEVENT_EQUAL(0, frameCount_, TIME_FOR_FIRST_FRAME);
         CameraDumper& dumper = CameraDumper::GetInstance();
@@ -209,15 +285,6 @@ RetCode StreamTunnel::PutBuffer(const std::shared_ptr<IBuffer>& buffer)
             buffer->GetStreamId(), buffer->GetIndex(), ret);
         stats_.CancelBufferResult(ret);
     }
-
-    restBuffers.fetch_sub(1, std::memory_order_release);
-    finishCV_.notify_all();
-    {
-        std::unique_lock<std::mutex> l(waitLock_);
-        wakeup_ = true;
-        waitCV_.notify_one();
-    }
-    return RC_OK;
 }
 
 RetCode StreamTunnel::SetBufferCount(const int32_t n)
@@ -234,16 +301,37 @@ RetCode StreamTunnel::SetBufferCount(const int32_t n)
             CAMERA_LOGE("bufferQueue_ is null.");
             return RC_ERROR;
         }
-        bufferCount_ = n;
     }
-    bufferQueue->SetQueueSize(n);
+    if (bufferQueue->SetQueueSize(n) != OHOS::SURFACE_ERROR_OK) {
+        CAMERA_LOGE("SetBufferCount failed to set Surface queue size %{public}d", n);
+        return RC_ERROR;
+    }
+    std::lock_guard<std::mutex> l(lock_);
+    bufferCount_ = n;
+    captureBufferLimit_ = 0;
+    return RC_OK;
+}
+
+RetCode StreamTunnel::SetCaptureBufferLimit(int32_t count)
+{
+    std::lock_guard<std::mutex> l(lock_);
+    if (!isPreviewStream_ || bufferQueue_ == nullptr || count <= 0 || count >= bufferCount_ ||
+        !outstandingIndices_.empty()) {
+        return RC_ERROR;
+    }
+    captureBufferLimit_ = count;
     return RC_OK;
 }
 
 RetCode StreamTunnel::Config(const TunnelConfig& config)
 {
-    requestConfig_.width = config.width;
-    requestConfig_.height = config.height;
+    if (!isPreviewStream_) {
+        requestConfig_.width = Align(config.width, STRIDE_ALIGNMENT);
+        requestConfig_.height = Align(config.height, STRIDE_ALIGNMENT);
+    } else {
+        requestConfig_.width = config.width;
+        requestConfig_.height = config.height;
+    }
     requestConfig_.format = BufferAdapter::CameraFormatToPixelFormat(config.format);
     requestConfig_.usage = BufferAdapter::CameraUsageToGrallocUsage(config.usage);
     requestConfig_.strideAlignment = STRIDE_ALIGNMENT;
@@ -262,10 +350,16 @@ uint64_t StreamTunnel::GetFrameCount() const
 
 void StreamTunnel::NotifyStop()
 {
-    std::unique_lock<std::mutex> l(waitLock_);
-    wakeup_ = true;
-    stop_ = true;
-    waitCV_.notify_one();
+    {
+        std::lock_guard<std::mutex> l(lock_);
+        stop_ = true;
+    }
+    captureSlotCV_.notify_all();
+    {
+        std::unique_lock<std::mutex> l(waitLock_);
+        wakeup_ = true;
+        waitCV_.notify_one();
+    }
 }
 
 void StreamTunnel::NotifyStart()
@@ -305,6 +399,11 @@ void StreamTunnel::SetStreamId(int32_t streamId)
     stats_.SetStreamId(streamId);
 }
 
+void StreamTunnel::SetPreviewStream(bool isPreviewStream)
+{
+    isPreviewStream_ = isPreviewStream;
+}
+
 std::shared_ptr<IBuffer> StreamTunnel::FindMatchedBufferLocked(const OHOS::sptr<OHOS::SurfaceBuffer>& sb)
 {
     std::shared_ptr<IBuffer> cb = nullptr;
@@ -318,8 +417,14 @@ std::shared_ptr<IBuffer> StreamTunnel::FindMatchedBufferLocked(const OHOS::sptr<
 }
 
 void StreamTunnel::RegisterNewBufferLocked(const std::shared_ptr<IBuffer>& cb,
-    const OHOS::sptr<OHOS::SurfaceBuffer>& sb)
+    const OHOS::sptr<OHOS::SurfaceBuffer>& sb, int32_t captureIndex)
 {
+    if (captureIndex != INVALID_CAPTURE_INDEX) {
+        cb->SetIndex(captureIndex);
+        buffers[cb] = sb;
+        return;
+    }
+
     int32_t newIdx;
     if (lastReturnedBuffer_ != nullptr) {
         newIdx = lastReturnedBuffer_->GetIndex();
@@ -341,7 +446,8 @@ void StreamTunnel::RegisterNewBufferLocked(const std::shared_ptr<IBuffer>& cb,
     outstandingIndices_.insert(newIdx);
 }
 
-std::shared_ptr<IBuffer> StreamTunnel::GetCameraBufferAndUpdateInfo(OHOS::sptr<OHOS::SurfaceBuffer> sb)
+std::shared_ptr<IBuffer> StreamTunnel::GetCameraBufferAndUpdateInfo(OHOS::sptr<OHOS::SurfaceBuffer> sb,
+    int32_t captureIndex)
 {
     std::shared_ptr<IBuffer> cb = nullptr;
     {
@@ -360,14 +466,18 @@ std::shared_ptr<IBuffer> StreamTunnel::GetCameraBufferAndUpdateInfo(OHOS::sptr<O
 
         {
             std::lock_guard<std::mutex> l(lock_);
-            RegisterNewBufferLocked(cb, sb);
+            RegisterNewBufferLocked(cb, sb, captureIndex);
         }
         CAMERA_LOGD("GetCameraBufferAndUpdateInfo, create ImageBuffer. index = %{public}d", cb->GetIndex());
     } else {
         cb->SetBufferStatus(CAMERA_BUFFER_STATUS_OK);
         {
             std::lock_guard<std::mutex> l(lock_);
-            outstandingIndices_.insert(cb->GetIndex());
+            if (captureIndex != INVALID_CAPTURE_INDEX) {
+                cb->SetIndex(captureIndex);
+            } else {
+                outstandingIndices_.insert(cb->GetIndex());
+            }
         }
     }
     return cb;

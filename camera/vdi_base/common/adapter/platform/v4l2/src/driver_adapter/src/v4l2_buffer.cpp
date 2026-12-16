@@ -30,6 +30,7 @@
 #include "TimeOutExecutor.h"
 
 #ifdef V4L2_EMULATOR
+#include <cinttypes>
 #include <sys/ioctl.h>
 
 #define PARAM_MANAGER_DEBUG_LOG
@@ -56,45 +57,41 @@ using namespace OHOS::TIMEOUTEXECUTOR;
 namespace OHOS::Camera {
 const std::string DMA_BUF_FILE_NAME = "/dev/dma_heap/system";
 
-RetCode ioctlWrapper(int fd, uint32_t buffCont, uint32_t buffType, uint32_t memoryType)
+#ifndef V4L2_EMULATOR
+static int64_t RequestKernelBuffers(int fd, uint32_t requested, uint32_t type, uint32_t memory, bool allowFewer)
 {
-    CAMERA_LOGD("Enter function:  %{public}s\n", __FUNCTION__);
-    CAMERA_LOGD("Parameters[buffCont: %{public}d, buffType: %{public}d, memoryType: %{public}d]\n",
-        buffCont, buffType, memoryType);
-
     struct v4l2_requestbuffers req = {};
-    req.count = buffCont;
-    req.type = buffType;
-    req.memory = memoryType;
+    req.count = requested;
+    req.type = type;
+    req.memory = memory;
 
-#ifdef V4L2_EMULATOR
-    if (req.count != buffCont) {
-        CAMERA_LOGE("error Insufficient buffer memory on \n");
-        return RC_ERROR;
-    }
-#else
     if (ioctl(fd, VIDIOC_REQBUFS, &req) < 0) {
-        CAMERA_LOGE("does not support memory mapping %{public}s\n", strerror(errno));
-        return RC_ERROR;
+        CAMERA_LOGE("VIDIOC_REQBUFS failed: %{public}s", strerror(errno));
+        return -1;
+    }
+    if (req.count == requested) {
+        return req.count;
+    }
+    if (allowFewer && req.count > 0 && req.count < requested) {
+        CAMERA_LOGW("VIDIOC_REQBUFS granted %{public}u of %{public}u buffers", req.count, requested);
+        return req.count;
     }
 
-    if (req.count != buffCont) {
-        CAMERA_LOGE("error Insufficient buffer memory on \n");
-
-        req.count = 0;
-        req.type = buffType;
-        req.memory = memoryType;
-
-        // Insufficient buffer memory, release rollback memory
-        if (ioctl(fd, VIDIOC_REQBUFS, &req) < 0) {
-            CAMERA_LOGE("V4L2ReqBuffers does not release buffer %{public}s\n", strerror(errno));
-            return RC_ERROR;
-        }
-        return RC_ERROR;
+    CAMERA_LOGE("VIDIOC_REQBUFS requested %{public}u buffers, got %{public}u", requested, req.count);
+    req.count = 0;
+    if (ioctl(fd, VIDIOC_REQBUFS, &req) < 0) {
+        CAMERA_LOGE("VIDIOC_REQBUFS rollback failed: %{public}s", strerror(errno));
     }
-#endif
-    return RC_OK;
+    return -1;
 }
+
+static int64_t IoctlWrapper(int fd, uint32_t requested, uint32_t type, uint32_t memory, bool allowFewer)
+{
+    const int64_t count = RequestKernelBuffers(fd, requested, type, memory, allowFewer);
+    close(fd);
+    return count;
+}
+#endif
 
 #ifdef V4L2_EMULATOR
 HosV4L2Buffers::HosV4L2Buffers(enum v4l2_memory memType, enum v4l2_buf_type bufferType)
@@ -109,19 +106,37 @@ HosV4L2Buffers::HosV4L2Buffers(enum v4l2_memory memType, enum v4l2_buf_type buff
 #endif
 HosV4L2Buffers::~HosV4L2Buffers() {}
 
-RetCode HosV4L2Buffers::V4L2ReqBuffers(int fd, int unsigned buffCont)
+RetCode HosV4L2Buffers::V4L2ReqBuffers(int fd, unsigned int buffCont)
 {
-    RetCode result = RC_OK;
-    TimeOutExecutor<decltype(ioctlWrapper)> executor(ioctlWrapper);
-    auto executeRet = executor.Execute(result, fd, buffCont, bufferType_, memoryType_);
-    if (TimeOutExecutor<decltype(ioctlWrapper)>::TIMEOUT == executeRet) {
-        CAMERA_LOGE("request buffer timeout, max waittime: %{public}d ms\n", executor.GetTimeOut());
+    return V4L2ReqBuffers(fd, buffCont, nullptr);
+}
+
+RetCode HosV4L2Buffers::V4L2ReqBuffers(int fd, unsigned int buffCont, unsigned int* actualCount)
+{
+#ifdef V4L2_EMULATOR
+    const unsigned int count = buffCont;
+#else
+    // A timed-out ioctl can outlive its caller and must own its file descriptor.
+    const int requestFd = dup(fd);
+    if (requestFd < 0) {
+        CAMERA_LOGE("Failed to duplicate camera fd for VIDIOC_REQBUFS: %{public}s", strerror(errno));
         return RC_ERROR;
     }
-
-    // executeRet is SUCCESS
-    CAMERA_LOGI("request buffer execute successful. \n");
-    return result;
+    int64_t count = -1;
+    TimeOutExecutor<decltype(IoctlWrapper)> executor(IoctlWrapper);
+    if (executor.Execute(count, requestFd, buffCont, bufferType_, memoryType_, actualCount != nullptr) ==
+        TimeOutExecutor<decltype(IoctlWrapper)>::TIMEOUT) {
+        CAMERA_LOGE("request buffer timeout, max waittime: %{public}d ms", executor.GetTimeOut());
+        return RC_ERROR;
+    }
+    if (count < 0) {
+        return RC_ERROR;
+    }
+#endif
+    if (actualCount != nullptr) {
+        *actualCount = static_cast<unsigned int>(count);
+    }
+    return RC_OK;
 }
 
 #ifdef V4L2_EMULATOR
@@ -178,18 +193,9 @@ RetCode HosV4L2Buffers::V4L2QueueBuffer(int fd, const std::shared_ptr<FrameSpec>
     if (rc == RC_ERROR) {
         return RC_ERROR;
     }
-#else
-    int rc = ioctl(fd, VIDIOC_QBUF, &buf);
-    if (rc < 0) {
-        CAMERA_LOGE("ioctl VIDIOC_QBUF failed: %{public}s\n", strerror(errno));
-        return RC_ERROR;
-    }
 #endif
 
-    // QBUF/SetAndPushBuffer 成功后才更新 userBufPtr，确保 DQBUF 时数据拷贝到当前 buffer 的地址
-    // 若 QBUF 失败则保持旧映射不变，避免映射错乱导致后续 DQBUF 内存异常
-    // adapterBufferMap_ 的读写都必须在 bufferLock_ 内，与 DQBUF 侧互斥
-    // MMAP 和 DMABUF 两种模式下 DQBUF 都会走 memcpy 拷贝，刷新条件须与 DQBUF 一致
+    // Keep the buffer mapping and queued frame in sync with the dequeue path.
     std::lock_guard<std::mutex> l(bufferLock_);
 #ifdef V4L2_EMULATOR
     queuedBuffers_.push(buf.index);
@@ -212,6 +218,36 @@ RetCode HosV4L2Buffers::V4L2QueueBuffer(int fd, const std::shared_ptr<FrameSpec>
 
     return RC_OK;
 }
+
+#ifndef V4L2_EMULATOR
+static RetCode QueueKernelBuffer(int fd, struct v4l2_buffer &buf)
+{
+    if (ioctl(fd, VIDIOC_QBUF, &buf) < 0) {
+        CAMERA_LOGE("ioctl VIDIOC_QBUF failed: %{public}s\n", strerror(errno));
+        return RC_ERROR;
+    }
+    return RC_OK;
+}
+
+RetCode HosV4L2Buffers::V4L2PrepareBuffer(int fd, const std::shared_ptr<FrameSpec>& frameSpec)
+{
+    if (frameSpec == nullptr || frameSpec->buffer_ == nullptr) {
+        CAMERA_LOGE("V4L2PrepareBuffer: frameSpec or buffer_ is null");
+        return RC_ERROR;
+    }
+
+    struct v4l2_buffer buf = {};
+    struct v4l2_plane planes[1] = {};
+    buf.type = bufferType_;
+    buf.memory = memoryType_;
+    buf.index = frameSpec->buffer_->GetIndex();
+    if (bufferType_ == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+        buf.m.planes = planes;
+    }
+    MakeInqueueBuffer(buf, frameSpec);
+    return QueueKernelBuffer(fd, buf);
+}
+#endif
 
 void HosV4L2Buffers::MakeInqueueBuffer(struct v4l2_buffer &buf, const std::shared_ptr<FrameSpec>& frameSpec)
 {
@@ -282,6 +318,94 @@ void HosV4L2Buffers::SetDmaInqueueBuffer(struct v4l2_buffer &buf, const std::sha
     return;
 }
 
+RetCode HosV4L2Buffers::GetDequeuedFrameSpec(int fd, struct v4l2_buffer &buf,
+    std::shared_ptr<FrameSpec>& frameSpec)
+{
+    auto IterMap = queueBuffers_.find(fd);
+    if (IterMap == queueBuffers_.end()) {
+        CAMERA_LOGE("std::map queueBuffers_ no fd\n");
+        return RC_ERROR;
+    }
+    auto& bufferMap = IterMap->second;
+    auto Iter = bufferMap.find(buf.index);
+    if (Iter == bufferMap.end()) {
+        CAMERA_LOGD("V4L2DequeueBuffer buf.index == %{public}d is not find in FrameMap\n", buf.index);
+#ifdef V4L2_EMULATOR
+        return RC_ERROR;
+#else
+        return QueueKernelBuffer(fd, buf);
+#endif
+    }
+    if (dequeueBuffer_ == nullptr) {
+        CAMERA_LOGE("V4L2DequeueBuffer buf.index == %{public}d no callback\n", buf.index);
+        bufferMap.erase(Iter);
+        return RC_ERROR;
+    }
+    frameSpec = Iter->second;
+    bufferMap.erase(Iter);
+    return RC_OK;
+}
+
+RetCode HosV4L2Buffers::CopyDequeuedBufferToUser(struct v4l2_buffer &buf)
+{
+    if (memoryType_ != V4L2_MEMORY_MMAP && memoryType_ != V4L2_MEMORY_DMABUF) {
+        return RC_OK;
+    }
+    auto entry = adapterBufferMap_.find(buf.index);
+    if (entry == adapterBufferMap_.end()) {
+        return RC_OK;
+    }
+    const auto& adapterBuffer = entry->second;
+    if (!adapterBuffer.userBufPtr || !adapterBuffer.start || !adapterBuffer.cameraBuffer) {
+        return RC_OK;
+    }
+    CAMERA_LOGD("memcpy_s buffer to user buffer, curFormat = %{public}u, bytesused = %{public}u",
+        adapterBuffer.cameraBuffer->GetCurFormat(), buf.bytesused);
+    uint32_t length = adapterBuffer.length;
+    if (adapterBuffer.cameraBuffer->GetCurFormat() == CAMERA_FORMAT_BLOB) {
+        length = buf.bytesused;
+        adapterBuffer.cameraBuffer->SetEsFrameSize(length);
+    }
+    uint32_t copyLength = std::min({length, adapterBuffer.length, buffLong_});
+    errno_t ret = memcpy_s(adapterBuffer.userBufPtr, buffLong_, adapterBuffer.start, copyLength);
+    if (ret != EOK) {
+        CAMERA_LOGE("memcpy_s failed with error code: %d", ret);
+        return RC_ERROR;
+    }
+    return RC_OK;
+}
+
+RetCode HosV4L2Buffers::ProcessDequeuedBuffer(int fd, struct v4l2_buffer &buf)
+{
+    std::shared_ptr<FrameSpec> frameSpec;
+    {
+        std::lock_guard<std::mutex> l(bufferLock_);
+        RetCode ret = GetDequeuedFrameSpec(fd, buf, frameSpec);
+        if (ret != RC_OK || frameSpec == nullptr) {
+            return ret;
+        }
+
+        ret = CopyDequeuedBufferToUser(buf);
+        if (ret != RC_OK) {
+            return ret;
+        }
+    }
+    CameraDumper& dumper = CameraDumper::GetInstance();
+    dumper.DumpBuffer("DQBuffer", ENABLE_DQ_BUFFER_DUMP, frameSpec->buffer_);
+#ifndef V4L2_EMULATOR
+    if (frameSpec->buffer_ != nullptr) {
+        frameSpec->buffer_->SetEsFrameSize(buf.bytesused);
+    }
+    RetCode ret = QueueKernelBuffer(fd, buf);
+    if (ret != RC_OK) {
+        return ret;
+    }
+    CAMERA_LOGD("HosV4L2Buffers::V4L2DequeueBuffer bytesused:%{public}d", buf.bytesused);
+#endif
+    dequeueBuffer_(frameSpec);
+    return RC_OK;
+}
+
 RetCode HosV4L2Buffers::V4L2DequeueBuffer(int fd)
 {
     struct v4l2_buffer buf = {};
@@ -321,58 +445,16 @@ RetCode HosV4L2Buffers::V4L2DequeueBuffer(int fd)
         availableBuffers_ -= 1;
         buf.index = (uint32_t)queuedBuffers_.front();
         queuedBuffers_.pop();
-        CAMERA_LOGI("dequeue buffer idx %d queue size %lu buf_cnt %d", buf.index, queuedBuffers_.size(), buf_cnt);
+        CAMERA_LOGI("dequeue buffer idx %u queue size %zu buf_cnt %d", buf.index, queuedBuffers_.size(), buf_cnt);
     }
 #else
     CAMERA_LOGI("ioctl VIDIOC_DQBUF fd: %{public}d\n", fd);
-    int rc = ioctl(fd, VIDIOC_DQBUF, &buf);
-    if (rc < 0) {
+    if (ioctl(fd, VIDIOC_DQBUF, &buf) < 0) {
         CAMERA_LOGE("ioctl VIDIOC_DQBUF failed: %{public}s\n", strerror(errno));
         return RC_ERROR;
     }
 #endif
-    std::lock_guard<std::mutex> l(bufferLock_);
-    if (memoryType_ == V4L2_MEMORY_MMAP || memoryType_ == V4L2_MEMORY_DMABUF) {
-        if (adapterBufferMap_[buf.index].userBufPtr && adapterBufferMap_[buf.index].start &&
-            adapterBufferMap_[buf.index].cameraBuffer) {
-            CAMERA_LOGD("memcpy_s buffer to user buffer, curFormat = %{public}u, bytesused = %{public}u",
-                adapterBufferMap_[buf.index].cameraBuffer->GetCurFormat(), buf.bytesused);
-            uint32_t length = adapterBufferMap_[buf.index].length;
-            if (adapterBufferMap_[buf.index].cameraBuffer->GetCurFormat() == CAMERA_FORMAT_BLOB) {
-                length = buf.bytesused;
-                adapterBufferMap_[buf.index].cameraBuffer->SetEsFrameSize(length);
-            }
-            uint32_t safeCopyLen = std::min(length, buffLong_);
-            errno_t ret = memcpy_s(
-                adapterBufferMap_[buf.index].userBufPtr, buffLong_,
-                adapterBufferMap_[buf.index].start, safeCopyLen);
-            if (ret != EOK) {
-                CAMERA_LOGE("memcpy_s failed with error code: %d", ret);
-                return RC_ERROR;
-            }
-        }
-    }
-    auto IterMap = queueBuffers_.find(fd);
-    if (IterMap == queueBuffers_.end()) {
-        CAMERA_LOGE("std::map queueBuffers_ no fd\n");
-        return RC_ERROR;
-    }
-    auto& bufferMap = IterMap->second;
-    auto Iter = bufferMap.find(buf.index);
-    if (Iter == bufferMap.end()) {
-        CAMERA_LOGE("V4L2DequeueBuffer buf.index == %{public}d is not find in FrameMap\n", buf.index);
-        return RC_ERROR;
-    }
-    if (dequeueBuffer_ == nullptr) {
-        CAMERA_LOGE("V4L2DequeueBuffer buf.index == %{public}d no callback\n", buf.index);
-        bufferMap.erase(Iter);
-        return RC_ERROR;
-    }
-    CameraDumper& dumper = CameraDumper::GetInstance();
-    dumper.DumpBuffer("DQBuffer", ENABLE_DQ_BUFFER_DUMP, Iter->second->buffer_);
-    dequeueBuffer_(Iter->second);
-    bufferMap.erase(Iter);
-    return RC_OK;
+    return ProcessDequeuedBuffer(fd, buf);
 }
 
 RetCode HosV4L2Buffers::V4L2AllocBuffer(int fd, const std::shared_ptr<FrameSpec>& frameSpec)

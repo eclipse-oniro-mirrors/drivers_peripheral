@@ -15,6 +15,8 @@
 #ifndef HOS_CAMERA_V4L2_DEV_H
 #define HOS_CAMERA_V4L2_DEV_H
 
+#define CAMERA_V4L2_BUFFER_COUNT_NEGOTIATION
+
 #include <map>
 #include <mutex>
 #include <thread>
@@ -63,6 +65,7 @@ public:
     RetCode QuerySetting(const std::string& cameraID, unsigned int command, int* args);
 
     RetCode ReqBuffers(const std::string& cameraID, unsigned int buffCont);
+    RetCode ReqBuffers(const std::string& cameraID, unsigned int buffCont, unsigned int* actualCount);
 
     RetCode CreatBuffer(const std::string& cameraID, const std::shared_ptr<FrameSpec>& frameSpec);
 
