@@ -232,12 +232,7 @@ int32_t LinuxNetworkOsAdapter::InitCdcNcm(int32_t netFd)
         }
         ctx->ecm.maxFrameSize = current;
     }
-    if (ctx->ncmNetworkCapabilities & NCM_CAP_NETWORK_ADDRESS) {
-        ret = io.Query(NCM_GET_NET_ADDRESS, ctx->mac, 6);
-        if (ret != HDF_SUCCESS) {
-            return ret;
-        }
-    }
+    // Open 沿用 USB 描述符地址，显式改址由独立重配置流程完成。
     DumpNcmParameters(ctx, raw);
     return ApplyNcmCapacity(ctx, raw, io);
 }

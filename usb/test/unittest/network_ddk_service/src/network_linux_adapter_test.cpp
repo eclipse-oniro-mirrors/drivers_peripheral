@@ -676,13 +676,13 @@ HWTEST_F(NetworkLinuxAdapterTest, NcmInitializationAndReconfigurationStages, Tes
     c->ncmNetworkCapabilities = 0x1b;
     ASSERT_EQ(a.InitCdcNcm(1), 0);
     EXPECT_EQ(c->ntbInMaxSize, 16384u);
-    EXPECT_EQ(c->mac[0], 2);
+    EXPECT_TRUE(std::all_of(std::begin(c->mac), std::end(c->mac), [](uint8_t value) { return value == 0; }));
     for (int caps : {0, 1, 2, 8, 16, 27}) {
         c->ncmNetworkCapabilities = caps;
         EXPECT_EQ(a.InitCdcNcm(1), 0);
     }
     c->ncmNetworkCapabilities = 27;
-    for (int request : {0x80, 0x84, 0x8a, 0x87, 0x81})
+    for (int request : {0x80, 0x84, 0x8a, 0x87})
         for (bool shortReply : {false, true}) {
             env.ioctl = [&](auto r, void *p) {
                 if (r == USBDEVFS_CONTROL && static_cast<UsbControlRequestData *>(p)->requestCmd == request) {
@@ -1040,7 +1040,7 @@ HWTEST_F(NetworkLinuxAdapterTest, NcmOpenNotificationAndPrepareFailures, TestSiz
     EXPECT_EQ(info.ncm.rxMaxSize, 16384u);
     EXPECT_TRUE(info.notificationSupported);
     EXPECT_EQ(a.CloseDevice(fd), 0);
-    for (int fail = 1; fail <= 12; fail++) {
+    for (int fail = 1; fail <= 11; fail++) {
         int calls = 0;
         pending = nullptr;
         env.ioctl = [&](unsigned long r, void *p) {
@@ -2357,4 +2357,35 @@ HWTEST_F(RndisAdapterTest, CancelAndShortWriteAreDistinct, TestSize.Level1)
         }
     }
     EXPECT_EQ(adapter.SetRndisTxCallback(1, nullptr, nullptr), 0);
+}
+
+// 即使设备声明地址能力，Open 也保持描述符地址，不查询设备工作地址。
+HWTEST_F(NetworkLinuxAdapterTest, NcmOpenPreservesDescriptorAddress, TestSize.Level1)
+{
+    LinuxNetworkOsAdapter adapter;
+    auto ctx = Add(adapter, NET_PROTO_CDC_NCM);
+    ctx->ncmNetworkCapabilities = NCM_CAP_NETWORK_ADDRESS;
+    ctx->ecm.macStringIndex = 1;
+    unsigned queries = 0;
+    env.ioctl = [&](auto op, void *arg) {
+        if (op == USBDEVFS_CONTROL &&
+            static_cast<UsbControlRequestData *>(arg)->requestCmd == NCM_GET_NET_ADDRESS) {
+            ++queries;
+            auto *data = static_cast<UsbControlRequestData *>(arg)->data;
+            uint8_t wrong[6] = {0x3c, 0xab, 0x72, 0x84, 0, 0};
+            std::copy_n(wrong, sizeof(wrong), data);
+            return 6;
+        }
+        return StandardIoctl(op, arg);
+    };
+    AdapterNetDeviceInfo info{};
+    ASSERT_EQ(adapter.PrepareEcmOpen(1, ctx, &info), 0);
+    const std::vector<uint8_t> expected = {2, 0xab, 0x12, 0x34, 0x56, 0x78};
+    EXPECT_EQ(queries, 0u);
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), ctx->mac));
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), info.mac));
+    uint8_t mac[6] = {};
+    EXPECT_EQ(adapter.GetMacAddr(1, mac), 0);
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), mac));
+    EXPECT_EQ(adapter.CloseDevice(1), 0);
 }

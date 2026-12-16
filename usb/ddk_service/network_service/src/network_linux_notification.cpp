@@ -79,6 +79,11 @@ LinuxNetworkOsAdapter::PrepareEcmOpen(int32_t netFd, const std::shared_ptr<Devic
         return addressResult;
     }
     if (ncm) {
+        HDF_LOGI("NCM MAC bus=%{public}u dev=%{public}u ctrl=%{public}u stage=descriptor "
+                 "mac=%{public}02X:%{public}02X:%{public}02X:%{public}02X:%{public}02X:%{public}02X",
+                 ctx->busNum, ctx->devAddr, ctx->controlInterface,
+                 ctx->descriptorMac[0], ctx->descriptorMac[1], ctx->descriptorMac[2],
+                 ctx->descriptorMac[3], ctx->descriptorMac[4], ctx->descriptorMac[5]);
         int32_t ret = InitCdcNcm(netFd);
         if (ret != HDF_SUCCESS) {
             return ret;
@@ -92,6 +97,12 @@ LinuxNetworkOsAdapter::PrepareEcmOpen(int32_t netFd, const std::shared_ptr<Devic
         info->ncm = ctx->ncm;
     }
     std::copy_n(ctx->mac, 6, info->mac);
+    if (ncm) {
+        HDF_LOGI("NCM MAC bus=%{public}u dev=%{public}u ctrl=%{public}u stage=open_result "
+                 "mac=%{public}02X:%{public}02X:%{public}02X:%{public}02X:%{public}02X:%{public}02X",
+                 ctx->busNum, ctx->devAddr, ctx->controlInterface,
+                 info->mac[0], info->mac[1], info->mac[2], info->mac[3], info->mac[4], info->mac[5]);
+    }
     return ncm ? HDF_SUCCESS : StartEcmNotification(ctx);
 }
 
