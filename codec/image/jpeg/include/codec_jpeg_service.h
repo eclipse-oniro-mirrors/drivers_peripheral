@@ -17,7 +17,6 @@
 #define OHOS_HDI_CODEC_V2_1_CODECJPEGSERVICE_H
 
 #include <map>
-#include <memory>
 #include <mutex>
 #include "buffer_handle.h"
 #include "codec_jpeg_core.h"
@@ -53,7 +52,7 @@ private:
 private:
     uint32_t bufferId_;
     std::mutex mutex_;
-    std::shared_ptr<CodecJpegCore> core_;
+    std::unique_ptr<CodecJpegCore> core_;
 };
 } // V2_1
 } // Image

@@ -46,14 +46,8 @@ void CleanResourceOfDiedService(sptr<IRemoteObject> object, wptr<CodecComponentM
         compIds = remoteComps->second;
     }
 
-    sptr<CodecComponentManagerService> manager = managerService.promote();
-    if (manager == nullptr) {
-        CODEC_LOGE("managerService has been destroyed!");
-        return;
-    }
-
     for (auto id = compIds.begin(); id != compIds.end(); id++) {
-        manager->DestroyComponent(*id);
+        managerService->DestroyComponent(*id);
     }
     CODEC_LOGI("Clean died remoteService resource success!");
 }

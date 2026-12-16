@@ -22,7 +22,7 @@ namespace Image {
 namespace V2_1 {
 CodecJpegService::CodecJpegService()
 {
-    core_ = std::make_shared<CodecJpegCore>();
+    core_ = std::make_unique<CodecJpegCore>();
     bufferId_ = 0;
 }
 
@@ -95,8 +95,8 @@ int32_t CodecJpegService::AllocateJpegInBuffer(CodecImageBuffer& inBuffer, uint3
         CHECK_AND_RETURN_RET_LOG(ret == HDF_SUCCESS, ret, "free bufferhandle fail, error = [%{public}d]", ret);
         return HDF_FAILURE;
     }
-    inBuffer.buffer->SetBufferHandle(bufferHandle, true, [core = core_](BufferHandle* freeBuffer) {
-        int32_t err = core->FreeInBuffer(freeBuffer);
+    inBuffer.buffer->SetBufferHandle(bufferHandle, true, [this](BufferHandle* freeBuffer) {
+        int32_t err = core_->FreeInBuffer(freeBuffer);
         if (err != HDF_SUCCESS) {
             CODEC_LOGE("free bufferhandle fail, error = [%{public}d]", err);
         }
