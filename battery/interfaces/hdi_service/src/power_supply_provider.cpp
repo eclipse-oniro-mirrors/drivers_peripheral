@@ -585,18 +585,19 @@ void PowerSupplyProvider::OverrideFile(const std::string& path, const std::strin
 void PowerSupplyProvider::InitBatteryPath()
 {
     std::string sysLowercaseBatteryPath = "/sys/class/power_supply/battery";
+    std::string sysCapitalBatteryPath = "/sys/class/power_supply/Battery";
 
     if (access(sysLowercaseBatteryPath.c_str(), F_OK) == 0) {
         BATTERY_HILOGI(FEATURE_BATT_INFO, "system battery path is exist");
-        return;
+    } else if (access(sysCapitalBatteryPath.c_str(), F_OK) == 0) {
+        BATTERY_HILOGI(FEATURE_BATT_INFO, "system Battery path is exist");
     } else {
-        std::string sysCapitalBatteryPath = "/sys/class/power_supply/Battery";
-        if (access(sysCapitalBatteryPath.c_str(), F_OK) == 0) {
-            BATTERY_HILOGI(FEATURE_BATT_INFO, "system Battery path is exist");
-            return;
-        }
         InitDefaultSysfs();
     }
+    // The charger limit nodes are described by battery_config.json (charger.current_limit and
+    // charger.voltage_limit) and do not depend on the battery sysfs layout. Returning early above
+    // skipped this call on every product that exposes a real battery sysfs, so both nodes were
+    // never created and every SetChargingLimit failed with ENOENT.
     InitChargerSysfs();
 }
 
@@ -1055,20 +1056,33 @@ int32_t PowerSupplyProvider::SetChargingLimit(const std::vector<ChargingLimit>& 
         return HDF_ERR_INVALID_PARAM;
     }
 
-    std::string limitPath;
-    std::string chargeLimitStr;
+    // Current and voltage limits live in different nodes, so they are collected and written
+    // separately. Picking the node from the LAST entry, as the previous implementation did, put
+    // every current limit into the voltage node and left the current node untouched: the current
+    // limit never reached the driver.
+    std::string currentLimitStr;
+    std::string voltageLimitStr;
     for (const auto& iter : chargerLimitList) {
+        const std::string entry = iter.protocol + " " + std::to_string(iter.value) + "\n";
         if (iter.type == ChargingLimitType::TYPE_CURRENT) {
-            limitPath = currentPath;
+            currentLimitStr += entry;
         } else if (iter.type == ChargingLimitType::TYPE_VOLTAGE) {
-            limitPath = voltagePath;
+            voltageLimitStr += entry;
         }
-        chargeLimitStr = chargeLimitStr + (iter.protocol + " " + std::to_string(iter.value) + "\n");
     }
 
-    int32_t ret = SetConfigByPath(limitPath, chargeLimitStr);
-    if (ret < HDF_SUCCESS) {
-        return ret;
+    int32_t ret = HDF_SUCCESS;
+    if (!currentLimitStr.empty()) {
+        ret = SetConfigByPath(currentPath, currentLimitStr);
+        if (ret < HDF_SUCCESS) {
+            return ret;
+        }
+    }
+    if (!voltageLimitStr.empty()) {
+        ret = SetConfigByPath(voltagePath, voltageLimitStr);
+        if (ret < HDF_SUCCESS) {
+            return ret;
+        }
     }
     BATTERY_HILOGD(FEATURE_BATT_INFO, "Exit");
     return HDF_SUCCESS;
