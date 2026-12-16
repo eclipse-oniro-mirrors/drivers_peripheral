@@ -15,6 +15,7 @@
 
 #include "blockstorage_ddk_service.h"
 
+#include <cinttypes>
 #include <cstdlib>
 #include <algorithm>
 #include <cstdio>
@@ -308,7 +309,7 @@ uint32_t BlockStorageDdkService::ProbeCapabilities(BlockStorageServiceImpl *impl
 
 int32_t BlockStorageDdkService::Open(uint64_t deviceId, int& memMapFd)
 {
-    HDF_LOGI("Open: deviceId=0x%{public}016lX", deviceId);
+    HDF_LOGI("Open: deviceId=0x%{public}016" PRIX64, deviceId);
     memMapFd = -1;
 
     if (!VerifyPermission(PERMISSION_NAME)) {

@@ -15,6 +15,8 @@
 
 #include "network_service_common.h"
 
+#include <cinttypes>
+
 #define HDF_LOG_TAG network_ddk_service
 using namespace OHOS::HDI::Usb::Ddk;
 namespace OHOS {
@@ -228,7 +230,7 @@ static void OnRndisTxComplete(void* context, const AdapterTxResult& result)
 
 int32_t NetworkDdkService::Open(uint64_t deviceId, NetworkDdkDevice& dev, uint32_t& maxFrameSize)
 {
-    HDF_LOGI("Open: deviceId=0x%{public}016lx", deviceId);
+    HDF_LOGI("Open: deviceId=0x%{public}016" PRIx64, deviceId);
 
     if (!VerifyPermission(PERMISSION_NAME)) {
         return NETWORK_DDK_NO_PERM;
