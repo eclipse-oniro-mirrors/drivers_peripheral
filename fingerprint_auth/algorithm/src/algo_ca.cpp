@@ -34,6 +34,7 @@ namespace {
         S_TEST_DEVICE,
         S_DETECT_FINGER,
         S_PROCESS,
+        S_WAIT_FINGER_UP,
         S_ON_RESULT
     };
 
@@ -41,6 +42,7 @@ namespace {
         E_TEST_DEVICE,
         E_DETECT_FINGER,
         E_PROCESS,
+        E_WAIT_FINGER_UP,
         E_ON_RESULT
     };
 
@@ -443,6 +445,39 @@ void AlgoCa::DetectFingerAction(std::shared_ptr<StateMachine::Context> context)
     LOG_INFO("DetectFingerAction end --");
 }
 
+void AlgoCa::WaitFingerUpAction(std::shared_ptr<StateMachine::Context> context)
+{
+    if (executor_ == nullptr) {
+        context->result = RESULT_NEED_INIT;
+        context->event = E_ON_RESULT;
+        return;
+    }
+
+    bool detected = false;
+    ResultCode ret = executor_->DetectFinger(detected);
+    if (ret != RESULT_SUCCESS) {
+        LOG_ERROR("WaitFingerUp: DetectFinger failed, ret=%" LOG_PUBLIC "d", ret);
+        context->result = ret;
+        context->event = E_ON_RESULT;
+        return;
+    }
+    if (!detected) {
+        /* Require two consecutive absent polls to ignore sensor glitches. */
+        context->retryCount++;
+        if (context->retryCount >= 2) {
+            LOG_INFO("WaitFingerUp: finger lifted, ready for next press");
+            context->retryCount = 0;
+            context->event = E_DETECT_FINGER;
+            return;
+        }
+    } else {
+        context->retryCount = 0;
+    }
+    usleep(RETRY_INTERVAL_US);
+    context->event = E_WAIT_FINGER_UP;
+    LOG_INFO("WaitFingerUp: waiting for finger lift, detected=%" LOG_PUBLIC "d", static_cast<int>(detected));
+}
+
 void AlgoCa::HandleProcessResult(std::shared_ptr<StateMachine::Context> context, ResultCode ret,
     const ProcessResult &rsp)
 {
@@ -453,7 +488,12 @@ void AlgoCa::HandleProcessResult(std::shared_ptr<StateMachine::Context> context,
         processFails_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    if (ret == RESULT_ALREADY_ENROLLED || ret == RESULT_ENROLL_PROGRESS || ret == RESULT_FP_INSUFFICIENT ||
+    if (ret == RESULT_FP_SINGLE_AUTH_RESULT && !context->endAfterFirstFail) {
+        /* A qualified frame was compared and failed: wait for a real finger
+         * lift before capturing the next frame, so one hold only consumes
+         * one failure attempt. */
+        context->event = E_WAIT_FINGER_UP;
+    } else if (ret == RESULT_ALREADY_ENROLLED || ret == RESULT_ENROLL_PROGRESS || ret == RESULT_FP_INSUFFICIENT ||
         ret == RESULT_FP_SINGLE_AUTH_RESULT) {
         if (ret == RESULT_FP_SINGLE_AUTH_RESULT && context->endAfterFirstFail) {
             context->event = E_ON_RESULT;
@@ -588,13 +628,19 @@ std::shared_ptr<StateMachine> AlgoCa::CreateSchedulerStateMachine()
 
     auto ok = stateMachine->MakeTransition(S_TEST_DEVICE, E_TEST_DEVICE, S_DETECT_FINGER)
         ->MakeTransition(S_DETECT_FINGER, E_PROCESS, S_PROCESS)
+        ->MakeTransition(S_PROCESS, E_WAIT_FINGER_UP, S_WAIT_FINGER_UP)
+        ->MakeTransition(S_WAIT_FINGER_UP, E_WAIT_FINGER_UP, S_WAIT_FINGER_UP)
+        ->MakeTransition(S_WAIT_FINGER_UP, E_DETECT_FINGER, S_DETECT_FINGER)
         ->MakeTransition({S_TEST_DEVICE, S_DETECT_FINGER, S_PROCESS}, E_DETECT_FINGER, S_DETECT_FINGER)
-        ->MakeTransition({S_TEST_DEVICE, S_DETECT_FINGER, S_PROCESS}, E_ON_RESULT, S_ON_RESULT)
+        ->MakeTransition({S_TEST_DEVICE, S_DETECT_FINGER, S_PROCESS, S_WAIT_FINGER_UP}, E_ON_RESULT, S_ON_RESULT)
         ->MakeOnState(S_TEST_DEVICE, [this](std::shared_ptr<StateMachine::Context> context) {
             CheckDeviceConnect(context);
         })
         ->MakeOnState(S_DETECT_FINGER, [this](std::shared_ptr<StateMachine::Context> context) {
             DetectFingerAction(context);
+        })
+        ->MakeOnState(S_WAIT_FINGER_UP, [this](std::shared_ptr<StateMachine::Context> context) {
+            WaitFingerUpAction(context);
         })
         ->MakeOnState(S_PROCESS, [this](std::shared_ptr<StateMachine::Context> context) {
             ProcessAction(context);
@@ -602,7 +648,7 @@ std::shared_ptr<StateMachine> AlgoCa::CreateSchedulerStateMachine()
         ->MakeOnState(S_ON_RESULT, [this](std::shared_ptr<StateMachine::Context> context) {
             OnResultAction(context);
         })
-        ->MakeCancelTransition({S_TEST_DEVICE, S_DETECT_FINGER, S_PROCESS}, S_ON_RESULT)
+        ->MakeCancelTransition({S_TEST_DEVICE, S_DETECT_FINGER, S_PROCESS, S_WAIT_FINGER_UP}, S_ON_RESULT)
         ->Commit();
     if (!ok) {
         LOG_ERROR("StateMachine commit failed");

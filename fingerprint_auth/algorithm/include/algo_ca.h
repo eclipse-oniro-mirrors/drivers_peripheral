@@ -85,6 +85,7 @@ private:
 
     void CheckDeviceConnect(std::shared_ptr<StateMachine::Context> context);
     void DetectFingerAction(std::shared_ptr<StateMachine::Context> context);
+    void WaitFingerUpAction(std::shared_ptr<StateMachine::Context> context);
     void ProcessAction(std::shared_ptr<StateMachine::Context> context);
     void OnResultAction(std::shared_ptr<StateMachine::Context> context);
     std::shared_ptr<StateMachine> CreateSchedulerStateMachine();
