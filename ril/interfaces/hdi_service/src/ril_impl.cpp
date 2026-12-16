@@ -232,6 +232,31 @@ int32_t RilImpl::SetVonrSwitch(int32_t slotId, int32_t serialId, int32_t status)
     return TaskSchedule(&Telephony::HRilManager::SetVonrSwitch, slotId, serialId, status);
 }
 
+int32_t RilImpl::EnableEmcRescue(int32_t slotId, int32_t serialId, int32_t state)
+{
+    return TaskSchedule(&Telephony::HRilManager::EnableEmcRescue, slotId, serialId, state);
+}
+
+int32_t RilImpl::EnableEmcRescueNetworkSearch(int32_t slotId, int32_t serialId, int32_t state)
+{
+    return TaskSchedule(&Telephony::HRilManager::EnableEmcRescueNetworkSearch, slotId, serialId, state);
+}
+
+int32_t RilImpl::StartEmcRescueService(int32_t slotId, int32_t serialId, int64_t ueId, int32_t state)
+{
+    return TaskSchedule(&Telephony::HRilManager::StartEmcRescueService, slotId, serialId, ueId, state);
+}
+
+int32_t RilImpl::ConfigEmcRescueRsrpReport(int32_t slotId, int32_t serialId, int32_t enable, int32_t chgThresh)
+{
+    return TaskSchedule(&Telephony::HRilManager::ConfigEmcRescueRsrpReport, slotId, serialId, enable, chgThresh);
+}
+
+int32_t RilImpl::SendEmcRescueMessage(int32_t slotId, int32_t serialId, int32_t remoteId, const std::string &message)
+{
+    return TaskSchedule(&Telephony::HRilManager::SendEmcRescueMessage, slotId, serialId, remoteId, message);
+}
+
 // Data
 int32_t RilImpl::ActivatePdpContext(int32_t slotId, int32_t serialId, const DataCallInfo &dataCallInfo)
 {
