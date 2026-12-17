@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef HDI_HDF_BATTERY_BACKEND_H
+#define HDI_HDF_BATTERY_BACKEND_H
+
+#include <condition_variable>
+#include <functional>
+#include <thread>
+#include <vector>
+#include "hdf_battery_data_adapter.h"
+#include "v2_0/types.h"
+
+namespace OHOS::HDI::Battery::Hdf {
+/* Owns transport recovery and callback delivery, never a battery data cache.
+ * Start/Stop belong to one lifecycle thread. GetSnapshot may run concurrently.
+ * The sink must not destroy this backend or call Stop from its worker thread.
+ */
+class HdfBatteryBackend final {
+public:
+    // Return false to retry delivery of the latest snapshot on the next refresh.
+    using Sink = std::function<bool(const BatterySnapshot &)>;
+    explicit HdfBatteryBackend(Sink sink) : sink_(std::move(sink)) {}
+    ~HdfBatteryBackend() { Stop(); }
+    void Start();
+    void Stop();
+    void Refresh();
+    int32_t GetSnapshot(BatterySnapshot &snapshot);
+    int32_t SetChargingLimit(const std::vector<V2_0::ChargingLimit> &limits);
+    static int32_t FieldStatus(const BatterySnapshot &snapshot, uint32_t fields);
+private:
+    using Source = HdfBatteryDataAdapter::Source;
+    int32_t ReadAdapted(BatterySnapshot &snapshot, Source &source);
+    static void Changed(void *context);
+    void Run();
+    HdfBatteryProvider provider_;
+    HdfBatteryDataAdapter adapter_;
+    std::mutex readMutex_;
+    Sink sink_;
+    std::mutex mutex_;
+    std::condition_variable wake_;
+    std::thread worker_;
+    bool stopping_ = false;
+    bool pending_ = true;
+    bool forceDelivery_ = true;
+};
+} // namespace OHOS::HDI::Battery::Hdf
+#endif

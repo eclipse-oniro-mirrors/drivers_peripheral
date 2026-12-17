@@ -18,9 +18,13 @@
 
 #include <iremote_object.h>
 #include <iproxy_broker.h>
+#ifdef BATTERY_USE_HDF_BACKEND
+#include "hdf_battery_backend.h"
+#else
 #include "batteryd_api.h"
 #include "battery_thread.h"
 #include "power_supply_provider.h"
+#endif
 #include "v2_0/ibattery_interface.h"
 
 namespace OHOS {
@@ -30,7 +34,11 @@ namespace V2_0 {
 class BatteryInterfaceImpl : public IBatteryInterface {
 public:
     BatteryInterfaceImpl() = default;
+#ifdef BATTERY_USE_HDF_BACKEND
+    ~BatteryInterfaceImpl() override;
+#else
     virtual ~BatteryInterfaceImpl() = default;
+#endif
     int32_t Init();
     int32_t Register(const sptr<IBatteryCallback>& callback) override;
     int32_t UnRegister() override;
@@ -57,20 +65,39 @@ public:
     
     class BatteryDeathRecipient : public IRemoteObject::DeathRecipient {
     public:
+#ifdef BATTERY_USE_HDF_BACKEND
+        BatteryDeathRecipient(const wptr<BatteryInterfaceImpl>& interfaceImpl, uint64_t generation)
+            : interfaceImpl_(interfaceImpl), generation_(generation) {}
+#else
         explicit BatteryDeathRecipient(
                 const wptr<BatteryInterfaceImpl>& interfaceImpl) : interfaceImpl_(interfaceImpl) {}
+#endif
         virtual ~BatteryDeathRecipient() = default;
         virtual void OnRemoteDied(const wptr<IRemoteObject>& object) override;
     private:
         wptr<BatteryInterfaceImpl> interfaceImpl_;
+#ifdef BATTERY_USE_HDF_BACKEND
+        uint64_t generation_;
+#endif
     };
 private:
     std::mutex mutex_;
+#ifndef BATTERY_USE_HDF_BACKEND
     std::unique_ptr<OHOS::HDI::Battery::V2_0::PowerSupplyProvider> powerSupplyProvider_ = nullptr;
     std::unique_ptr<OHOS::HDI::Battery::V2_0::BatteryThread> loop_ = nullptr;
+#endif
     sptr<IBatteryCallback> batteryCallback_ = nullptr;
+#ifdef BATTERY_USE_HDF_BACKEND
+    int32_t ReadHdfField(uint32_t field, int32_t BatterySnapshot::*member, int32_t& value);
+    bool NotifyHdfSnapshot(const BatterySnapshot& snapshot);
+    void HdfCallbackDied(uint64_t generation);
+    sptr<BatteryDeathRecipient> deathRecipient_;
+    uint64_t callbackGeneration_ = 0;
+    Hdf::HdfBatteryBackend backend_ { [this](const BatterySnapshot& snapshot) { return NotifyHdfSnapshot(snapshot); } };
+#else
     int32_t AddBatteryDeathRecipient(const sptr<IBatteryCallback>& callback);
     int32_t RemoveBatteryDeathRecipient(const sptr<IBatteryCallback>& callback);
+#endif
 };
 } // V2_0
 } // Battery

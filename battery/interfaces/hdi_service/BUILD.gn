@@ -13,19 +13,44 @@
 import("//build/ohos.gni")
 import("../../battery.gni")
 
+battery_protocol_dir = "//drivers/hdf_core/framework/model/battery/include/protocol"
+
+config("battery_hdf_backend_config") {
+  defines = [ "BATTERY_USE_HDF_BACKEND" ]
+  include_dirs = [ battery_protocol_dir ]
+}
+
 ohos_shared_library("libbattery_interface_service_2.0") {
   include_dirs = [
     "include",
     "../include",
     "../../utils/include",
   ]
-  sources = [
-    "../../utils/battery_xcollie.cpp",
-    "src/battery_config.cpp",
-    "src/battery_interface_impl.cpp",
-    "src/battery_thread.cpp",
-    "src/power_supply_provider.cpp",
-  ]
+
+  sources = [ "src/battery_interface_impl.cpp" ]
+
+  if (drivers_peripheral_battery_hdf_backend) {
+    sources += [
+      "src/hdf_battery_backend.cpp",
+      "src/hdf_battery_data_adapter.cpp",
+    ]
+    public_configs = [ ":battery_hdf_backend_config" ]
+  } else {
+    sources += [
+      "../../utils/battery_xcollie.cpp",
+      "src/battery_config.cpp",
+      "src/battery_thread.cpp",
+      "src/power_supply_provider.cpp",
+    ]
+  }
+
+  if (drivers_peripheral_battery_hdf_client ||
+    drivers_peripheral_battery_hdf_backend) {
+    assert(is_standard_system,
+           "The HDF battery framework targets standard systems")
+    sources += [ "src/hdf_battery_provider.cpp" ]
+    include_dirs += [ battery_protocol_dir ]
+  }
 
   defines = []
   if (is_standard_system) {
@@ -41,10 +66,7 @@ ohos_shared_library("libbattery_interface_service_2.0") {
       external_deps += [ "config_policy:configpolicy_util" ]
     }
     if (drivers_peripheral_battery_feature_c_utils) {
-      external_deps += [
-        "c_utils:utils",
-        "bounds_checking_function:libsec_shared",
-      ]
+      external_deps += [ "c_utils:utils" ]
     }
 
     # xcollie has a bug, disable it

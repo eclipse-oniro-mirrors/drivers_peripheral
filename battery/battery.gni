@@ -15,4 +15,6 @@ declare_args() {
   drivers_peripheral_battery_feature_config_policy = true
   drivers_peripheral_battery_feature_c_utils = true
   drivers_peripheral_battery_feature_hicollie = false
+  drivers_peripheral_battery_hdf_client = false
+  drivers_peripheral_battery_hdf_backend = false
 }
