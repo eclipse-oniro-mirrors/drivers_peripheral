@@ -50,7 +50,7 @@
 
 constexpr int32_t WIFI_HAL_CMD_SOCK_PORT = 644;
 constexpr int32_t WIFI_HAL_EVENT_SOCK_PORT = 645;
-constexpr int32_t MAX_VIRTUAL_IFACES = 5;
+constexpr int32_t MAX_VIRTUAL_IFACES = 6;
 constexpr int32_t WIFI_HAL_EVENT_BUFFER_NOT_AVAILABLE = 105;
 constexpr int32_t EVENT_BUF_SIZE = 2048;
 constexpr int32_t POLL_DRIVER_DURATION_US = 100000;
