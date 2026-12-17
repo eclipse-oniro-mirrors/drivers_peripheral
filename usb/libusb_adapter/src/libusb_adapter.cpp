@@ -145,6 +145,25 @@ static int32_t SyncTranferStatusToRet(int32_t status)
     }
 }
 
+static int32_t LibusbErrorToHdfRet(int32_t libusbError)
+{
+    switch (libusbError) {
+        case LIBUSB_ERROR_TIMEOUT:
+            return HDF_ERR_TIMEOUT;
+        case LIBUSB_ERROR_OVERFLOW:
+        case LIBUSB_ERROR_INVALID_PARAM:
+            return HDF_ERR_INVALID_PARAM;
+        case LIBUSB_ERROR_ACCESS:
+            return HDF_ERR_NOPERM;
+        case LIBUSB_ERROR_NO_MEM:
+            return HDF_DEV_ERR_NO_MEMORY;
+        case LIBUSB_ERROR_NOT_SUPPORTED:
+            return HDF_ERR_NOT_SUPPORT;
+        default:
+            return HDF_ERR_IO;
+    }
+}
+
 constexpr int32_t SYNC_TRANFER_MAX_EVENT_FAIL_COUNT = 3;
 constexpr unsigned int SYNC_TRANFER_RETRY_INTERVAL_US = 20000;
 
@@ -1584,11 +1603,6 @@ int32_t LibusbAdapter::SendPipeRequest(const UsbDev &dev, const UsbPipe &pipe, u
     SyncTranfer syncTranfer = {static_cast<int>(length), &actlength, timeout};
     ret = DoSyncPipeTranfer(devHandle, &endpointDes, transferBuffer, syncTranfer);
     if (ret < 0) {
-        if (ret != LIBUSB_ERROR_OVERFLOW) {
-            ret = HDF_FAILURE;
-        } else {
-            ret = HDF_ERR_INVALID_PARAM;
-        }
         int32_t apiVersion = 0;
         GetApiVersion(apiVersion);
         HDF_LOGI("%{public}s: apiVersion %{public}d", __func__, apiVersion);
@@ -1596,6 +1610,8 @@ int32_t LibusbAdapter::SendPipeRequest(const UsbDev &dev, const UsbPipe &pipe, u
             HDF_LOGI("%{public}s: The version number is smaller than 20 apiVersion %{public}d",
                 __func__, apiVersion);
             ret = HDF_SUCCESS;
+        } else {
+            ret = LibusbErrorToHdfRet(ret);
         }
     }
     transferedLength = static_cast<uint32_t>(actlength);
@@ -1996,7 +2012,7 @@ int32_t LibusbAdapter::DoSyncPipeTranfer(libusb_device_handle *devHandle, libusb
     libusb_transfer *transfer = libusb_alloc_transfer(0);
     if (transfer == nullptr) {
         HDF_LOGE("%{public}s: alloc transfer failed", __func__);
-        return HDF_FAILURE;
+        return LIBUSB_ERROR_NO_MEM;
     }
     int completed = 0;
     uint32_t epType = endpointDes->bmAttributes & LIBUSB_TRANSFER_TYPE_INTERRUPT;
@@ -2009,7 +2025,7 @@ int32_t LibusbAdapter::DoSyncPipeTranfer(libusb_device_handle *devHandle, libusb
     } else {
         HDF_LOGW("%{public}s: unsupported endpoint type %{public}u", __func__, epType);
         libusb_free_transfer(transfer);
-        return HDF_ERR_INVALID_PARAM;
+        return LIBUSB_ERROR_INVALID_PARAM;
     }
     int32_t ret = SubmitTranferByHandle(devHandle, transfer);
     int32_t transferred = 0;
@@ -2024,12 +2040,11 @@ int32_t LibusbAdapter::DoSyncPipeTranfer(libusb_device_handle *devHandle, libusb
     }
     libusb_free_transfer(transfer);
     *(syncTranfer.transferred) = transferred;
-    if (ret < 0 && transferred <= 0) {
-        HDF_LOGE("%{public}s: DoSyncPipeTranfer failed:%{public}d ret:%{public}d, error:%{public}s",
-            __func__, transferred, ret, libusb_strerror(ret));
-        return HDF_FAILURE;
+    if (ret != LIBUSB_SUCCESS) {
+        HDF_LOGE("%{public}s: DoSyncPipeTranfer failed:%{public}d ret:%{public}d", __func__, transferred, ret);
+    } else {
+        HDF_LOGD("%{public}s: leave DoSyncPipeTranfer success:%{public}d", __func__, transferred);
     }
-    HDF_LOGD("%{public}s: leave DoSyncPipeTranfer success:%{public}d", __func__, transferred);
     return ret;
 }
 
@@ -2056,8 +2071,15 @@ int32_t LibusbAdapter::GetDeviceMemMapFd(const UsbDev &dev, int &fd)
 
     ret = open(path, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
     if (ret < 0) {
-        HDF_LOGE("%{public}s: open error: ret=%{public}d", __func__, ret);
-        return HDF_FAILURE;
+        int32_t openErrno = errno;
+        HDF_LOGE("%{public}s: open error: ret=%{public}d, errno=%{public}d", __func__, ret, openErrno);
+        if (openErrno == EACCES || openErrno == EPERM) {
+            return HDF_ERR_NOPERM;
+        }
+        if (openErrno == EMFILE || openErrno == ENFILE || openErrno == ENOMEM) {
+            return HDF_DEV_ERR_NO_MEMORY;
+        }
+        return HDF_ERR_IO;
     }
     fdsan_exchange_owner_tag(ret, 0, fdsan_create_owner_tag(FDSAN_OWNER_TYPE_FILE, LOG_DOMAIN));
     fd = ret;
