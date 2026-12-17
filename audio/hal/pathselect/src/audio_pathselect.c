@@ -234,16 +234,88 @@ static const char *AudioPathSelGetUseCase(enum AudioCategory type)
     }
     return usecaseType[type];
 }
+static int32_t SetPathSwitchItem(struct PathDeviceSwitch *switchItem, const char *devKey, cJSON *swVal,
+    int32_t value)
+{
+    int32_t ret;
+
+    (void)memset_s(switchItem->deviceSwitch, PATHPLAN_LEN, 0, PATHPLAN_LEN);
+    ret = strncpy_s(switchItem->deviceSwitch, PATHPLAN_LEN, devKey, strlen(devKey) + 1);
 #ifdef AUDIO_HAL_P7885
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("strcpy_s failed!");
+        return HDF_FAILURE;
+    }
+    ret = InitDeviceSwitchValue(&switchItem->value, swVal, value);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("InitDeviceSwitchValue failed!");
+        return HDF_FAILURE;
+    }
+#else
+    if (ret != 0) {
+        AUDIO_FUNC_LOGE("strcpy_s failed!");
+        return HDF_FAILURE;
+    }
+    if (swVal->valueint > AUDIO_DEV_ON) {
+        switchItem->value = swVal->valueint;
+    } else {
+        switchItem->value = value;
+    }
+#endif
+    return HDF_SUCCESS;
+}
+
+#ifdef AUDIO_HAL_P7885
+static int32_t SetPathDefaultSwitchItem(struct PathDeviceSwitch *switchItem, const char *devKey,
+    cJSON *swVal, int32_t maxLen)
+{
+    char valueBuf[ADM_VALUE_SIZE] = {0};
+    const char *valueStr = swVal->valuestring;
+    int32_t len;
+    int32_t ret;
+
+    if (valueStr == NULL) {
+        if (snprintf_s(valueBuf, ADM_VALUE_SIZE, ADM_VALUE_SIZE - 1, "%d", swVal->valueint) < 0) {
+            AUDIO_FUNC_LOGE("snprintf_s value failed!");
+            return HDF_FAILURE;
+        }
+        valueStr = valueBuf;
+    }
+    (void)memset_s(switchItem->deviceSwitch, PATHPLAN_LEN, 0, PATHPLAN_LEN);
+    ret = strncpy_s(switchItem->deviceSwitch, maxLen, devKey, strlen(devKey) + 1);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("strcpy_s failed!");
+        return HDF_FAILURE;
+    }
+    if (switchItem->value != NULL) {
+        OsalMemFree(switchItem->value);
+        switchItem->value = NULL;
+    }
+    len = strlen(valueStr) + 1;
+    switchItem->value = (char *)OsalMemCalloc(len);
+    if (switchItem->value == NULL) {
+        AUDIO_FUNC_LOGE("OsalMemCalloc failed!");
+        return HDF_FAILURE;
+    }
+    ret = strncpy_s(switchItem->value, len, valueStr, len - 1);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("strncpy_s failed!");
+        OsalMemFree(switchItem->value);
+        switchItem->value = NULL;
+        return HDF_FAILURE;
+    }
+    return HDF_SUCCESS;
+}
+
 static int32_t SetRenderPathDefaultValue(cJSON *renderSwObj, struct AudioHwRenderParam *renderParam)
 {
+    int32_t renderDevNum;
+    int32_t ret;
+
     if (renderSwObj == NULL || renderParam == NULL) {
         AUDIO_FUNC_LOGE("param Is NULL");
         return HDF_ERR_INVALID_PARAM;
     }
-    char *devKey = NULL;
-    int32_t renderDevNum;
-
     renderDevNum = renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceNum;
     int32_t renderPathNum = cJSON_GetArraySize(renderSwObj);
     if (renderPathNum < 0 || renderPathNum > HDF_PATH_NUM_MAX) {
@@ -254,38 +326,15 @@ static int32_t SetRenderPathDefaultValue(cJSON *renderSwObj, struct AudioHwRende
         cJSON *tmpValue = cJSON_GetArrayItem(renderSwObj, i);
         cJSON *renderSwName = tmpValue->child;
         cJSON *renderSwVal = renderSwName->next;
-        if (renderSwVal == NULL || renderSwName->valuestring == NULL || renderSwVal->valuestring == NULL) {
+        if (renderSwVal == NULL || renderSwName == NULL || renderSwName->valuestring == NULL) {
             AUDIO_FUNC_LOGE("renderSwName or valuestring is null!");
             return HDF_FAILURE;
         }
-        devKey = renderSwName->valuestring;
-        (void)memset_s(renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[renderDevNum].deviceSwitch,
-            PATHPLAN_LEN, 0, PATHPLAN_LEN);
-        int32_t ret =
-            strncpy_s(renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[renderDevNum].deviceSwitch,
-                PATHPLAN_COUNT, devKey, strlen(devKey) + 1);
-        if (ret < 0) {
-            AUDIO_FUNC_LOGE("strcpy_s failed!");
-            return HDF_FAILURE;
-        }
-
-        char **pValue = &renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[renderDevNum].value;
-        if (*pValue != NULL) {
-            OsalMemFree(*pValue);
-            *pValue = NULL;
-        }
-        int32_t len = strlen(renderSwVal->valuestring) + 1;
-        *pValue = (char *)OsalMemCalloc(len);
-        if (*pValue == NULL) {
-            AUDIO_FUNC_LOGE("OsalMemCalloc failed!");
-            return HDF_FAILURE;
-        }
-        ret = strncpy_s(*pValue, len, renderSwVal->valuestring, len - 1);
-        if (ret < 0) {
-            AUDIO_FUNC_LOGE("strncpy_s failed!");
-            OsalMemFree(*pValue);
-            *pValue = NULL;
-            return HDF_FAILURE;
+        ret = SetPathDefaultSwitchItem(
+            &renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[renderDevNum],
+            renderSwName->valuestring, renderSwVal, PATHPLAN_COUNT);
+        if (ret != HDF_SUCCESS) {
+            return ret;
         }
         renderDevNum++;
     }
@@ -342,8 +391,6 @@ static int32_t SetCapturePathDefaultValue(cJSON *captureSwObj, struct AudioHwCap
         AUDIO_FUNC_LOGE("param Is NULL");
         return HDF_ERR_INVALID_PARAM;
     }
-    char *devKey = NULL;
-
     int32_t devNum = captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceNum;
     int32_t pathNum = cJSON_GetArraySize(captureSwObj);
     if (pathNum < 0 || pathNum > HDF_PATH_NUM_MAX) {
@@ -354,49 +401,30 @@ static int32_t SetCapturePathDefaultValue(cJSON *captureSwObj, struct AudioHwCap
         cJSON *tmpValue = cJSON_GetArrayItem(captureSwObj, i);
         cJSON *captureSwName = tmpValue->child;
         cJSON *captureSwVal = captureSwName->next;
+        struct PathDeviceSwitch *switchItem =
+            &captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum];
 #ifdef AUDIO_HAL_P7885
-        if (captureSwVal == NULL || captureSwVal->valuestring == NULL ||
-            captureSwName == NULL || captureSwName->valuestring == NULL) {
+        if (captureSwVal == NULL || captureSwName == NULL || captureSwName->valuestring == NULL) {
             AUDIO_FUNC_LOGE("captureSwName or valuestring is null!");
             return HDF_FAILURE;
+        }
+        int32_t ret = SetPathDefaultSwitchItem(switchItem, captureSwName->valuestring, captureSwVal, PATHPLAN_LEN);
+        if (ret != HDF_SUCCESS) {
+            return ret;
         }
 #else
         if (captureSwName == NULL || captureSwName->valuestring == NULL) {
             AUDIO_FUNC_LOGE("captureSwName->valuestring is null!");
             return HDF_FAILURE;
         }
-#endif
-        devKey = captureSwName->valuestring;
-        (void)memset_s(captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-            PATHPLAN_LEN, 0, PATHPLAN_LEN);
-        int32_t ret =
-            strncpy_s(captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-                PATHPLAN_LEN, devKey, strlen(devKey) + 1);
+        char *devKey = captureSwName->valuestring;
+        (void)memset_s(switchItem->deviceSwitch, PATHPLAN_LEN, 0, PATHPLAN_LEN);
+        int32_t ret = strncpy_s(switchItem->deviceSwitch, PATHPLAN_LEN, devKey, strlen(devKey) + 1);
         if (ret < 0) {
             AUDIO_FUNC_LOGE("strcpy_s failed!");
             return HDF_FAILURE;
         }
-#ifdef AUDIO_HAL_P7885
-        char **pValue = &captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value;
-        if (*pValue != NULL) {
-            OsalMemFree(*pValue);
-            *pValue = NULL;
-        }
-        int32_t len = strlen(captureSwVal->valuestring) + 1;
-        *pValue = (char *)OsalMemCalloc(len);
-        if (*pValue == NULL) {
-            AUDIO_FUNC_LOGE("OsalMemCalloc failed!");
-            return HDF_FAILURE;
-        }
-        ret = strncpy_s(*pValue, len, captureSwVal->valuestring, len - 1);
-        if (ret < 0) {
-            AUDIO_FUNC_LOGE("strncpy_s failed!");
-            OsalMemFree(*pValue);
-            *pValue = NULL;
-            return HDF_FAILURE;
-        }
-#else
-        captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value = captureSwVal->valueint;
+        switchItem->value = captureSwVal->valueint;
 #endif
         devNum++;
     }
@@ -432,42 +460,16 @@ static int32_t SetRenderPathValue(
             }
             cJSON *swName = tmpValue->child;
             cJSON *swVal = swName->next;
-	
             if (swName->valuestring == NULL) {
                 AUDIO_FUNC_LOGE("ValueString is null!");
                 return HDF_FAILURE;
             }
-
-            char *devKey = swName->valuestring;
-            (void)memset_s(renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-                PATHPLAN_LEN, 0, PATHPLAN_LEN);
-            int32_t ret =
-                strncpy_s(renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-                    PATHPLAN_LEN, devKey, strlen(devKey) + 1);
-#ifdef AUDIO_HAL_P7885
-            if (ret < 0) {
-                AUDIO_FUNC_LOGE("strcpy_s failed!");
-                return HDF_FAILURE;
+            struct PathDeviceSwitch *switchItem =
+                &renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum];
+            int32_t ret = SetPathSwitchItem(switchItem, swName->valuestring, swVal, value);
+            if (ret != HDF_SUCCESS) {
+                return ret;
             }
-
-            char **switchsValue = &renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value;
-            ret = InitDeviceSwitchValue(switchsValue, swVal, value);
-            if (ret < 0) {
-                AUDIO_FUNC_LOGE("InitDeviceSwitchValue failed!");
-                return HDF_FAILURE;
-            }
-#else
-            if (ret != 0) {
-                AUDIO_FUNC_LOGE("strcpy_s failed!");
-                return HDF_FAILURE;
-            }
-            if (swVal->valueint > AUDIO_DEV_ON) {
-                /* alsa Adaptation */
-                renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value = swVal->valueint;
-            } else {
-                renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value = value;
-            }
-#endif
             devNum++;
         }
         renderParam->renderMode.hwInfo.pathSelect.deviceInfo.deviceNum = devNum;
@@ -541,6 +543,60 @@ static int32_t SetMatchRenderOtherDevicePath(
     return HDF_SUCCESS;
 }
 
+static int32_t AudioRenderParseSpeakerDevice(uint32_t tpins, struct AudioHwRenderParam *renderParam, cJSON *cJsonObj)
+{
+    int32_t ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, SPEAKER, AUDIO_DEV_ON);
+#ifndef ALSA_LIB_MODE
+    if (SetMatchRenderDevicePath(PIN_OUT_HEADSET, renderParam, cJsonObj, HEADPHONES, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+#endif
+#ifdef AUDIO_HAL_P7885
+    if (SetMatchRenderDevicePath(PIN_OUT_EARPIECE, renderParam, cJsonObj, EARPIECE, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+#endif
+    return ret;
+}
+
+static int32_t AudioRenderParseHeadphoneDevice(
+    uint32_t tpins, struct AudioHwRenderParam *renderParam, cJSON *cJsonObj)
+{
+    int32_t ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, HEADPHONES, AUDIO_DEV_ON);
+#ifndef ALSA_LIB_MODE
+    if (SetMatchRenderDevicePath(PIN_OUT_SPEAKER, renderParam, cJsonObj, SPEAKER, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+#endif
+#ifdef AUDIO_HAL_P7885
+    if (SetMatchRenderDevicePath(PIN_OUT_EARPIECE, renderParam, cJsonObj, EARPIECE, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+#endif
+    return ret;
+}
+
+static int32_t AudioRenderParseEarpieceDevice(
+    uint32_t tpins, struct AudioHwRenderParam *renderParam, cJSON *cJsonObj)
+{
+    int32_t ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, EARPIECE, AUDIO_DEV_ON);
+#ifdef AUDIO_HAL_P7885
+    if (SetMatchRenderDevicePath(PIN_OUT_SPEAKER, renderParam, cJsonObj, SPEAKER, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+    if (SetMatchRenderDevicePath(PIN_OUT_HEADSET, renderParam, cJsonObj, HEADPHONES, AUDIO_DEV_OFF) !=
+        HDF_SUCCESS) {
+        ret = HDF_FAILURE;
+    }
+#endif
+    return ret;
+}
+
 static int32_t AudioRenderParseDevice(struct AudioHwRenderParam *renderParam, cJSON *cJsonObj)
 {
     int32_t ret;
@@ -549,59 +605,37 @@ static int32_t AudioRenderParseDevice(struct AudioHwRenderParam *renderParam, cJ
         return HDF_ERR_INVALID_PARAM;
     }
     uint32_t pins = renderParam->renderMode.hwInfo.deviceDescript.pins;
-
     uint32_t tpins = pins & OUTPUT_MASK;
+
     if ((pins >> OUTPUT_OFFSET) != 0) {
         AUDIO_FUNC_LOGE("pins: %{public}x, %{public}x error!", pins, (pins >> OUTPUT_OFFSET));
         return HDF_FAILURE;
     }
-
     if (strcasecmp(cJsonObj->string, MIC) == 0 || strcasecmp(cJsonObj->string, HS_MIC) == 0 ||
         strcasecmp(cJsonObj->string, BLUETOOTH_SCO_HEADSET) == 0) {
         return HDF_SUCCESS;
     }
-
     switch (tpins) {
         case PIN_NONE:
-            /* pins = 0, parse default value */
             ret = SetMatchRenderDefaultDevicePath(renderParam, cJsonObj);
             break;
         case PIN_OUT_SPEAKER:
         case PIN_OUT_BLUETOOTH_A2DP:
-            /* 1.open speaker */
-            ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, SPEAKER, AUDIO_DEV_ON);
-#ifndef ALSA_LIB_MODE
-            /* 2.close headphones */
-            if (SetMatchRenderDevicePath(PIN_OUT_HEADSET, renderParam, cJsonObj, HEADPHONES, AUDIO_DEV_OFF) !=
-                HDF_SUCCESS) {
-                ret = HDF_FAILURE;
-            }
-#endif
+            ret = AudioRenderParseSpeakerDevice(tpins, renderParam, cJsonObj);
             break;
         case PIN_OUT_HEADSET:
-            /* 1、open headphone */
-            ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, HEADPHONES, AUDIO_DEV_ON);
-#ifndef ALSA_LIB_MODE
-            /* 2、close speaker */
-            if (SetMatchRenderDevicePath(PIN_OUT_SPEAKER, renderParam, cJsonObj, SPEAKER, AUDIO_DEV_OFF) !=
-                HDF_SUCCESS) {
-                ret = HDF_FAILURE;
-            }
-#endif
+            ret = AudioRenderParseHeadphoneDevice(tpins, renderParam, cJsonObj);
             break;
         case PIN_OUT_EARPIECE:
-            /* 1、open earpiece */
-            ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, EARPIECE, AUDIO_DEV_ON);
+            ret = AudioRenderParseEarpieceDevice(tpins, renderParam, cJsonObj);
             break;
         case PIN_OUT_BLUETOOTH_SCO:
-            /* 1、open bluetooth */
             ret = SetMatchRenderDevicePath(tpins, renderParam, cJsonObj, BLUETOOTH_SCO, AUDIO_DEV_ON);
             break;
         default:
             ret = SetMatchRenderOtherDevicePath(tpins, renderParam, cJsonObj, AUDIO_DEV_ON);
             break;
     }
-
     return ret;
 }
 
@@ -692,36 +726,16 @@ static int32_t SetCapturePathValue(
             }
             cJSON *swName = captureTmpValue->child;
             cJSON *swVal = swName->next;
-			
             if (swName->valuestring == NULL) {
                 AUDIO_FUNC_LOGE("ValueString is null!");
                 return HDF_FAILURE;
             }
-
-            (void)memset_s(captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-                PATHPLAN_LEN, 0, PATHPLAN_LEN);
-            int32_t ret =
-                strncpy_s(captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].deviceSwitch,
-                    PATHPLAN_LEN, swName->valuestring, strlen(swName->valuestring) + 1);
-            if (ret < 0) {
-                AUDIO_FUNC_LOGE("strcpy_s failed!");
-                return HDF_FAILURE;
+            struct PathDeviceSwitch *switchItem =
+                &captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum];
+            int32_t ret = SetPathSwitchItem(switchItem, swName->valuestring, swVal, value);
+            if (ret != HDF_SUCCESS) {
+                return ret;
             }
-#ifdef AUDIO_HAL_P7885
-            char **switchsValue = &captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value;
-            ret = InitDeviceSwitchValue(switchsValue, swVal, value);
-            if (ret < 0) {
-                AUDIO_FUNC_LOGE("InitDeviceSwitchValue failed!");
-                return HDF_FAILURE;
-            }
-#else
-            if (swVal->valueint > AUDIO_DEV_ON) {
-                /* alsa Adaptation */
-                captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value = swVal->valueint;
-            } else {
-                captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[devNum].value = value;
-            }
-#endif
             devNum++;
         }
         captureParam->captureMode.hwInfo.pathSelect.deviceInfo.deviceNum = devNum;
@@ -972,6 +986,9 @@ int32_t AudioPathSelAnalysisJson(const AudioHandle adapterParam, enum AudioAdapt
                 strcasecmp(captureParam->captureMode.hwInfo.adapterName, HDMI) == 0) {
                 return HDF_SUCCESS;
             }
+#ifdef AUDIO_HAL_P7885
+            FreeAllDeviceSwitchsValue(&captureParam->captureMode.hwInfo.pathSelect.deviceInfo);
+#endif
             return (AudioPathSelGetPlanCapture(captureParam));
         /* Scene is supported */
         case CHECKSCENE_PATH_SELECT:

@@ -23,6 +23,7 @@
 #include "hdf_io_service_if.h"
 #include "osal_mem.h"
 #include "securec.h"
+#include <stdlib.h>
 
 #define HDF_LOG_TAG HDF_AUDIO_HAL_LIB
 #define AUDIO_SBUF_EXTEND 64
@@ -439,8 +440,12 @@ int32_t AudioCtlRenderSceneSelectSBuf(struct HdfSBuf *sBuf, const struct AudioHw
     elemValue.id.iface = AUDIODRV_CTL_ELEM_IFACE_MIXER;
     elemValue.id.itemName =
         handleData->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].deviceSwitch;
+#ifdef AUDIO_HAL_P7885
     elemValue.value[0] =
-        handleData->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value;
+        (int32_t)atoi(handleData->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value);
+#else
+    elemValue.value[0] = handleData->renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value;
+#endif
 
     return AudioSetElemValue(sBuf, &elemValue, true);
 }

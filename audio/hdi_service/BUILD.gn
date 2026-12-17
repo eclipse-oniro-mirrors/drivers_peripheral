@@ -27,5 +27,12 @@ group("idl_audio") {
       "supportlibs:audio_capture_adapter",
       "supportlibs:audio_render_adapter",
     ]
+    if (drivers_peripheral_audio_feature_user_adm && !defined(ohos_lite)) {
+      # uadm adapters link against the core library, install it as well.
+      deps += [ "supportlibs:audio_uadm_core" ]
+
+      # audio_card_detect_service module loaded by uhdf device_info.hcs.
+      deps += [ "supportlibs:hdi_audio_card_detect" ]
+    }
   }
 }
