@@ -22,8 +22,6 @@ ohos_unittest("scsi_ddk_service_test") {
   include_dirs = [
     "./../../../ddk_service/scsi_service/include",
     "./../../../ddk_service/common/include",
-    "./../../../ddk/host/include",
-    "./../../../hdf_usb/include",
     "./../../../utils/include",
   ]
 
