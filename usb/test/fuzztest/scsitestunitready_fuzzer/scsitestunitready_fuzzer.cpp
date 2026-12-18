@@ -44,14 +44,8 @@ bool ScsiTestUnitReadyFuzzTest(const uint8_t *data, size_t size)
         HDF_LOGE("%{public}s: get ddk failed", __func__);
         return false;
     }
-    int32_t ret = scsiPeripheralDdk->Init();
-    if (ret != HDF_SUCCESS) {
-        HDF_LOGE("%{public}s: init failed, ret = %{public}d", __func__, ret);
-        return false;
-    }
-
-    ScsiPeripheralDevice device;
-    ret = ScsiFuzzTestHostModeInit(scsiPeripheralDdk, device);
+    uint64_t deviceId = 0;
+    int32_t ret = ScsiFuzzTestHostModeInit(scsiPeripheralDdk, deviceId);
     if (ret != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: scsi peripheral open device failed, ret = %{public}d", __func__, ret);
         return false;
@@ -59,9 +53,9 @@ bool ScsiTestUnitReadyFuzzTest(const uint8_t *data, size_t size)
     ScsiPeripheralTestUnitReadyRequest request = {};
     ConstructParamsFromData(request, data, size);
     ScsiPeripheralResponse response;
-    ret = scsiPeripheralDdk->TestUnitReady(device, request, response);
+    ret = scsiPeripheralDdk->TestUnitReady(deviceId, SCSI_FUZZ_INTERFACE_INDEX, request, response);
 
-    ret = scsiPeripheralDdk->Close(device);
+    ret = scsiPeripheralDdk->Close(deviceId, SCSI_FUZZ_INTERFACE_INDEX);
     if (ret != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: close device failed", __func__);
         scsiPeripheralDdk->Release();
