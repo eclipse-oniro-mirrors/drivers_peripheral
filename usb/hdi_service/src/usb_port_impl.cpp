@@ -159,23 +159,25 @@ void UsbPortImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &obj
         // Hold a self reference so this object cannot be freed before the callback returns
         self = sptr<IRemoteObject::DeathRecipient>(
             static_cast<UsbDeathRecipient *>(UsbPortImpl::subscribers_[i].deathRecipient));
+        UsbPortImpl::subscribers_[i].subscriber = nullptr;
+        subscribers_[i].remote = nullptr;
+        subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].impl = nullptr;
+        HDF_LOGI("%{public}s: remote died, unbind port subscriber, index: %{public}d.", __func__, i);
     }
-    // Remove the listener from the global list BEFORE clearing the slot fields so a
-    // concurrent DdkListenerMgrNotifyAll can no longer reach this listener through a
-    // null callBack or a stale priv (same ordering requirement as Unbind). Remove
-    // waits for any in-flight notify callback to finish before unlinking the node.
+    // usbPnpListener.callBack/priv must stay valid while the listener is still linked in
+    // the global list (same ordering requirement as Unbind): DdkListenerMgrNotifyAll
+    // invokes listener->callBack(listener->priv, ...) under listMutex, and with the
+    // subscriber field already cleared such callbacks bail out via the null check.
+    // DdkListenerMgrRemove waits for in-flight notify callbacks and unlinks the node,
+    // so only after it returns is it safe to clear callBack/priv.
     if (DdkListenerMgrRemove(&UsbPortImpl::subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listener failed", __func__);
     }
     {
         std::unique_lock<std::shared_mutex> lock(UsbPortImpl::subscribersMutex_);
-        UsbPortImpl::subscribers_[i].subscriber = nullptr;
-        subscribers_[i].remote = nullptr;
-        subscribers_[i].deathRecipient = nullptr;
-        subscribers_[i].impl = nullptr;
-        subscribers_[i].usbPnpListener.callBack = nullptr;
-        subscribers_[i].usbPnpListener.priv = nullptr;
-        HDF_LOGI("%{public}s: remote died, unbind port subscriber, index: %{public}d.", __func__, i);
+        UsbPortImpl::subscribers_[i].usbPnpListener.callBack = nullptr;
+        UsbPortImpl::subscribers_[i].usbPnpListener.priv = nullptr;
     }
 }
 
@@ -361,29 +363,29 @@ int32_t UsbPortImpl::UnbindUsbdPortSubscriber(const sptr<IUsbdSubscriber> &subsc
             HDF_LOGE("%{public}s:RemoveUsbDeathRecipient failed", __func__);
             return HDF_FAILURE;
         }
-        HDF_LOGI("%{public}s: unbind port subscriber, index: %{public}d.", __func__, i);
-    }
-    // Remove the listener from the global list BEFORE clearing the slot fields.
-    // DdkListenerMgrNotifyAll iterates the listener list under listMutex and invokes
-    // listener->callBack(listener->priv, ...) while still holding it, and
-    // DdkListenerMgrRemove acquires the same mutex, so once Remove returns no notify
-    // thread can reach this listener or run an in-flight callback against it. Clearing
-    // callBack/priv while the listener is still linked would let a concurrent notify
-    // thread call a null function pointer and crash.
-    int32_t removeRet = DdkListenerMgrRemove(&subscribers_[i].usbPnpListener);
-    if (removeRet != HDF_SUCCESS) {
-        HDF_LOGE("%{public}s: remove listener failed", __func__);
-    }
-    {
-        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
         subscribers_[i].subscriber = nullptr;
         subscribers_[i].remote = nullptr;
         subscribers_[i].deathRecipient = nullptr;
         subscribers_[i].impl = nullptr;
+        HDF_LOGI("%{public}s: unbind port subscriber, index: %{public}d.", __func__, i);
+    }
+    // usbPnpListener.callBack/priv must stay valid while the listener is still linked in
+    // the global list: DdkListenerMgrNotifyAll invokes listener->callBack(listener->priv,
+    // ...) under listMutex, so clearing them before removal would crash a concurrent
+    // notify thread. With subscriber already cleared, such callbacks bail out via the
+    // null check in UsbdPnpLoaderEventReceived. DdkListenerMgrRemove waits for in-flight
+    // notify callbacks and unlinks the node, so only after it returns is it safe to
+    // clear callBack/priv.
+    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+        HDF_LOGE("%{public}s: remove listener failed", __func__);
+        return HDF_FAILURE;
+    }
+    {
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
         subscribers_[i].usbPnpListener.callBack = nullptr;
         subscribers_[i].usbPnpListener.priv = nullptr;
     }
-    return removeRet == HDF_SUCCESS ? HDF_SUCCESS : HDF_FAILURE;
+    return HDF_SUCCESS;
 }
 
 void UsbPortImpl::ParsePortPath()
