@@ -155,7 +155,7 @@ int32_t TestZEncoder::AllocOutputBuffers()
         CODEC_LOGI("enbale output buffer bind byuse");
         static constexpr uint32_t outputBufferCnt = 5;
         uint32_t bufferSize = mOpt.w * mOpt.h * 3 / 2;
-        for (int32_t index = 0; index < outputBufferCnt; ++index) {
+        for (uint32_t index = 0; index < outputBufferCnt; ++index) {
             ZBufferId id;
             sptr<ParcelableBuffer> buf = OHOS::HDI::Codec::Zcodec::TestCreateStreamBuffer(bufferSize);
             if (buf == nullptr) {
@@ -305,7 +305,7 @@ uint32_t TestZEncoder::ReadOneFrameYUV420P(std::ifstream& src, sptr<SurfaceBuffe
     constexpr int32_t SAMPLE_RATIO = 2;
     char* start = dst;
     // copy Y
-    for (uint32_t i = 0; i < h; i++) {
+    for (int32_t i = 0; i < h; i++) {
         src.read(dst, w);
         if (IsEos(src, w)) {
             CODEC_LOGI("no more data");
@@ -314,7 +314,7 @@ uint32_t TestZEncoder::ReadOneFrameYUV420P(std::ifstream& src, sptr<SurfaceBuffe
         dst += stride;
     }
     // copy U
-    for (uint32_t i = 0; i < h / SAMPLE_RATIO; i++) {
+    for (int32_t i = 0; i < h / SAMPLE_RATIO; i++) {
         src.read(dst, w / SAMPLE_RATIO);
         if (IsEos(src, w / SAMPLE_RATIO)) {
             CODEC_LOGI("no more data");
@@ -323,7 +323,7 @@ uint32_t TestZEncoder::ReadOneFrameYUV420P(std::ifstream& src, sptr<SurfaceBuffe
         dst += stride / SAMPLE_RATIO;
     }
     // copy V
-    for (uint32_t i = 0; i < h / SAMPLE_RATIO; i++) {
+    for (int32_t i = 0; i < h / SAMPLE_RATIO; i++) {
         src.read(dst, w / SAMPLE_RATIO);
         if (IsEos(src, w / SAMPLE_RATIO)) {
             CODEC_LOGI("no more data");
@@ -343,7 +343,7 @@ uint32_t TestZEncoder::ReadOneFrameYUV420SP(std::ifstream& src, sptr<SurfaceBuff
     constexpr int32_t SAMPLE_RATIO = 2;
     char* start = dst;
     // copy Y
-    for (uint32_t i = 0; i < h; i++) {
+    for (int32_t i = 0; i < h; i++) {
         src.read(dst, w * bytesPerPixel);
         if (IsEos(src, w * bytesPerPixel)) {
             CODEC_LOGI("no more data");
@@ -352,7 +352,7 @@ uint32_t TestZEncoder::ReadOneFrameYUV420SP(std::ifstream& src, sptr<SurfaceBuff
         dst += stride;
     }
     // copy UV
-    for (uint32_t i = 0; i < h / SAMPLE_RATIO; i++) {
+    for (int32_t i = 0; i < h / SAMPLE_RATIO; i++) {
         src.read(dst, w * bytesPerPixel);
         if (IsEos(src, w * bytesPerPixel)) {
             CODEC_LOGI("no more data");
@@ -372,7 +372,7 @@ uint32_t TestZEncoder::ReadOneFrameRGBA(std::ifstream& src, sptr<SurfaceBuffer>&
 
     constexpr int32_t BYTES_PER_PIXEL_RBGA = 4;
     char* start = dst;
-    for (uint32_t i = 0; i < h; i++) {
+    for (int32_t i = 0; i < h; i++) {
         src.read(dst, w * BYTES_PER_PIXEL_RBGA);
         if (IsEos(src, w * BYTES_PER_PIXEL_RBGA)) {
             CODEC_LOGI("no more data");
