@@ -14,6 +14,7 @@
 #include "uvc_node.h"
 #include <unistd.h>
 #include "metadata_controller.h"
+#include "buffer_manager.h"
 #include "camera_dump.h"
 
 namespace OHOS::Camera {
@@ -97,18 +98,36 @@ RetCode UvcNode::Flush(const int32_t streamId)
 
 RetCode UvcNode::Start(const int32_t streamId)
 {
+    CHECK_IF_PTR_NULL_RETURN_VALUE(deviceManager_, RC_ERROR);
+    CHECK_IF_PTR_NULL_RETURN_VALUE(sensorController_, RC_ERROR);
     RetCode rc = RC_OK;
     std::vector<std::shared_ptr<IPort>> outPorts = GetOutPorts();
+    CameraId cameraId = ConvertCameraId(cameraId_);
+    uint32_t preferredFormat = deviceManager_->GetPreferredFormat(cameraId);
     for (const auto& it : outPorts) {
         DeviceFormat format;
-        format.fmtdesc.pixelformat = V4L2_PIX_FMT_YUYV;
+        format.fmtdesc.pixelformat = preferredFormat;
         format.fmtdesc.width = static_cast<uint32_t>(wide_);
         format.fmtdesc.height = static_cast<uint32_t>(high_);
-        uint32_t bufCnt = it->format_.bufferCount_;
-        rc = sensorController_->Start(bufCnt, format);
-        if (rc == RC_ERROR) {
+        const auto& portFormat = it->format_;
+        const uint32_t requested = portFormat.bufferCount_;
+        auto* bufferManager = BufferManager::GetInstance();
+        const bool canResize = requested > 0 && portFormat.streamId_ == streamId &&
+            bufferManager->GetCaptureBufferCount(portFormat.bufferPoolId_) == requested;
+        unsigned int actualCount = 0;
+        rc = sensorController_->Start(requested, format, canResize ? &actualCount : nullptr);
+        if (rc != RC_OK) {
             CAMERA_LOGE("Start failed.");
-            return RC_ERROR;
+            return rc;
+        }
+        if (canResize) {
+            bufferManager->SetCaptureBufferCount(portFormat.bufferPoolId_, actualCount);
+        }
+        if (portFormat.streamId_ == streamId) {
+            const auto peer = it->Peer();
+            const auto node = peer != nullptr ? peer->GetNode() : nullptr;
+            deliversNativeFrames_ = node != nullptr && node->GetName().rfind("UvcDecode#", 0) == 0;
+            captureFormat_ = format;
         }
     }
     isAdjust_ = true;
@@ -198,33 +217,10 @@ void UvcNode::SetBufferCallback()
     return;
 }
 
-void UvcNode::YUV422To420(uint8_t yuv422[], uint8_t yuv420[], int width, int height)
+RetCode UvcNode::Capture(const int32_t streamId, const int32_t captureId)
 {
-    if (yuv420 == nullptr || yuv422 == nullptr) {
-        CAMERA_LOGE("input buffer is null, conversion failed.");
-        return;
-    }
-    int yCount = width * height;
-    constexpr int POSITION_INTERVAL = 2;
-    constexpr int U_V_POSITION_INTERVAL = 4;
-    constexpr int U_START_POSITION = 1;
-    constexpr int V_START_POSITION = 3;
-    int uvGroupIndex = 0;
-
-    for (int i = 0; i < yCount; i++) {
-        yuv420[i] = yuv422[i * POSITION_INTERVAL];
-    }
-
-    for (int i = 0; i < height; i += POSITION_INTERVAL) {
-        for (int j = 0; j < (width / POSITION_INTERVAL); j++) {
-            yuv420[yCount + uvGroupIndex * POSITION_INTERVAL * width / U_V_POSITION_INTERVAL + j] =
-                yuv422[i * POSITION_INTERVAL * width + U_V_POSITION_INTERVAL * j + U_START_POSITION];
-            yuv420[yCount + yCount / U_V_POSITION_INTERVAL +
-                   uvGroupIndex * POSITION_INTERVAL * width / U_V_POSITION_INTERVAL + j] =
-                yuv422[i * POSITION_INTERVAL * width + U_V_POSITION_INTERVAL * j + V_START_POSITION];
-        }
-        uvGroupIndex++;
-    }
+    // UvcDecode matches capture requests when the decoder returns a frame.
+    return deliversNativeFrames_ ? NodeBase::Capture(streamId, captureId) : SourceNode::Capture(streamId, captureId);
 }
 
 void UvcNode::DeliverBuffer(std::shared_ptr<IBuffer>& buffer)
@@ -235,30 +231,44 @@ void UvcNode::DeliverBuffer(std::shared_ptr<IBuffer>& buffer)
     }
 
     CameraDumper& dumper = CameraDumper::GetInstance();
-    dumper.DumpBuffer("YUV422", ENABLE_UVC_NODE, buffer, wide_, high_);
 
-    uint8_t* jBuf = static_cast<uint8_t *>(malloc(buffer->GetSize()));
-    if (jBuf == nullptr) {
-        CAMERA_LOGE("UvcNode::DeliverBuffer malloc jBuf failed");
+    if (deliversNativeFrames_) {
+        if (buffer->GetBufferStatus() == CAMERA_BUFFER_STATUS_OK) {
+            buffer->SetCurWidth(captureFormat_.fmtdesc.width);
+            buffer->SetCurHeight(captureFormat_.fmtdesc.height);
+            buffer->SetCurFormat(captureFormat_.fmtdesc.pixelformat);
+            buffer->SetIsValidDataInSurfaceBuffer(false);
+            dumper.DumpBuffer("UvcNode", ENABLE_UVC_NODE, buffer, wide_, high_);
+        }
+        NodeBase::DeliverBuffer(buffer);
         return;
     }
-    YUV422To420(static_cast<uint8_t *>(buffer->GetVirAddress()), static_cast<uint8_t *>(jBuf),
-        wide_, high_);
-    int ret = memcpy_s(static_cast<uint8_t *>(buffer->GetVirAddress()), buffer->GetSize(),
-        static_cast<uint8_t *>(jBuf), buffer->GetSize());
-    buffer->SetEsFrameSize(0);
-    if (ret != 0) {
-        CAMERA_LOGI("Memcpy_s failed, ret = %{public}d\n", ret);
-    }
-    free(jBuf);
 
-    buffer->SetCurFormat(CAMERA_FORMAT_YCRCB_420_P);
     buffer->SetCurWidth(wide_);
     buffer->SetCurHeight(high_);
-    buffer->SetIsValidDataInSurfaceBuffer(false);
-    dumper.DumpBuffer("YUV420", ENABLE_UVC_NODE_CONVERTED, buffer, wide_, high_);
+    uint32_t preferredFormat = deviceManager_->GetPreferredFormat(ConvertCameraId(cameraId_));
+    switch (preferredFormat) {
+        case V4L2_PIX_FMT_YUYV:
+            buffer->SetCurFormat(CAMERA_FORMAT_YUYV_422_PKG);
+            break;
+        case V4L2_PIX_FMT_NV12:
+            buffer->SetCurFormat(CAMERA_FORMAT_YCBCR_420_SP);
+            break;
+        default:
+            buffer->SetCurFormat(CAMERA_FORMAT_BLOB);
+            break;
+    }
+
+    dumper.DumpBuffer("UvcNode", ENABLE_UVC_NODE, buffer, wide_, high_);
+
     SourceNode::DeliverBuffer(buffer);
     return;
+}
+
+RetCode UvcNode::CreateBuffers()
+{
+    CHECK_IF_PTR_NULL_RETURN_VALUE(sensorController_, RC_ERROR);
+    return sensorController_->CreateBuffers();
 }
 
 RetCode UvcNode::ProvideBuffers(std::shared_ptr<FrameSpec> frameSpec)

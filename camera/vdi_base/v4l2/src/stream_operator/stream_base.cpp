@@ -125,33 +125,24 @@ RetCode StreamBase::CommitStream()
 
 RetCode StreamBase::StartStream()
 {
-    CHECK_IF_PTR_NULL_RETURN_VALUE(pipeline_, RC_ERROR);
-
-    int origin = calltimes_.fetch_add(1);
-    if (origin != 0) {
-        // already called, no reenter
-        CAMERA_LOGE("Now will not start, current start %{public}d times", calltimes_.load());
-        return RC_ERROR;
-    }
-
     std::unique_lock<std::mutex> l(smLock_);
-    if (state_ != STREAM_STATE_ACTIVE) {
+    CHECK_IF_PTR_NULL_RETURN_VALUE(pipeline_, RC_ERROR);
+    CHECK_IF_PTR_NULL_RETURN_VALUE(tunnel_, RC_ERROR);
+    if (calltimes_.load() != 0 || state_ != STREAM_STATE_ACTIVE) {
         return RC_ERROR;
     }
 
     CAMERA_LOGI("start stream [id:%{public}d] begin", streamId_);
-    tunnel_->NotifyStart();
-
-    RetCode rc = pipeline_->Prepare({streamId_});
+    RetCode rc = StartPipeline();
     if (rc != RC_OK) {
-        CAMERA_LOGE("pipeline [id:%{public}d] prepare failed", streamId_);
+        CAMERA_LOGE("pipeline [id:%{public}d] start failed", streamId_);
         return rc;
     }
 
     state_ = STREAM_STATE_BUSY;
-    std::string threadName =
+    const std::string threadName =
         g_availableStreamType[static_cast<VdiStreamIntent>(streamType_)] + "#" + std::to_string(streamId_);
-    handler_ = std::make_unique<std::thread>([this, &threadName] {
+    handler_ = std::make_unique<std::thread>([this, threadName] {
         prctl(PR_SET_NAME, threadName.c_str());
         while (state_ == STREAM_STATE_BUSY) {
             tunnel_->DumpStats(3); // set output interval to 30 second
@@ -160,17 +151,53 @@ RetCode StreamBase::StartStream()
     });
     if (handler_ == nullptr) {
         state_ = STREAM_STATE_ACTIVE;
+        RollbackPipelineStart();
         return RC_ERROR;
     }
-
-    rc = pipeline_->Start({streamId_});
-    if (rc != RC_OK) {
-        CAMERA_LOGE("pipeline [%{public}d] start failed", streamId_);
-        return RC_ERROR;
-    }
+    calltimes_.store(1);
     CAMERA_LOGI("start stream [id:%{public}d] end", streamId_);
-
     return RC_OK;
+}
+
+RetCode StreamBase::StartPipeline()
+{
+    auto* bufferManager = BufferManager::GetInstance();
+    const uint32_t requestedCount =
+        static_cast<VdiStreamIntent>(streamType_) == PREVIEW ? GetBufferCount() : 0;
+    bufferManager->SetCaptureBufferCount(poolId_, requestedCount);
+    tunnel_->NotifyStart();
+
+    RetCode rc = pipeline_->Prepare({streamId_});
+    if (rc != RC_OK) {
+        tunnel_->NotifyStop();
+        bufferManager->SetCaptureBufferCount(poolId_, 0);
+        return rc;
+    }
+    rc = pipeline_->Start({streamId_});
+    const uint32_t actualCount = bufferManager->GetCaptureBufferCount(poolId_);
+    if (rc == RC_OK && actualCount > 0 && actualCount != requestedCount) {
+        rc = tunnel_->SetBufferCount(static_cast<int32_t>(actualCount));
+#ifndef CAMERA_BUILT_ON_OHOS_LITE
+        if (rc != RC_OK && actualCount < requestedCount) {
+            rc = tunnel_->SetCaptureBufferLimit(static_cast<int32_t>(actualCount));
+            if (rc == RC_OK) {
+                CAMERA_LOGW("Surface resize failed, limiting in-flight capture to %{public}u buffers", actualCount);
+            }
+        }
+#endif
+    }
+    if (rc != RC_OK) {
+        RollbackPipelineStart();
+    }
+    return rc;
+}
+
+void StreamBase::RollbackPipelineStart()
+{
+    tunnel_->NotifyStop();
+    pipeline_->Flush({streamId_});
+    pipeline_->Stop({streamId_});
+    BufferManager::GetInstance()->SetCaptureBufferCount(poolId_, 0);
 }
 
 RetCode StreamBase::StopStream()
@@ -389,7 +416,12 @@ RetCode StreamBase::DeliverStreamBuffer()
 
     buffer->SetEncodeType(streamConfig_.encodeType);
     buffer->SetStreamId(streamId_);
-    bufferPool_->AddBuffer(buffer);
+    RetCode rc = bufferPool_->AddBuffer(buffer);
+    if (rc != RC_OK) {
+        buffer->SetBufferStatus(CAMERA_BUFFER_STATUS_INVALID);
+        tunnel_->PutBuffer(buffer);
+        return rc;
+    }
     CAMERA_LOGI("stream [id:%{public}d] enqueue buffer index:%{public}d, size:%{public}d",
         streamId_, buffer->GetIndex(), buffer->GetSize());
     return RC_OK;
@@ -523,13 +555,15 @@ RetCode StreamBase::AttachStreamTunnel(std::shared_ptr<StreamTunnel>& tunnel)
         return RC_ERROR;
     }
 
+    CHECK_IF_PTR_NULL_RETURN_VALUE(tunnel, RC_ERROR);
+    RetCode rc = tunnel->SetBufferCount(GetBufferCount());
+    CHECK_IF_NOT_EQUAL_RETURN_VALUE(rc, RC_OK, rc);
     tunnel_ = tunnel;
-    CHECK_IF_PTR_NULL_RETURN_VALUE(tunnel_, RC_ERROR);
-    tunnel_->SetBufferCount(GetBufferCount());
     TunnelConfig config = {(uint32_t)streamConfig_.width, (uint32_t)streamConfig_.height,
         (uint32_t)streamConfig_.format, streamConfig_.usage};
-    tunnel_->Config(config);
     tunnel_->SetStreamId(streamId_);
+    tunnel_->SetPreviewStream(static_cast<VdiStreamIntent>(streamType_) == PREVIEW);
+    tunnel_->Config(config);
     streamConfig_.tunnelMode = true;
     return RC_OK;
 }
@@ -566,11 +600,16 @@ uint64_t StreamBase::GetUsage()
 
 uint32_t StreamBase::GetBufferCount()
 {
+    constexpr uint32_t defaultBufferCount = 3;
+    if (static_cast<VdiStreamIntent>(streamType_) != PREVIEW) {
+        return defaultBufferCount;
+    }
+
 #ifdef PREVIEW_BUFFER_NUM
     return PREVIEW_BUFFER_NUM; // buffer count
 #else
-    constexpr uint32_t defaultBufferCount = 3;
-    return defaultBufferCount;
+    constexpr uint32_t previewBufferCount = 6;
+    return previewBufferCount;
 #endif
 }
 

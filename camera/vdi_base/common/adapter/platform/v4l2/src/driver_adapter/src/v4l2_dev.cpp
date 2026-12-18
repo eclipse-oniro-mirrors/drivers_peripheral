@@ -128,6 +128,11 @@ RetCode HosV4L2Dev::Init(const std::vector<std::string>& cameraIDs)
 
 RetCode HosV4L2Dev::ReqBuffers(const std::string& cameraID, unsigned int buffCont)
 {
+    return ReqBuffers(cameraID, buffCont, nullptr);
+}
+
+RetCode HosV4L2Dev::ReqBuffers(const std::string& cameraID, unsigned int buffCont, unsigned int* actualCount)
+{
     RetCode rc;
     int fd;
     CAMERA_LOGI("HosV4L2Dev::ReqBuffers enters %{public}s\n", cameraID.c_str());
@@ -145,7 +150,7 @@ RetCode HosV4L2Dev::ReqBuffers(const std::string& cameraID, unsigned int buffCon
         }
     }
 
-    rc = myBuffers_->V4L2ReqBuffers(fd, buffCont);
+    rc = myBuffers_->V4L2ReqBuffers(fd, buffCont, actualCount);
     if (rc == RC_ERROR) {
         CAMERA_LOGE("error: Creatbuffer: V4L2ReqBuffers error\n");
         return RC_ERROR;
@@ -165,8 +170,8 @@ RetCode HosV4L2Dev::CreatBuffer(const std::string& cameraID, const std::shared_p
         return RC_ERROR;
     }
 
-    if (frameSpec == nullptr || myBuffers_ == nullptr) {
-        CAMERA_LOGE("error: Creatbuffer frameSpec or myBuffers_ is NULL\n");
+    if (frameSpec == nullptr || frameSpec->buffer_ == nullptr || myBuffers_ == nullptr) {
+        CAMERA_LOGE("CreatBuffer: frameSpec, buffer_ or myBuffers_ is null");
         return RC_ERROR;
     }
 
@@ -183,6 +188,14 @@ RetCode HosV4L2Dev::CreatBuffer(const std::string& cameraID, const std::shared_p
         CAMERA_LOGE("error: Creatbuffer: V4L2QueueBuffer error\n");
         return RC_ERROR;
     }
+
+#ifndef V4L2_EMULATOR
+    rc = myBuffers_->V4L2PrepareBuffer(fd, frameSpec);
+    if (rc == RC_ERROR) {
+        CAMERA_LOGE("error: Creatbuffer: V4L2PrepareBuffer error\n");
+        return RC_ERROR;
+    }
+#endif
     CAMERA_LOGI("HosV4L2Dev::CreatBuffer out %{public}s\n", cameraID.c_str());
     return RC_OK;
 }

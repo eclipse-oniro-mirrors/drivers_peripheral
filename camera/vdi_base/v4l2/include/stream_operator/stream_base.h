@@ -98,6 +98,10 @@ protected:
     std::shared_ptr<CaptureRequest> lastRequest_ = nullptr;
 
     std::atomic<int> calltimes_;
+
+private:
+    RetCode StartPipeline();
+    void RollbackPipelineStart();
 };
 } // end namespace OHOS::Camera
 #endif // STREAM_OPERATOR_STREAM_BASE_H

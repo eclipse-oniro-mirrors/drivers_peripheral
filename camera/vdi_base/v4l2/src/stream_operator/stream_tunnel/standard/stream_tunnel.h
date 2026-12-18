@@ -26,6 +26,11 @@
 #include "stream_statistics.h"
 
 namespace OHOS::Camera {
+inline constexpr uint32_t Align(uint32_t value, uint32_t alignment)
+{
+    return ((value + alignment - 1) & ~(alignment - 1));
+}
+
 struct TunnelConfig {
     uint32_t width;
     uint32_t height;
@@ -39,6 +44,7 @@ public:
     virtual std::shared_ptr<IBuffer> GetBuffer();
     virtual RetCode PutBuffer(const std::shared_ptr<IBuffer>& buffer);
     virtual RetCode SetBufferCount(const int32_t n);
+    RetCode SetCaptureBufferLimit(int32_t count);
     virtual RetCode Config(const TunnelConfig& config);
     virtual uint64_t GetFrameCount() const;
     virtual void WaitForAllBufferReturned();
@@ -47,6 +53,7 @@ public:
     virtual void CleanBuffers();
     void DumpStats(int interval = 0);
     void SetStreamId(int32_t streamId);
+    void SetPreviewStream(bool isPreviewStream);
     RetCode DetachBufferQueue();
 
     StreamTunnel() = default;
@@ -57,9 +64,17 @@ public:
     StreamTunnel& operator=(StreamTunnel&& other) = delete;
 
 private:
-    std::shared_ptr<IBuffer> GetCameraBufferAndUpdateInfo(OHOS::sptr<OHOS::SurfaceBuffer> sb);
+    bool ReserveCaptureIndex(int32_t& captureIndex);
+    void ReleaseCaptureIndex(int32_t captureIndex);
+    OHOS::sptr<OHOS::SurfaceBuffer> RequestSurfaceBuffer(const OHOS::sptr<OHOS::Surface>& bufferQueue);
+    void ReturnSurfaceBuffer(const std::shared_ptr<IBuffer>& buffer, const OHOS::sptr<OHOS::Surface>& bufferQueue,
+        OHOS::sptr<OHOS::SurfaceBuffer>& sb);
+    std::shared_ptr<IBuffer> GetCameraBufferAndUpdateInfo(OHOS::sptr<OHOS::SurfaceBuffer> sb, int32_t captureIndex);
     std::shared_ptr<IBuffer> FindMatchedBufferLocked(const OHOS::sptr<OHOS::SurfaceBuffer>& sb);
-    void RegisterNewBufferLocked(const std::shared_ptr<IBuffer>& cb, const OHOS::sptr<OHOS::SurfaceBuffer>& sb);
+    void RegisterNewBufferLocked(const std::shared_ptr<IBuffer>& cb, const OHOS::sptr<OHOS::SurfaceBuffer>& sb,
+        int32_t captureIndex);
+    int32_t captureBufferLimit_ = 0;
+    std::condition_variable captureSlotCV_;
 
 protected:
     int32_t index = -1;
@@ -78,10 +93,10 @@ protected:
     std::condition_variable finishCV_ = {};
     StreamStatistics stats_;
     int32_t streamId_ = 0;
+    bool isPreviewStream_ = false;
     int32_t bufferCount_ = 3;
     std::shared_ptr<IBuffer> lastReturnedBuffer_ = nullptr;
     std::unordered_set<int32_t> outstandingIndices_ = {};
 };
 } // namespace OHOS::Camera
 #endif
-

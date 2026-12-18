@@ -106,13 +106,13 @@ RetCode SensorController::ConfigStart()
     CAMERA_LOGI("%s ConfigStart", __FUNCTION__);
     std::lock_guard<std::mutex> lock(startSensorLock_);
     RetCode rc = RC_OK;
-    if (startSensorState_ == false) {
-        configState_ = true;
+    if (!startSensorState_ && !configState_) {
         rc = sensorVideo_->start(GetName());
-        if (rc == RC_ERROR) {
+        if (rc != RC_OK) {
             CAMERA_LOGE("ConfigStart fail");
             return rc;
         }
+        configState_ = true;
     }
     return rc;
 }
@@ -131,18 +131,50 @@ RetCode SensorController::ConfigStop()
 
 RetCode SensorController::Start(int buffCont, DeviceFormat& format)
 {
-    CAMERA_LOGI("%s Start", __FUNCTION__);
+    return Start(buffCont, format, nullptr);
+}
+
+RetCode SensorController::Start(int buffCont, DeviceFormat& format, unsigned int* actualCount)
+{
     std::lock_guard<std::mutex> lock(startSensorLock_);
-    RetCode rc = RC_OK;
-    if (startSensorState_ == false) {
-        buffCont_ = buffCont;
-        startSensorState_ = true;
-        sensorVideo_->start(GetName());
-        sensorVideo_->ConfigSys(GetName(), CMD_V4L2_SET_FORMAT, format);
-        sensorVideo_->ReqBuffers(GetName(), buffCont_);
+    if (startSensorState_) {
+        if (actualCount != nullptr) {
+            *actualCount = allocatedBufferCount_;
+        }
+        return RC_OK;
     }
-    return rc;
-};
+    if (buffCont <= 0) {
+        return RC_ERROR;
+    }
+
+    const auto cameraName = GetName();
+    if (!configState_ && sensorVideo_->start(cameraName) != RC_OK) {
+        return RC_ERROR;
+    }
+    unsigned int granted = static_cast<unsigned int>(buffCont);
+    RetCode rc = sensorVideo_->ConfigSys(cameraName, CMD_V4L2_SET_FORMAT, format);
+    if (rc == RC_OK) {
+#if defined(CAMERA_V4L2_BUFFER_COUNT_NEGOTIATION) && !defined(BATCH_CREATE_BUFFERS)
+        rc = sensorVideo_->ReqBuffers(cameraName, granted, actualCount != nullptr ? &granted : nullptr);
+#else
+        rc = sensorVideo_->ReqBuffers(cameraName, granted);
+#endif
+    }
+    if (rc != RC_OK) {
+        if (!configState_) {
+            sensorVideo_->stop(cameraName);
+        }
+        return rc;
+    }
+
+    buffCont_ = static_cast<int>(granted);
+    allocatedBufferCount_ = granted;
+    startSensorState_ = true;
+    if (actualCount != nullptr) {
+        *actualCount = granted;
+    }
+    return RC_OK;
+}
 
 RetCode SensorController::Stop()
 {
@@ -181,7 +213,10 @@ RetCode SensorController::SendFrameBuffer(std::shared_ptr<FrameSpec> buffer)
 #ifndef BATCH_CREATE_BUFFERS
     if (buffCont_ >= 1) {
         CAMERA_LOGI("buffCont_ %{public}d", buffCont_);
-        sensorVideo_->CreatBuffer(GetName(), buffer);
+        ret = sensorVideo_->CreatBuffer(GetName(), buffer);
+        if (ret != RC_OK) {
+            return ret;
+        }
         if (buffCont_ == 1) {
             ret = sensorVideo_->StartStream(GetName());
         }

@@ -20,6 +20,7 @@
 #include "imanager.h"
 #include "device_manager_adapter.h"
 #include "isensor.h"
+#include <linux/videodev2.h>
 #include <vector>
 
 namespace OHOS {
@@ -144,6 +145,11 @@ public:
     {
         (void)hardwareName;
         return CAMERA_MAX;
+    }
+    virtual uint32_t GetPreferredFormat(CameraId cameraId)
+    {
+        (void)cameraId;
+        return V4L2_PIX_FMT_YUYV;
     }
     virtual bool CheckFormatSupportMjpeg(CameraId cameraId, int width, int height)
     {
