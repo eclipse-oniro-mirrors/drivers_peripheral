@@ -31,9 +31,9 @@ HdiNetLinkMonitor::HdiNetLinkMonitor()
 int HdiNetLinkMonitor::Init()
 {
     DISPLAY_LOGD();
+    mRunning = true;
     mThread = std::make_unique<std::thread>(std::bind(&HdiNetLinkMonitor::MonitorThread, this));
     mThread->detach();
-    mRunning = true;
     return DISPLAY_SUCCESS;
 }
 
@@ -100,12 +100,13 @@ void HdiNetLinkMonitor::MonitorThread()
     DISPLAY_CHK_RETURN_NOT_VALUE(fd < 0, DISPLAY_LOGE("socket fail"));
     mScoketFd = fd;
     while (mRunning) {
-        char buf[BUFFER_SIZE] = { 0 };
-        len = read(fd, &buf, sizeof(buf));
+        char buf[BUFFER_SIZE + 1] = { 0 };
+        len = read(fd, &buf, BUFFER_SIZE);
         if (len < 0) {
             DISPLAY_LOGE("read uevent message fail");
             break;
         }
+        buf[len] = '\0';
         ParseUeventMessage(buf, len);
     }
 }

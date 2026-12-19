@@ -74,6 +74,7 @@ private:
      * DoHotPlugCallback (netlink thread) run concurrently; an emplace during
      * iteration rehashes the unordered_map and invalidates the iterator (UAF). */
     std::mutex mHotPlugCbMutex;
+    mutable std::mutex mDisplayMutex;
 };
 } // namespace OHOS
 } // namespace HDI

@@ -95,6 +95,9 @@ int32_t MetadataService::LoadVdi()
             HDF_LOGE("%{public}s: metadata CreateDisplayBufferVdi dlsym error: %{public}s", __func__, errStr);
         }
         dlclose(libHandle_);
+        libHandle_ = nullptr;
+        createVdi_ = nullptr;
+        destroyVdi_ = nullptr;
         return HDF_FAILURE;
     }
 
@@ -105,6 +108,9 @@ int32_t MetadataService::LoadVdi()
             HDF_LOGE("%{public}s: metadata DestroyDisplayBufferVdi dlsym error: %{public}s", __func__, errStr);
         }
         dlclose(libHandle_);
+        libHandle_ = nullptr;
+        createVdi_ = nullptr;
+        destroyVdi_ = nullptr;
         return HDF_FAILURE;
     }
 

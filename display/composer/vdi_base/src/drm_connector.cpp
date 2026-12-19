@@ -17,6 +17,7 @@
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 #include <cinttypes>
+#include <mutex>
 #include <securec.h>
 #include "display_log.h"
 #include "drm_device.h"
@@ -117,6 +118,8 @@ int32_t DrmConnector::GetBrightness(uint32_t& level)
 int32_t DrmConnector::SetBrightness(uint32_t level)
 {
     static int32_t brFd = 0;
+    static std::mutex brFdMutex;
+    std::lock_guard<std::mutex> lock(brFdMutex);
     const int32_t buffer_size = 10; /* buffer size */
     char buffer[buffer_size];
 
@@ -142,7 +145,11 @@ int32_t DrmConnector::SetBrightness(uint32_t level)
         DISPLAY_LOGE("change failed\n");
         return DISPLAY_FAILURE;
     }
-    write(brFd, buffer, bytes);
+    ssize_t writeRet = write(brFd, buffer, bytes);
+    if (writeRet != bytes) {
+        DISPLAY_LOGE("write brightness failed errno");
+        return DISPLAY_FAILURE;
+    }
     mBrightnessLevel = level;
     return DISPLAY_SUCCESS;
 }
@@ -152,12 +159,7 @@ void DrmConnector::GetDisplayCap(DisplayCapability &cap)
     cap.phyHeight = mPhyHeight;
     cap.phyWidth = mPhyWidth;
     cap.type = mType;
-    memcpy_s(const_cast<char*>(cap.name.c_str()), cap.name.size(), mName.c_str(), mName.size());
-    if (mName.size() >= sizeof(cap.name)) {
-        cap.name[sizeof(cap.name) - 1] = 0;
-    } else {
-        cap.name[mName.size()] = 0;
-    }
+    cap.name = mName;
     cap.supportLayers = mSupportLayers;
     cap.virtualDispCount = mVirtualDispCount;
     cap.supportWriteBack = mSupportWriteBack;
@@ -255,6 +257,10 @@ std::shared_ptr<DrmCrtc> DrmConnector::UpdateCrtcId(IdMapPtr<DrmEncoder> &encode
     IdMapPtr<DrmCrtc> &crtcs, bool plugIn, drmModeConnectorPtr c, int *crtc_id)
 {
     std::shared_ptr<DrmCrtc> crtc = nullptr;
+    if (c->count_encoders <= 0 || c->encoders == nullptr) {
+        DISPLAY_LOGW("connector has no encoder");
+        return crtc;
+    }
     int  encoderid = c->encoders[0];
     auto encoderIter = encoders.find(encoderid);
     if (encoderIter == encoders.end()) {
@@ -292,7 +298,7 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
     int ret;
     int crtc_id = 0;
     std::shared_ptr<DrmCrtc> crtc;
-    uint32_t blob_id;
+    uint32_t blob_id = 0;
     drmModeAtomicReq *pset = drmModeAtomicAlloc();
     DISPLAY_CHK_RETURN((pset == nullptr), DISPLAY_NULL_PTR,
         DISPLAY_LOGE("drm atomic alloc failed errno %{public}d", errno));
@@ -310,22 +316,37 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
     } else {
         crtc = UpdateCrtcId(encoders, crtcs, plugIn, c, &crtc_id);
         if (crtc == nullptr) {
-            return DISPLAY_FAILURE;
+            drmModeAtomicFree(pset);
+            drmModeFreeConnector(c);
+            return false;
         }
         DISPLAY_LOGD("get crtc id %{public}d ", crtc_id);
 
         DrmVsyncWorker::GetInstance().EnableVsync(plugIn);
-        drmModeCreatePropertyBlob(drmFd, &c->modes[0],
-            sizeof(c->modes[0]), &blob_id);
+        ret = drmModeCreatePropertyBlob(drmFd, &c->modes[0], sizeof(c->modes[0]), &blob_id);
+        if (ret != 0) {
+            DISPLAY_LOGE("create property blob failed %{public}d errno %{public}d", ret, errno);
+            drmModeAtomicFree(pset);
+            drmModeFreeConnector(c);
+            return false;
+        }
         ret = drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetActivePropId(), (int)plugIn);
         ret |= drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetModePropId(), blob_id);
         ret |= drmModeAtomicAddProperty(pset, GetId(), GetPropCrtcId(), crtc_id);
-        DISPLAY_CHK_RETURN((ret < 0), DISPLAY_FAILURE,
-            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno));
+        if (ret < 0) {
+            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+            drmModeAtomicFree(pset);
+            drmModeFreeConnector(c);
+            return false;
+        }
 
         ret = drmModeAtomicCommit(drmFd, pset, DRM_MODE_ATOMIC_ALLOW_MODESET, nullptr);
-        DISPLAY_CHK_RETURN((ret < 0), DISPLAY_FAILURE,
-            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno));
+        if (ret < 0) {
+            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+            drmModeAtomicFree(pset);
+            drmModeFreeConnector(c);
+            return false;
+        }   
         drmModeAtomicFree(pset);
 
         mConnectState = c->connection;

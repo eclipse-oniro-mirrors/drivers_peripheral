@@ -14,6 +14,7 @@
  */
 
 #include "hdi_display.h"
+#include <mutex>
 #include <vector>
 #include "display_log.h"
 
@@ -25,6 +26,8 @@ std::unordered_set<uint32_t> HdiDisplay::mIdSets;
 
 uint32_t HdiDisplay::GetIdleId()
 {
+    static std::mutex idleIdMutex;
+    std::lock_guard<std::mutex> lock(idleIdMutex);
     const uint32_t oldIdleId = mIdleId;
     uint32_t id = INVALIDE_DISPLAY_ID;
     // ensure the mIdleId not INVALIDE_DISPLAY_ID
@@ -196,7 +199,8 @@ int32_t HdiDisplay::PrepareDisplayLayers(bool *needFlushFb)
 int32_t HdiDisplay::Commit(int32_t *fence)
 {
     DISPLAY_LOGD();
-    mComposer->Commit(false);
+    int32_t ret = mComposer->Commit(false);
+    DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("composer commit failed"));
     *fence = dup(mClientLayer->GetReleaseFenceFd());
     DISPLAY_LOGD("the release fence is %{public}d", *fence);
     return DISPLAY_SUCCESS;
@@ -204,6 +208,7 @@ int32_t HdiDisplay::Commit(int32_t *fence)
 
 int32_t HdiDisplay::SetDisplayClientBuffer(const BufferHandle *buffer, int32_t fence)
 {
+    DISPLAY_CHK_RETURN((mClientLayer == nullptr), DISPLAY_FAILURE, DISPLAY_LOGE("mClientLayer is nullptr"));
     mClientLayer->SetLayerBuffer(buffer, fence);
     return DISPLAY_SUCCESS;
 }

@@ -40,8 +40,8 @@ int32_t DrmCrtc::Init(DrmDevice &drmDevice)
     int32_t ret;
     DrmProperty prop;
     ret = drmDevice.GetCrtcProperty(*this, PROP_MODEID, prop);
-    mModePropId = prop.propId;
     DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("can not get mode prop id"));
+    mModePropId = prop.propId;
 
     ret = drmDevice.GetCrtcProperty(*this, PROP_OUTFENCE, prop);
     DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("cat not get out fence prop id"));

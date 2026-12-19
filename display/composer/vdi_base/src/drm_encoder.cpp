@@ -35,7 +35,7 @@ int32_t DrmEncoder::PickIdleCrtcId(IdMapPtr<DrmCrtc> &crtcs, uint32_t &crtcId)
         DISPLAY_LOGW("can not find crtc for id %{public}d", mCrtcId);
         for (crtcIter = crtcs.begin(); crtcIter != crtcs.end(); ++crtcIter) {
             auto &posCrts = crtcIter->second;
-            if (mPossibleCrtcs == (1<<posCrts->GetPipe())) {
+            if ((mPossibleCrtcs & (1<<posCrts->GetPipe())) != 0) {
                 DISPLAY_LOGD("find crtc id %{public}d, pipe %{public}d", posCrts->GetId(), posCrts->GetPipe());
                 break;
             }

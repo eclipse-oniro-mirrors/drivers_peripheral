@@ -83,10 +83,13 @@ void CopyEventData(struct SensorEvents *event)
         return;
     }
 
-    for (uint32_t i = 0; i < event->dataLen; i++) {
-        g_dumpDate.data[i] = event->data[i];
+    uint32_t copyLen = event->dataLen > DATA_LENGTH ? DATA_LENGTH : event->dataLen;
+    errno_t copyRet = memcpy_s(g_dumpDate.data, DATA_LENGTH, event->data, copyLen);
+    if (copyRet != EOK) {
+        HDF_LOGE("%{public}s: memcpy_s failed, ret:%{public}d", __func__, copyRet);
+        return;
     }
-    g_dumpDate.dataLen = event->dataLen;
+    g_dumpDate.dataLen = copyLen;
     g_dumpDate.sensorId = event->sensorId;
     g_dumpDate.version = event->version;
     g_dumpDate.timestamp = event->timestamp;

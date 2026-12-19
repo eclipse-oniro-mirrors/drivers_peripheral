@@ -79,7 +79,12 @@ bool DrmGemBuffer::IsValid()
 DrmGemBuffer *HdiDrmLayer::GetGemBuffer()
 {
     DISPLAY_LOGD();
-    std::unique_ptr<DrmGemBuffer> ptr = std::make_unique<DrmGemBuffer>(DrmDevice::GetDrmFd(), *GetCurrentBuffer());
+    HdiLayerBuffer *buffer = GetCurrentBuffer();
+    if (buffer == nullptr) {
+        DISPLAY_LOGE("current buffer is nullptr");
+        return nullptr;
+    }
+    std::unique_ptr<DrmGemBuffer> ptr = std::make_unique<DrmGemBuffer>(DrmDevice::GetDrmFd(), *buffer);
     mLastBuffer = std::move(mCurrentBuffer);
     mCurrentBuffer = std::move(ptr);
     return mCurrentBuffer.get();

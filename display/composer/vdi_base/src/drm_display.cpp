@@ -213,6 +213,7 @@ int32_t DrmDisplay::WaitForVBlank(uint64_t *ns)
 
 bool DrmDisplay::IsConnected()
 {
+    DISPLAY_CHK_RETURN((mConnector == nullptr), false, DISPLAY_LOGE("mConnector is nullptr"));
     DISPLAY_LOGD("conneted %{public}d", mConnector->IsConnected());
     return mConnector->IsConnected();
 }
@@ -235,6 +236,7 @@ int32_t DrmDisplay::PushFirstFrame()
     BufferHandle *buffer = nullptr;
     ret = hdiImpl->AllocMem(info, buffer);
     DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("can not alloc memory"));
+    DISPLAY_CHK_RETURN((buffer == nullptr), DISPLAY_NULL_PTR, DISPLAY_LOGE("alloc memory return nullptr"));
     mClientLayer->SetLayerBuffer(buffer, -1);
 
     std::vector<HdiLayer *> layers;
@@ -251,7 +253,7 @@ int32_t DrmDisplay::ChosePreferenceMode()
     if (modeId == INVALID_MODE_ID) {
         uint32_t num = 0;
         ret = GetDisplaySupportedModes(&num, nullptr);
-        DISPLAY_CHK_RETURN((num == 0) && (ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("can not get modes"));
+        DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS) || (num == 0), DISPLAY_FAILURE, DISPLAY_LOGE("can not get modes"));
         modeId = 0;
     }
     ret = SetDisplayMode(modeId);

@@ -14,6 +14,7 @@
  */
 
 #include "display_composer_vdi_impl.h"
+#include <new>
 #include <hdf_base.h>
 #include "display_log.h"
 #include "hdf_log.h"
@@ -193,6 +194,12 @@ int32_t DisplayComposerVdiImpl::GetDisplayReleaseFence(uint32_t devId, std::vect
         fences.resize(num);
         ec = HdiSession::GetInstance().CallDisplayFunction(devId, &HdiDisplay::GetDisplayReleaseFence, &num,
             layers.data(), fences.data());
+        if (num > layers.size() || num > fences.size()) {
+            DISPLAY_LOGE("num changed beyond capacity: num > layers.size");
+            return HDF_ERR_INVALID_PARAM
+        }
+        layers.resize(num);
+        fences.resize(num);
     }
     DISPLAY_CHK_RETURN(ec != DISPLAY_SUCCESS, HDF_FAILURE, DISPLAY_LOGE("failed, ec=%{public}d", ec));
     return HDF_SUCCESS;
@@ -348,7 +355,7 @@ int32_t DisplayComposerVdiImpl::SetLayerColor(uint32_t devId, uint32_t layerId, 
 
 extern "C" IDisplayComposerVdi *CreateComposerVdi()
 {
-    return new DisplayComposerVdiImpl();
+    return new (std::nothrow) DisplayComposerVdiImpl();
 }
 
 extern "C" void DestroyComposerVdi(IDisplayComposerVdi* vdi)

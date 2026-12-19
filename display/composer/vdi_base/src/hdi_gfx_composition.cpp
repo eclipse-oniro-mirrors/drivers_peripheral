@@ -58,6 +58,7 @@ int32_t HdiGfxComposition::GfxModuleInit(void)
     if (func == nullptr) {
         DISPLAY_LOGE("Failed to lookup %{public}s function: %s", "GfxInitialize", dlerror());
         dlclose(mGfxModule);
+        mGfxModule = nullptr;
         return DISPLAY_FAILURE;
     }
     return func(&mGfxFuncs);
@@ -67,7 +68,7 @@ int32_t HdiGfxComposition::GfxModuleDeinit(void)
 {
     DISPLAY_LOGD();
     int32_t ret = DISPLAY_SUCCESS;
-    if (mGfxModule == nullptr) {
+    if (mGfxModule != nullptr) {
         using DeinitFunc = int32_t (*)(GfxFuncs *funcs);
         DeinitFunc func = reinterpret_cast<DeinitFunc>(dlsym(mGfxModule, "GfxUninitialize"));
         if (func == nullptr) {
@@ -76,6 +77,8 @@ int32_t HdiGfxComposition::GfxModuleDeinit(void)
             ret = func(mGfxFuncs);
         }
         dlclose(mGfxModule);
+        mGfxModule = nullptr;
+        mGfxFuncs = nullptr;
     }
     return ret;
 }
@@ -203,6 +206,10 @@ int32_t HdiGfxComposition::Apply(bool modeSet)
 {
     StartTrace(HITRACE_TAG_HDF, "HDI:DISP:Apply");
     int32_t ret;
+    if (mClientLayer = nullptr) {
+        FinishTrace(HITRACE_TAG_HDF);
+        return DISPLAY_FAILURE;
+    }
     DISPLAY_LOGD("composer layers size %{public}zd", mCompLayers.size());
     for (uint32_t i = 0; i < mCompLayers.size(); i++) {
         HdiLayer *layer = mCompLayers[i];

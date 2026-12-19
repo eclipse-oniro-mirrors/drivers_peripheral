@@ -252,6 +252,11 @@ int32_t SensorIfService::SetBatchSenior(int32_t serviceId, int32_t sensorId, int
         HDF_LOGE("%{public}s: get sensor vdi impl failed", __func__);
         return HDF_FAILURE;
     }
+    if (samplingInterval < 0 || reportInterval < 0) {
+        HDF_LOGE("%{public}s: invalid interval, samplingInterval [%{public}" PRId64 "], reportInterval [%{public}"
+                 PRId64 "]", __func__, samplingInterval, reportInterval);
+        return HDF_FAILURE;
+    }
     SensorClientsManager::GetInstance()->SetClientSenSorConfig(sensorId, serviceId, samplingInterval, reportInterval);
 
     int64_t saSamplingInterval = samplingInterval;
@@ -282,7 +287,7 @@ int32_t SensorIfService::SetBatchSenior(int32_t serviceId, int32_t sensorId, int
     }
     SensorClientsManager::GetInstance()->GetSensorBestConfig(sensorId, samplingInterval, reportInterval);
     SENSOR_TRACE_START("sensorVdiImpl_->SetSaBatch");
-    ret = sensorVdiImpl_->SetSaBatch(sensorId, samplingInterval, samplingInterval);
+    ret = sensorVdiImpl_->SetSaBatch(sensorId, samplingInterval, reportInterval);
     SENSOR_TRACE_FINISH;
     if (ret != SENSOR_SUCCESS) {
         HDF_LOGE("%{public}s SetSaBatch failed, error code is %{public}d", __func__, ret);
@@ -645,10 +650,10 @@ void  SensorIfService::RemoveDeathNotice(int32_t sensorType)
     uint32_t serviceId = static_cast<uint32_t>(HdfRemoteGetCallingPid());
     HDF_LOGI("%{public}s: service %{public}d, sensorType %{public}d", __func__, serviceId, sensorType);
     auto iter = callbackMap.find(sensorType);
-    if (iter != callbackMap.end()) {
+    if (iter == callbackMap.end()) {
         return;
     }
-    for (auto callback : callbackMap[sensorType]) {
+    for (auto callback : iter->second) {
         const sptr<IRemoteObject> &remote = OHOS::HDI::hdi_objcast<V2_0::ISensorCallback>(callback);
         auto recipientIter = g_callBackDeathRecipientMap.find(remote.GetRefPtr());
         if (recipientIter != g_callBackDeathRecipientMap.end()) {
@@ -656,6 +661,7 @@ void  SensorIfService::RemoveDeathNotice(int32_t sensorType)
             if (!removeResult) {
                 HDF_LOGE("%{public}s: sensor destroyed, callback RemoveSensorDeathRecipient fail", __func__);
             }
+            g_callBackDeathRecipientMap.erase(recipientIter);
         }
     }
 }
