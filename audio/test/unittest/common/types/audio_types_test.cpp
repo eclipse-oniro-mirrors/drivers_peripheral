@@ -109,6 +109,11 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioFormat001, TestSize.Level0)
     EXPECT_EQ(AUDIO_FORMAT_TYPE_G711A, (AudioFormat)(1 << 25 | 1 << 0));
     EXPECT_EQ(AUDIO_FORMAT_TYPE_G711U, (AudioFormat)(1 << 25 | 1 << 1));
     EXPECT_EQ(AUDIO_FORMAT_TYPE_G726, (AudioFormat)(1 << 25 | 1 << 1 | 1 << 0));
+    EXPECT_EQ(AUDIO_FORMAT_TYPE_AC3, (AudioFormat)(1 << 25 | 1 << 2));
+    EXPECT_EQ(AUDIO_FORMAT_TYPE_TRUE_HD, (AudioFormat)(1 << 25 | 1 << 2 | 1 << 1));
+    EXPECT_EQ(AUDIO_FORMAT_TYPE_DTS_HD, (AudioFormat)(1 << 25 | 1 << 2 | 1 << 1 | 1 << 0));
+    EXPECT_EQ(AUDIO_FORMAT_TYPE_DTS_X, (AudioFormat)(1 << 25 | 1 << 3));
+    EXPECT_EQ(AUDIO_FORMAT_TYPE_AV3A, (AudioFormat)(1 << 25 | 1 << 3 | 1 << 2));
 }
 
 HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioSampleRatesMask001, TestSize.Level0)
@@ -238,6 +243,7 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioDeviceType001, TestSize.Level0)
     EXPECT_EQ(AUDIO_DP_DEVICE, (AudioDeviceType)(1 << 12));
     EXPECT_EQ(AUDIO_ACCESSORY_DEVICE, (AudioDeviceType)(1 << 13));
     EXPECT_EQ(AUDIO_REMOTE_DEVICE, (AudioDeviceType)(1 << 14));
+    EXPECT_EQ(AUDIO_HEARING_AID_DEVICE, (AudioDeviceType)(1 << 15));
 }
 
 HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioEventType001, TestSize.Level0)
@@ -288,5 +294,10 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioInputType001, TestSize.Level0)
     EXPECT_EQ(AUDIO_INPUT_INTERPHONE_TYPE, (AudioInputType)(1 << 16));
     EXPECT_EQ(AUDIO_INPUT_ONBOARD_MIC_TYPE, (AudioInputType)(1 << 17));
     EXPECT_EQ(AUDIO_INPUT_VOICE_MESSAGE_TYPE, (AudioInputType)(1 << 18));
+}
+
+HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioCallbackType001, TestSize.Level0)
+{
+    EXPECT_EQ(AUDIO_CAPTURE_CALLBACK_CAMCORDER_METADATA, (AudioCallbackType)(0));
 }
 }

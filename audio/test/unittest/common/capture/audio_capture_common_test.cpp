@@ -382,6 +382,25 @@ HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureStop001, TestSize.Level0)
     EXPECT_EQ(ret, HDF_SUCCESS);
 }
 
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureStop002, TestSize.Level0)
+{
+    ASSERT_NE(capture_->Start, nullptr);
+    ASSERT_NE(capture_->Stop, nullptr);
+
+    int32_t ret = capture_->Start(capture_);
+    EXPECT_EQ(ret, HDF_SUCCESS);
+
+    /* Start on an already started capture hits the busy branch and must not fail. */
+    ret = capture_->Start(capture_);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "Not support Start already" << std::endl;
+    } else {
+        EXPECT_EQ(ret, HDF_SUCCESS);
+        ret = capture_->Stop(capture_);
+        EXPECT_EQ(ret, HDF_SUCCESS);
+    }
+}
+
 HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureStopException002, TestSize.Level1)
 {
     ASSERT_NE(capture_->Stop, nullptr);

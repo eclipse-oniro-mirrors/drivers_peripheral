@@ -1047,6 +1047,12 @@ HWTEST_F(AudioUtRenderTest, RenderPauseNull001, TestSize.Level1)
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->Pause(nullptr));
 }
 
+HWTEST_F(AudioUtRenderTest, RenderPauseInvalid001, TestSize.Level1)
+{
+    /* Pause before Start hits the "already stop" brach. */
+    EXPECT_NE(HDF_SUCCESS, render_->Pause(render_));
+}
+
 HWTEST_F(AudioUtRenderTest, RenderResumeNull001, TestSize.Level1)
 {
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->Resume(nullptr));
@@ -1716,6 +1722,39 @@ HWTEST_F(AudioUtRenderTest, RenderRemoveAudioEffectIsInValid001, TestSize.Level1
 {
     uint64_t effectId = 0;
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->RemoveAudioEffect(nullptr, effectId));
+}
+
+HWTEST_F(AudioUtRenderTest, RenderAddAudioEffectIsValid001, TestSize.Level1)
+{
+    uint64_t effectId = 0;
+    int32_t ret = render_->AddAudioEffect(render_, effectId);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "AddAudioEffect not support" << std::endl;
+    } else {
+        EXPECT_EQ(ret, HDF_SUCCESS);
+    }
+}
+
+HWTEST_F(AudioUtRenderTest, RenderRemoveAudioEffectIsValid001, TestSize.Level1)
+{
+    uint64_t effectId = 0;
+    int32_t ret = render_->RemoveAudioEffect(render_, effectId);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "RemoveAudioEffect not support" << std::endl;
+    } else {
+        EXPECT_EQ(ret, HDF_SUCCESS);
+    }
+}
+
+HWTEST_F(AudioUtRenderTest, RenderSetBufferSizeIsValid001, TestSize.Level1)
+{
+    uint64_t effectId = 0;
+    int32_t ret = render_->SetBufferSize(render_, BUFFER_LENTH);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "SetBufferSize not support" << std::endl;
+    } else {
+        EXPECT_EQ(ret, HDF_SUCCESS);
+    }
 }
 
 HWTEST_F(AudioUtRenderTest, RenderGetFrameBufferSizeIsInValid001, TestSize.Level1)
