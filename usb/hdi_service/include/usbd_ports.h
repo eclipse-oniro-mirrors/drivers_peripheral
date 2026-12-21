@@ -44,6 +44,9 @@ public:
     int32_t UpdatePort(int32_t mode, const sptr<IUsbdSubscriber>& subscriber);
     int32_t UpdatePort(int32_t mode, const sptr<OHOS::HDI::Usb::V2_0::IUsbdSubscriber>& subscriber);
 
+    // The caller owns the usbdSubscribers array lifetime. SetPort only reads
+    // usbdSubscribers[i].subscriber; other fields (usbPnpListener in particular) must
+    // not be touched, so callers may pass a snapshot holding copied sptr members.
     int32_t SetPort(int32_t portId, int32_t powerRole, int32_t dataRole,
         UsbdSubscriber *usbdSubscribers, uint32_t len);
 

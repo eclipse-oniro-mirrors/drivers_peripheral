@@ -386,8 +386,10 @@ int32_t UsbDeviceImpl::UnbindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &s
     // clear callBack/priv.
     // DdkListenerMgrRemove only fails when the node is not in the global list, in which
     // case no notify thread can reach this listener any more and clearing the fields is
-    // safe; still clear callBack/priv to leave the slot fully cleaned up.
-    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+    // safe; still clear callBack/priv to leave the slot fully cleaned up, then report
+    // the removal failure through the original return value contract.
+    bool listenerRemoved = DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) == HDF_SUCCESS;
+    if (!listenerRemoved) {
         HDF_LOGE("%{public}s: remove listerer failed", __func__);
     }
     {
@@ -395,7 +397,7 @@ int32_t UsbDeviceImpl::UnbindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &s
         subscribers_[i].usbPnpListener.callBack = nullptr;
         subscribers_[i].usbPnpListener.priv = nullptr;
     }
-    return HDF_SUCCESS;
+    return listenerRemoved ? HDF_SUCCESS : HDF_FAILURE;
 }
 
 int32_t UsbDeviceImpl::UsbdLoadServiceCallback(void *priv, uint32_t id, HdfSBuf *data)
