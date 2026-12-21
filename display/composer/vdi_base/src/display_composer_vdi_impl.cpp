@@ -196,7 +196,7 @@ int32_t DisplayComposerVdiImpl::GetDisplayReleaseFence(uint32_t devId, std::vect
             layers.data(), fences.data());
         if (num > layers.size() || num > fences.size()) {
             DISPLAY_LOGE("num changed beyond capacity: num > layers.size");
-            return HDF_ERR_INVALID_PARAM
+            return HDF_ERR_INVALID_PARAM;
         }
         layers.resize(num);
         fences.resize(num);

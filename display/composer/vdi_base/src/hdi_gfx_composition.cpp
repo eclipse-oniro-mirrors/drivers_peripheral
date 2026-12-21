@@ -206,7 +206,7 @@ int32_t HdiGfxComposition::Apply(bool modeSet)
 {
     StartTrace(HITRACE_TAG_HDF, "HDI:DISP:Apply");
     int32_t ret;
-    if (mClientLayer = nullptr) {
+    if (mClientLayer == nullptr) {
         FinishTrace(HITRACE_TAG_HDF);
         return DISPLAY_FAILURE;
     }

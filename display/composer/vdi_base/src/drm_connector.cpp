@@ -314,7 +314,7 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
     bool ret = CommitHotplug(encoders, crtcs, plugIn, c, drmFd, pset);
     drmModeAtomicFree(pset);
     if (ret) {
-        mConnectState == c->connection;
+        mConnectState = c->connection;
         InitModes(*c);
     }
     drmModeFreeConnector(c);
@@ -326,7 +326,7 @@ bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrt
 {
     int crtc_id = 0;
     std::shared_ptr<DrmCrtc> crtc = UpdateCrtcId(encoders, crtcs, plugIn, c, &crtc_id);
-    if (crtc = nullptr) {
+    if (crtc == nullptr) {
         return false;
     }
     DISPLAY_LOGD("get crtc id %{public}d ", crtc_id);
