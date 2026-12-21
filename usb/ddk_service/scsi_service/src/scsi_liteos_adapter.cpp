@@ -22,14 +22,14 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
-int32_t LinuxScsiOsAdapter::SendRequest(const Request& request, uint8_t *buffer, uint32_t bufferSize,
-    Response& response)
+int32_t LinuxScsiOsAdapter::SendRequest(
+    const Request& request, uint8_t* buffer, uint32_t bufferSize, Response& response)
 {
     return SCSIPERIPHERAL_DDK_INVALID_OPERATION;
 }
-} // namespace V1_0
+} // namespace V2_0
 } // namespace ScsiDdk
 } // namespace Usb
 } // namespace HDI

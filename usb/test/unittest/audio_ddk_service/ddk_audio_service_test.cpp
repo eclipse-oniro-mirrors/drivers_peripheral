@@ -153,7 +153,7 @@ public:
             [this] {
                 std::vector<uint8_t> x;
                 uint32_t n;
-                return service->SendVendorRequest(dev, 0, 0, 0, 0, {}, 0, x, n);
+                return service->SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 0, x, n);
             },
             [this] {
                 std::vector<AudioClockSourceInfo> x;
@@ -348,11 +348,11 @@ HWTEST_F(AudioDdkServiceTest, VendorTransferBoundaries, TestSize.Level1)
     auto send = [&](uint8_t type, uint32_t len, const std::vector<uint8_t>& data) {
         return service->SendVendorRequest(dev, type, 2, 3, 4, data, len, x, n);
     };
-    EXPECT_EQ(AUDIO_DDK_INVALID_PARAMETER, send(0, 65536, {}));
-    EXPECT_EQ(AUDIO_DDK_INVALID_PARAMETER, send(0, 2, { 1 }));
-    EXPECT_EQ(0, send(0, 0, {}));
-    EXPECT_EQ(0, send(0, 1, { 8 }));
-    EXPECT_EQ(0, send(0x80, 0, {}));
+    EXPECT_EQ(AUDIO_DDK_INVALID_PARAMETER, send(0x40, 65536, {}));
+    EXPECT_EQ(AUDIO_DDK_INVALID_PARAMETER, send(0x40, 2, { 1 }));
+    EXPECT_EQ(0, send(0x40, 0, {}));
+    EXPECT_EQ(0, send(0x40, 1, { 8 }));
+    EXPECT_EQ(0, send(0xC0, 0, {}));
     ON_CALL(*adapter, SendControlRequest(_, _, _, _, _, _, _, _, _))
         .WillByDefault(Invoke(
             [](AudioDeviceContext*, uint8_t, uint8_t, uint16_t, uint16_t, uint8_t* b, uint16_t, uint32_t, uint32_t& n) {
@@ -360,12 +360,12 @@ HWTEST_F(AudioDdkServiceTest, VendorTransferBoundaries, TestSize.Level1)
                 n = 1;
                 return 0;
             }));
-    EXPECT_EQ(0, send(0x80, 4, {}));
+    EXPECT_EQ(0, send(0xC0, 4, {}));
     ASSERT_EQ(1, x.size());
     EXPECT_EQ(9, x[0]);
     ON_CALL(*adapter, SendControlRequest(_, _, _, _, _, _, _, _, _))
         .WillByDefault(DoAll(SetArgReferee<8>(5), Return(0)));
-    EXPECT_EQ(AUDIO_DDK_SERVICE_ERROR, send(0x80, 4, {}));
+    EXPECT_EQ(AUDIO_DDK_SERVICE_ERROR, send(0xC0, 4, {}));
 }
 
 HWTEST_F(AudioDdkServiceTest, PcmPrefixSummarizesPayloadAndEmptyInput, TestSize.Level1)
@@ -440,3 +440,22 @@ HWTEST_F(AudioDdkServiceTest, WaitReadCapsRequestAndRejectsOversizedReply, TestS
     EXPECT_TRUE(data.empty());
 }
 } // 结束内部读取服务入口测试命名空间。
+
+namespace {
+HWTEST_F(AudioDdkServiceTest, VendorRequestRejectsNonVendorTypesBeforeUsbTransfer, TestSize.Level1)
+{
+    EXPECT_CALL(*adapter, SendControlRequest(_, _, _, _, _, _, _, _, _)).Times(0);
+    for (unsigned int type = 0; type <= UINT8_MAX; ++type) {
+        if ((type & 0x60) == 0x40) {
+            continue;
+        }
+        std::vector<uint8_t> output { 99 };
+        uint32_t transferred = 99;
+        EXPECT_EQ(service->SendVendorRequest(dev, static_cast<uint8_t>(type), 9, 0, 0, {}, 0, output, transferred),
+            AUDIO_DDK_INVALID_PARAMETER)
+            << type;
+        EXPECT_TRUE(output.empty());
+        EXPECT_EQ(transferred, 0U);
+    }
+}
+}

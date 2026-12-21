@@ -1303,10 +1303,12 @@ int32_t LinuxAudioOsAdapter::Write(AudioDeviceContext* ctx, const uint8_t* buffe
     if (ctx->playBuffer == nullptr) {
         return AUDIO_DDK_MEMORY_ERROR;
     }
+#ifdef AUDIO_DDK_PCM_TRACE
     const uint64_t traceSeq = ctx->playDiagnostics.queueWrites.fetch_add(1);
     if (traceSeq < PCM_TRACE_BLOCK_LIMIT) {
         TracePlaybackBytes(ctx, "adapter-input", buffer, bufferLen, traceSeq);
     }
+#endif
     size_t available = ctx->playBuffer->AvailableToWrite();
     size_t amount = std::min<size_t>(bufferLen, available);
     amount = AlignFrameBytes(static_cast<uint32_t>(amount), ctx->playFrameSize);
@@ -1315,6 +1317,7 @@ int32_t LinuxAudioOsAdapter::Write(AudioDeviceContext* ctx, const uint8_t* buffe
         amount = ctx->playBuffer->Write(buffer, amount);
         ctx->playBusinessPending.fetch_add(amount);
     }
+#ifdef AUDIO_DDK_PCM_TRACE
     if (amount > 0) {
         auto& diag = ctx->playDiagnostics;
         diag.acceptedDigest = UpdatePcmDigest(diag.acceptedDigest.load(), buffer, amount);
@@ -1328,6 +1331,7 @@ int32_t LinuxAudioOsAdapter::Write(AudioDeviceContext* ctx, const uint8_t* buffe
                  static_cast<unsigned long long>(available), static_cast<unsigned long long>(amount),
                  ctx->playFrameSize);
     }
+#endif
     ctx->playDiagnostics.accepted.fetch_add(amount);
     LogPlaybackDiagnostics(ctx, "write");
     *actualLen = static_cast<uint32_t>(amount);

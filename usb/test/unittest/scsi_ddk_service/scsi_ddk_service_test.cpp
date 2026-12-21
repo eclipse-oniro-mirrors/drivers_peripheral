@@ -13,6 +13,10 @@
  * limitations under the License.
  */
 
+#include "hdf_base.h"
+#include "ipc_skeleton.h"
+#include "scsi_os_adapter.h"
+#include "v2_0/iscsi_peripheral_ddk.h"
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
@@ -27,20 +31,23 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
-#include "hdf_base.h"
-#include "ipc_skeleton.h"
-#include "scsi_os_adapter.h"
-#include "v1_0/iscsi_peripheral_ddk.h"
 // 测试夹具直接建立设备表项，以真实临时文件验证映射和描述符生命周期。
-#define private public
-#include "scsi_ddk_service.h"
-#undef private
 #include "scsi_ddk_err_code.h"
+#include "scsi_ddk_service.h"
 #include "scsi_linux_adapter.h"
-#include "usbd_wrapper.h"
 #include "usb_ddk_permission.h"
+#include "usbd_wrapper.h"
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+namespace OHOS::HDI::Usb::ScsiDdk::V2_0 {
+// Restricts white-box access to this test translation unit without changing access specifiers.
+class ScsiDdkServiceTestPeer {
+public:
+    using OpenDevice = ScsiDdkService::OpenDevice;
+    static auto& Devices(ScsiDdkService& service) { return service.devices_; }
+};
+}
+
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 using namespace testing::ext;
 namespace {
 bool permissionGranted = true;
@@ -126,16 +133,16 @@ class ScsiDdkServiceTest : public testing::Test {
     // 为设备表登记当前调用方和两类带所有权标签的真实 fd。
     void Open(uint32_t size = DEVICE_MEM_MAP_SIZE, uint8_t interfaceIndex = INTERFACE_INDEX) {
         ResetMapping();
-        auto device = std::make_shared<ScsiDdkService::OpenDevice>();
+        auto device = std::make_shared<ScsiDdkServiceTestPeer::OpenDevice>();
         device->key = {DEVICE_ID, interfaceIndex};
         device->pid = OHOS::IPCSkeleton::GetCallingPid();
         ASSERT_GT(device->pid, 0);
-        ASSERT_EQ(service->devices_.count(device->key), 0U);
+        ASSERT_EQ(ScsiDdkServiceTestPeer::Devices(*service).count(device->key), 0U);
         device->devFd = open("/dev/null", O_RDWR | O_CLOEXEC);
         ASSERT_GE(device->devFd, 0);
         const auto tag = fdsan_create_owner_tag(FDSAN_OWNER_TYPE_FILE, LOG_DOMAIN);
         fdsan_exchange_owner_tag(device->devFd, 0, tag);
-        service->devices_.emplace(device->key, device);
+        ScsiDdkServiceTestPeer::Devices(*service).emplace(device->key, device);
         char name[] = "/data/local/tmp/scsi_service_ut_XXXXXX";
         device->memMapFd = mkstemp(name);
         if (device->memMapFd < 0) {
@@ -159,7 +166,7 @@ class ScsiDdkServiceTest : public testing::Test {
         permissionGranted = true;
         ASSERT_NO_FATAL_FAILURE(Open());
         ASSERT_NE(memory, nullptr);
-        auto device = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+        auto device = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
         const int32_t pid = device->pid;
         device->pid = pid + 1;
         EXPECT_EQ(call(*service, response), SCSIPERIPHERAL_DDK_NO_PERM);
@@ -171,7 +178,7 @@ class ScsiDdkServiceTest : public testing::Test {
         EXPECT_EQ(call(*service, response), SCSIPERIPHERAL_DDK_TIMEOUT);
         adapter->result = HDF_SUCCESS;
         EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX), HDF_SUCCESS);
-        EXPECT_TRUE(service->devices_.empty());
+        EXPECT_TRUE(ScsiDdkServiceTestPeer::Devices(*service).empty());
         service = std::make_unique<ScsiDdkService>(nullptr);
         ASSERT_NO_FATAL_FAILURE(Open());
         ASSERT_NE(memory, nullptr);
@@ -192,11 +199,11 @@ HWTEST_F(ScsiDdkServiceTest, ModulePermissionAndCloseOwnership, TestSize.Level1)
     ASSERT_NO_FATAL_FAILURE(Open());
     ASSERT_NE(memory, nullptr);
     EXPECT_EQ(service->Open(DEVICE_ID, INTERFACE_INDEX, fd), SCSIPERIPHERAL_DDK_INVALID_OPERATION);
-    auto device = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+    auto device = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
     const int32_t pid = device->pid;
     device->pid = pid + 1;
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX), SCSIPERIPHERAL_DDK_DEVICE_NOT_FOUND);
-    EXPECT_EQ(service->devices_.size(), 1U);
+    EXPECT_EQ(ScsiDdkServiceTestPeer::Devices(*service).size(), 1U);
     device->pid = pid;
     const int devFd = device->devFd;
     const int mapFd = device->memMapFd;
@@ -227,7 +234,7 @@ HWTEST_F(ScsiDdkServiceTest, ReplyFdScopesAndServiceDestruction, TestSize.Level1
     EXPECT_EQ(fcntl(outerFd, F_GETFD), -1);
     ASSERT_NO_FATAL_FAILURE(Open());
     ASSERT_NE(memory, nullptr);
-    auto device = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+    auto device = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
     const int devFd = device->devFd;
     const int mapFd = device->memMapFd;
     service.reset();
@@ -238,14 +245,14 @@ HWTEST_F(ScsiDdkServiceTest, ReplyFdScopesAndServiceDestruction, TestSize.Level1
 HWTEST_F(ScsiDdkServiceTest, IndependentInterfaceOwnershipAndClosedState, TestSize.Level1) {
     ASSERT_NO_FATAL_FAILURE(Open());
     ASSERT_NE(memory, nullptr);
-    auto first = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+    auto first = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
     ASSERT_NO_FATAL_FAILURE(Open(DEVICE_MEM_MAP_SIZE, INTERFACE_INDEX + 1));
     ASSERT_NE(memory, nullptr);
-    EXPECT_EQ(service->devices_.size(), 2U);
+    EXPECT_EQ(ScsiDdkServiceTestPeer::Devices(*service).size(), 2U);
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX + 1), HDF_SUCCESS);
-    EXPECT_EQ(service->devices_.size(), 1U);
+    EXPECT_EQ(ScsiDdkServiceTestPeer::Devices(*service).size(), 1U);
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX), HDF_SUCCESS);
-    service->devices_.emplace(first->key, first);
+    ScsiDdkServiceTestPeer::Devices(*service).emplace(first->key, first);
     ScsiPeripheralTestUnitReadyRequest request{};
     ScsiPeripheralResponse response{};
     EXPECT_EQ(service->TestUnitReady(DEVICE_ID, INTERFACE_INDEX, request, response),
@@ -260,7 +267,7 @@ HWTEST_F(ScsiDdkServiceTest, MappingFileSizeAndInvalidDescriptor, TestSize.Level
     request.memMapSize = DEVICE_MEM_MAP_SIZE;
     request.bufferLength = 512;
     ScsiPeripheralResponse response{};
-    auto device = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+    auto device = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
     ASSERT_EQ(ftruncate(device->memMapFd, 128), 0);
     EXPECT_EQ(service->Read10(DEVICE_ID, INTERFACE_INDEX, request, response), SCSIPERIPHERAL_DDK_INVALID_PARAMETER);
     ASSERT_EQ(ftruncate(device->memMapFd, DEVICE_MEM_MAP_SIZE), 0);
@@ -700,24 +707,124 @@ HWTEST_F(ScsiDdkServiceTest, MappedReadWritePreservesOffsetAndData, TestSize.Lev
 HWTEST_F(ScsiDdkServiceTest, ExtensionCloseKeepsOtherCallerResources, TestSize.Level1)
 {
     ASSERT_NO_FATAL_FAILURE(Open());
-    auto own = service->devices_.at({DEVICE_ID, INTERFACE_INDEX});
+    auto own = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX });
     ASSERT_NO_FATAL_FAILURE(Open(DEVICE_MEM_MAP_SIZE, INTERFACE_INDEX + 1));
-    auto other = service->devices_.at({DEVICE_ID, INTERFACE_INDEX + 1});
+    auto other = ScsiDdkServiceTestPeer::Devices(*service).at({ DEVICE_ID, INTERFACE_INDEX + 1 });
     const auto ownerPid = other->pid;
     other->pid = ownerPid + 1;
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX), HDF_SUCCESS);
-    EXPECT_EQ(service->devices_.size(), 1U);
+    EXPECT_EQ(ScsiDdkServiceTestPeer::Devices(*service).size(), 1U);
     EXPECT_EQ(own->devFd, -1);
     EXPECT_EQ(own->memMapFd, -1);
     EXPECT_GE(other->devFd, 0);
     EXPECT_GE(other->memMapFd, 0);
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX + 1), SCSIPERIPHERAL_DDK_DEVICE_NOT_FOUND);
-    EXPECT_EQ(service->devices_.size(), 1U);
+    EXPECT_EQ(ScsiDdkServiceTestPeer::Devices(*service).size(), 1U);
     other->pid = ownerPid;
     EXPECT_EQ(service->Close(DEVICE_ID, INTERFACE_INDEX + 1), HDF_SUCCESS);
-    EXPECT_TRUE(service->devices_.empty());
+    EXPECT_TRUE(ScsiDdkServiceTestPeer::Devices(*service).empty());
     EXPECT_EQ(other->devFd, -1);
     EXPECT_EQ(other->memMapFd, -1);
 }
 
 } // namespace
+
+#include "scsi_ddk_legacy_service.h"
+namespace Legacy = OHOS::HDI::Usb::ScsiDdk::V1_0;
+namespace {
+class LegacyBackendDouble : public ScsiDdkService {
+public:
+    LegacyBackendDouble()
+        : ScsiDdkService(nullptr)
+    {
+    }
+    int32_t Init() override { return permissionGranted ? 0 : SCSIPERIPHERAL_DDK_NO_PERM; }
+    int32_t Open(uint64_t, uint8_t, int& fd) override
+    {
+        if (opened) {
+            return SCSIPERIPHERAL_DDK_INVALID_OPERATION;
+        }
+        opened = true;
+        fd = 123;
+        return Init();
+    }
+    int32_t Close(uint64_t, uint8_t) override
+    {
+        opened = false;
+        return 0;
+    }
+    int32_t ReadCapacity10(uint64_t, uint8_t, const ScsiPeripheralReadCapacityRequest&,
+        ScsiPeripheralCapacityInfo& capacity, ScsiPeripheralResponse& response) override
+    {
+        capacity.lbLength = 512;
+        capacity.lbAddress = 1023;
+        response = {};
+        return capacityResult;
+    }
+    int32_t Read10(uint64_t deviceId, uint8_t interfaceIndex, const ScsiPeripheralIORequest& request,
+        ScsiPeripheralResponse& response) override
+    {
+        EXPECT_EQ(deviceId, 99U);
+        EXPECT_EQ(interfaceIndex, 3U);
+        EXPECT_EQ(request.bufferLength, 1024U);
+        EXPECT_EQ(request.memMapSize, 2048U);
+        EXPECT_EQ(request.offset, 0U);
+        EXPECT_EQ(request.timeout, 987U);
+        EXPECT_EQ(request.lbAddress, 12U);
+        response.status = 2;
+        response.transferredLength = 1024;
+        response.driverStatus = 8;
+        return 0;
+    }
+    bool opened = false;
+    int32_t capacityResult = 0;
+};
+class ScsiLegacyCompatibilityTest : public testing::Test { };
+HWTEST_F(ScsiLegacyCompatibilityTest, LegacyReadPreservesUnitsAndResponse, TestSize.Level1)
+{
+    permissionGranted = true;
+    OHOS::sptr<LegacyBackendDouble> backend = new LegacyBackendDouble();
+    Legacy::ScsiDdkLegacyService legacy(backend);
+    Legacy::ScsiPeripheralDevice device {};
+    int fd = -1;
+    ASSERT_EQ(legacy.Open(99, 3, device, fd), 0);
+    EXPECT_EQ(fd, 123);
+    EXPECT_EQ(device.lbLength, 512U);
+    Legacy::ScsiPeripheralIORequest request {};
+    request.lbAddress = 12;
+    request.transferLength = 2;
+    request.memMapSize = 2048;
+    request.timeout = 987;
+    Legacy::ScsiPeripheralResponse response {};
+    ASSERT_EQ(legacy.Read10(device, request, response), 0);
+    EXPECT_EQ(response.status, 2);
+    EXPECT_EQ(response.driverStatus, 8);
+    EXPECT_EQ(response.transferredLength, 1024);
+    permissionGranted = false;
+    EXPECT_EQ(legacy.Read10(device, request, response), SCSIPERIPHERAL_DDK_NO_PERM);
+    permissionGranted = true;
+    auto forged = device;
+    ++forged.memMapFd;
+    EXPECT_EQ(legacy.Read10(forged, request, response), SCSIPERIPHERAL_DDK_DEVICE_NOT_FOUND);
+    request.memMapSize = 511;
+    EXPECT_EQ(legacy.Read10(device, request, response), SCSIPERIPHERAL_DDK_INVALID_PARAMETER);
+    EXPECT_EQ(legacy.Close(device), 0);
+    EXPECT_EQ(legacy.Close(device), SCSIPERIPHERAL_DDK_DEVICE_NOT_FOUND);
+}
+HWTEST_F(ScsiLegacyCompatibilityTest, FailedCapacityRollsBackOpen, TestSize.Level1)
+{
+    permissionGranted = true;
+    OHOS::sptr<LegacyBackendDouble> backend = new LegacyBackendDouble();
+    Legacy::ScsiDdkLegacyService legacy(backend);
+    Legacy::ScsiPeripheralDevice device {};
+    int fd = -1;
+    backend->capacityResult = SCSIPERIPHERAL_DDK_IO_ERROR;
+    EXPECT_EQ(legacy.Open(99, 3, device, fd), SCSIPERIPHERAL_DDK_IO_ERROR);
+    EXPECT_FALSE(backend->opened);
+    backend->capacityResult = 0;
+    ASSERT_EQ(legacy.Open(99, 3, device, fd), 0);
+    Legacy::ScsiPeripheralDevice duplicate {};
+    EXPECT_EQ(legacy.Open(99, 3, duplicate, fd), SCSIPERIPHERAL_DDK_INVALID_OPERATION);
+    EXPECT_EQ(legacy.Close(device), 0);
+}
+}

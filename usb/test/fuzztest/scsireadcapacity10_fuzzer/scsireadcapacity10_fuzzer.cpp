@@ -21,7 +21,7 @@
 #include "hdf_log.h"
 #include "scsicommonfunction_fuzzer.h"
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 
 namespace OHOS {
 namespace SCSI {

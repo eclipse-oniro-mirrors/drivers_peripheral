@@ -19,7 +19,7 @@
 #include "hdf_log.h"
 #define HDF_LOG_TAG scsi_ddk_fuzzer
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 
 namespace OHOS {
 namespace SCSI {

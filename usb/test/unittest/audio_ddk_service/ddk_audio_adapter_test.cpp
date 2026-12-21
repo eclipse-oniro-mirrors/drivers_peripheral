@@ -3736,3 +3736,57 @@ HWTEST_F(AudioCaptureWaitTest, EmptyReadReturnsContinueWithoutStoppingCapture, T
     }
 }
 } // 结束内部等待周期测试命名空间。
+
+namespace OHOS::HDI::Usb::AudioDdk::V1_0 {
+HWTEST_F(AudioTransferCoverageTest, ExclusiveOpenRejectsOtherInterfacesAndProcesses, TestSize.Level1)
+{
+    LinuxAudioOsAdapter adapter;
+    auto entry = std::make_shared<AudioDeviceEntry>();
+    entry->deviceId = 42;
+    entry->pid = 9;
+    entry->interfaceIndex = 1;
+    adapter.deviceTable_[42] = entry;
+    for (auto state : { AudioDeviceState::OPENING, AudioDeviceState::OPENED, AudioDeviceState::CLOSING }) {
+        entry->state = state;
+        for (int32_t pid : { 9, 10 }) {
+            AudioDdkDevice result {};
+            EXPECT_EQ(adapter.OpenDevice(42, 2, pid, result), AUDIO_DDK_INVALID_OPERATION);
+            EXPECT_EQ(adapter.deviceTable_[42], entry);
+            EXPECT_EQ(entry->interfaceIndex, 1);
+            EXPECT_EQ(entry->pid, 9);
+        }
+    }
+    adapter.deviceTable_.clear();
+}
+}
+
+namespace OHOS::HDI::Usb::AudioDdk::V1_0 {
+HWTEST_F(AudioCaptureWaitTest, FutureGenerationIsRejectedWithoutConsumingFrames, TestSize.Level1)
+{
+    ctx->captureReadGeneration = 7;
+    ctx->captureOverflowPending = true;
+    uint8_t bytes[] = { 1, 2, 3, 4 };
+    WriteCaptureFrames(ctx, bytes, sizeof(bytes));
+    for (uint64_t generation : { uint64_t { 8 }, UINT64_MAX }) {
+        auto result = Read(false, generation);
+        EXPECT_EQ(result.error, AUDIO_DDK_INVALID_PARAMETER);
+        EXPECT_EQ(result.actual, 0U);
+        EXPECT_EQ(result.next, 7U);
+        EXPECT_EQ(ctx->captureBuffer->AvailableToRead(), sizeof(bytes));
+        EXPECT_TRUE(ctx->captureOverflowPending);
+    }
+    auto stale = Read(false, 6);
+    EXPECT_EQ(stale.error, AUDIO_DDK_SUCCESS);
+    EXPECT_EQ(stale.state, CAPTURE_READ_INTERRUPTED);
+    EXPECT_EQ(stale.next, 7U);
+    EXPECT_EQ(stale.actual, 0U);
+    EXPECT_EQ(ctx->captureBuffer->AvailableToRead(), sizeof(bytes));
+    auto current = Read(false, 7);
+    EXPECT_EQ(current.error, AUDIO_DDK_SUCCESS);
+    EXPECT_EQ(current.state, CAPTURE_READ_DATA);
+    EXPECT_EQ(current.actual, sizeof(bytes));
+    EXPECT_TRUE(current.overflow);
+    WriteCaptureFrames(ctx, bytes, sizeof(bytes));
+    EXPECT_EQ(Read(false, 7).actual, sizeof(bytes));
+}
+}

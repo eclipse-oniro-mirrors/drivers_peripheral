@@ -431,6 +431,10 @@ int32_t LinuxAudioOsAdapter::ReadCaptureWait(const AudioDdkDevice& dev, int32_t 
     if (amount == 0 || (drain && ctx->isCapturing.load())) {
         return AUDIO_DDK_INVALID_PARAMETER;
     }
+    nextGeneration = ctx->captureReadGeneration;
+    if (generation > nextGeneration) {
+        return AUDIO_DDK_INVALID_PARAMETER;
+    }
     bool ready = ctx->captureDeliveryCv.wait_for(lock, std::chrono::milliseconds(CAPTURE_READ_WAIT_TIME_MS),
         [ctx, generation]() {
         return ctx->captureReadClosing || ctx->captureReadStopped || !ctx->isCapturing.load() ||

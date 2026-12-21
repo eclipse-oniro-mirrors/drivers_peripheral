@@ -153,7 +153,18 @@ public:
     // 非阻塞读取完整 PCM 帧，actualLen 为实际交付量，overflow 为待报告溢出事件。
     virtual int32_t Read(AudioDeviceContext *ctx, uint8_t *buffer, uint32_t bufferLen,
         uint32_t *actualLen, bool &overflow) = 0;
-    // 内部同步读取以设备归属校验和上下文存活保护覆盖整个等待周期。
+    /**
+     * Synchronously waits for complete capture frames with ownership and context-lifetime protection.
+     * generation is a service-owned Flush boundary, not a per-request sequence number.
+     * Start with zero for a newly opened device, then pass back nextGeneration from successful calls.
+     * Reuse the same value until Flush advances it. During active delivery, an older value returns
+     * CAPTURE_READ_INTERRUPTED without consuming frames, allowing the caller to discard an old batch and adopt
+     * nextGeneration. A value ahead of the service counter returns AUDIO_DDK_INVALID_PARAMETER without waiting,
+     * consuming frames, or clearing pending overflow. It must not be used to choose a future boundary.
+     * Stop/Close termination takes precedence over resynchronizing an older generation.
+     * The caller must serialize waits for the same capture consumer and coordinate Close/Flush with
+     * its delivery thread. A Flush wakes pending waits; no batch is read across a generation mismatch.
+     */
     virtual int32_t ReadCaptureWait(const AudioDdkDevice&, int32_t, uint8_t*, uint32_t,
         uint32_t&, bool&, bool, uint64_t, uint32_t&, uint64_t&)
     {

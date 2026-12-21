@@ -13,21 +13,24 @@
  * limitations under the License.
  */
 
+#include "hdf_log.h"
+#include "scsi_ddk_legacy_service.h"
+#include "scsi_ddk_service.h"
+#include "usbd_wrapper.h"
+#include "v1_0/scsi_peripheral_ddk_stub.h"
+#include "v2_0/scsi_peripheral_ddk_stub.h"
 #include <hdf_base.h>
 #include <hdf_device_desc.h>
 #include <hdf_sbuf_ipc.h>
-#include "v1_0/scsi_peripheral_ddk_stub.h"
-#include "hdf_log.h"
-#include "scsi_ddk_service.h"
-#include "usbd_wrapper.h"
 
 #define HDF_LOG_TAG scsi_ddk_driver
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 
 struct HdfScsiDdkHost {
     struct IDeviceIoService ioService;
     OHOS::sptr<OHOS::IRemoteObject> stub;
+    OHOS::sptr<OHOS::IRemoteObject> legacyStub;
 };
 
 static int32_t ScsiDdkDriverDispatch(struct HdfDeviceIoClient *client, int cmdId, struct HdfSBuf *data,
@@ -48,8 +51,20 @@ static int32_t ScsiDdkDriverDispatch(struct HdfDeviceIoClient *client, int cmdId
         return HDF_ERR_INVALID_PARAM;
     }
 
+    const size_t position = dataParcel->GetReadPosition();
+    const auto descriptor = dataParcel->ReadInterfaceToken();
+    if (!dataParcel->RewindRead(position)) {
+        return HDF_ERR_INVALID_PARAM;
+    }
+    auto stub = descriptor == OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk::GetDescriptor()
+        ? hdfScsiDdkHost->legacyStub
+        : hdfScsiDdkHost->stub;
+    if (descriptor != OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk::GetDescriptor()
+        && descriptor != IScsiPeripheralDdk::GetDescriptor()) {
+        return HDF_ERR_INVALID_PARAM;
+    }
     ScsiDdkReplyFd replyFd;
-    return hdfScsiDdkHost->stub->SendRequest(cmdId, *dataParcel, *replyParcel, option);
+    return stub->SendRequest(cmdId, *dataParcel, *replyParcel, option);
 }
 
 static int HdfScsiDdkDriverInit(struct HdfDeviceObject *deviceObject)
@@ -71,21 +86,33 @@ static int HdfScsiDdkDriverBind(struct HdfDeviceObject *deviceObject)
     hdfScsiDdkHost->ioService.Open = nullptr;
     hdfScsiDdkHost->ioService.Release = nullptr;
 
-    auto serviceImpl = OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk::Get(true);
+    auto serviceImpl = GetScsiDdkBackend();
     if (serviceImpl == nullptr) {
         HDF_LOGE("%{public}s: failed to get implement service", __func__);
         delete hdfScsiDdkHost;
         return HDF_FAILURE;
     }
 
-    hdfScsiDdkHost->stub = OHOS::HDI::ObjectCollector::GetInstance().GetOrNewObject(serviceImpl,
-        OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk::GetDescriptor());
+    hdfScsiDdkHost->stub = OHOS::HDI::ObjectCollector::GetInstance().GetOrNewObject(
+        serviceImpl, OHOS::HDI::Usb::ScsiDdk::V2_0::IScsiPeripheralDdk::GetDescriptor());
     if (hdfScsiDdkHost->stub == nullptr) {
         HDF_LOGE("%{public}s: failed to get stub object", __func__);
         delete hdfScsiDdkHost;
         return HDF_FAILURE;
     }
 
+    OHOS::sptr<OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk> legacy
+        = new (std::nothrow) OHOS::HDI::Usb::ScsiDdk::V1_0::ScsiDdkLegacyService(serviceImpl);
+    if (legacy == nullptr) {
+        delete hdfScsiDdkHost;
+        return HDF_FAILURE;
+    }
+    hdfScsiDdkHost->legacyStub = OHOS::HDI::ObjectCollector::GetInstance().GetOrNewObject(
+        legacy, OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk::GetDescriptor());
+    if (hdfScsiDdkHost->legacyStub == nullptr) {
+        delete hdfScsiDdkHost;
+        return HDF_FAILURE;
+    }
     deviceObject->service = &hdfScsiDdkHost->ioService;
     return HDF_SUCCESS;
 }

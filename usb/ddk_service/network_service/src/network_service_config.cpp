@@ -23,6 +23,9 @@ namespace Usb {
 namespace NetworkDdk {
 namespace V1_0 {
 
+static constexpr uint8_t USB_REQUEST_TYPE_MASK = 0x60;
+static constexpr uint8_t USB_REQUEST_TYPE_VENDOR = 0x40;
+
 int32_t NetworkDdkService::GetProtocol(const NetworkDdkDevice& dev, uint32_t& protocol)
 {
     if (!VerifyPermission(PERMISSION_NAME)) {
@@ -391,6 +394,9 @@ int32_t NetworkDdkService::SendVendorRequest(const NetworkDdkDevice& dev,
         return NETWORK_DDK_IO_ERROR;
     }
 
+    if ((requestType & USB_REQUEST_TYPE_MASK) != USB_REQUEST_TYPE_VENDOR) {
+        return NETWORK_DDK_INVALID_PARAMETER;
+    }
     bool isIn = (requestType & USB_DIRECTION_IN) != 0;
     HDF_LOGI("SendVendorRequest: dir=%{public}s reqType=0x%{public}02X req=0x%{public}02X "
              "value=0x%{public}04X index=0x%{public}04X dataLen=%{public}u",

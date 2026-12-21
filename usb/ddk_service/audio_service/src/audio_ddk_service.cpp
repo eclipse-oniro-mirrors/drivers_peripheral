@@ -46,6 +46,9 @@ static constexpr uint32_t K_MAX_READ_BYTES = 512 * 1024;
 static constexpr uint32_t CONTROL_REQUEST_TIMEOUT_MS = 1000;
 static constexpr uint8_t MAX_AUDIO_CHANNELS = 8;
 static constexpr uint8_t USB_DIRECTION_IN_MASK = 0x80;
+static constexpr uint8_t USB_REQUEST_TYPE_MASK = 0x60;
+static constexpr uint8_t USB_REQUEST_TYPE_VENDOR = 0x40;
+#ifdef AUDIO_DDK_PCM_TRACE
 static constexpr size_t PCM_DIGEST_PREFIX_BYTES = 64;
 static constexpr size_t PCM_HEX_PREFIX_BYTES = 16;
 static constexpr size_t PCM_HEX_SAMPLE_COLUMNS = 3;
@@ -93,6 +96,7 @@ static AudioPcmPrefix GetPcmPrefix(const uint8_t* data, size_t length)
     }
     return result;
 }
+#endif
 
 static bool VerifyPermission(const std::string& permissionName)
 {
@@ -199,7 +203,7 @@ int32_t AudioDdkService::Open(uint64_t deviceId, uint8_t interfaceIndex, AudioDd
     dev.devAddr = static_cast<uint32_t>(deviceId & 0xFFFFFFFF);
     int32_t ret = osAdapter_->OpenDevice(deviceId, interfaceIndex, pid, dev);
     if (ret != HDF_SUCCESS) {
-        HDF_LOGE("Open: open device failed, ret=%{public}d (0x%{public}X)", ret, ret);
+        HDF_LOGE("Open: open device failed, ret=%{public}d", ret);
         return ret;
     }
     HDF_LOGI("Open: success.");
@@ -583,6 +587,7 @@ int32_t AudioDdkService::StopCapture(const AudioDdkDevice& dev)
     return linuxAdapter->StopCaptureStream(deviceRequest.GetContext());
 }
 
+#ifdef AUDIO_DDK_PCM_TRACE
 #ifndef __LITEOS__
 // 记录服务端写入返回值和实际接收长度。
 static void LogServiceWriteResult(AudioDeviceContext* traceContext, uint64_t traceSeq, int32_t ret, uint32_t actualLen)
@@ -593,6 +598,7 @@ static void LogServiceWriteResult(AudioDeviceContext* traceContext, uint64_t tra
                  traceContext, static_cast<unsigned long long>(traceSeq), ret, actualLen);
     }
 }
+#endif
 #endif
 int32_t AudioDdkService::Write(const AudioDdkDevice& dev, const std::vector<uint8_t>& data, uint32_t len,
                                int32_t& writtenLen)
@@ -616,6 +622,7 @@ int32_t AudioDdkService::Write(const AudioDdkDevice& dev, const std::vector<uint
     if (ret != AUDIO_DDK_SUCCESS) {
         return ret;
     }
+#ifdef AUDIO_DDK_PCM_TRACE
 #ifndef __LITEOS__
     auto* traceContext = deviceRequest.GetContext();
     const uint64_t traceSeq = traceContext->playDiagnostics.serviceWrites.fetch_add(1);
@@ -630,12 +637,15 @@ int32_t AudioDdkService::Write(const AudioDdkDevice& dev, const std::vector<uint
                  prefix.digest, prefix.nonzero, prefix.hex);
     }
 #endif
+#endif
     auto linuxAdapter = osAdapter_.get();
     uint32_t actualLen = 0;
     ret = linuxAdapter->Write(deviceRequest.GetContext(), data.data(), static_cast<uint32_t>(data.size()), len,
                               &actualLen);
+#ifdef AUDIO_DDK_PCM_TRACE
 #ifndef __LITEOS__
     LogServiceWriteResult(traceContext, traceSeq, ret, actualLen);
+#endif
 #endif
     if (ret == AUDIO_DDK_SUCCESS && actualLen > data.size()) {
         return AUDIO_DDK_SERVICE_ERROR;
@@ -723,6 +733,9 @@ int32_t AudioDdkService::SendVendorRequest(const AudioDdkDevice& dev, uint8_t re
     }
     if (osAdapter_ == nullptr) {
         return AUDIO_DDK_INVALID_OPERATION;
+    }
+    if ((requestType & USB_REQUEST_TYPE_MASK) != USB_REQUEST_TYPE_VENDOR) {
+        return AUDIO_DDK_INVALID_PARAMETER;
     }
     if (dataLen > kMaxControlTransferSize) {
         return AUDIO_DDK_INVALID_PARAMETER;

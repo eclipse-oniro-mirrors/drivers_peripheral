@@ -22,16 +22,16 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
 class LiteOsScsiOsAdapter : public ScsiOsAdapter {
 public:
     LiteOsScsiOsAdapter() = default;
     virtual ~LiteOsScsiOsAdapter() = default;
 
-    int32_t SendRequest(const Request& request, uint8_t *buffer, uint32_t bufferSize, Response& response) override;
+    int32_t SendRequest(const Request& request, uint8_t* buffer, uint32_t bufferSize, Response& response) override;
 };
-} // namespace V1_0
+} // namespace V2_0
 } // namespace ScsiDdk
 } // namespace Usb
 } // namespace HDI

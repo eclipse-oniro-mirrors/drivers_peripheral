@@ -25,7 +25,7 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
 typedef struct Request {
     // 当前请求使用的设备描述符，由服务端设备表项管理。
@@ -64,10 +64,10 @@ typedef struct Response {
 class ScsiOsAdapter {
 public:
     /** 同步提交一次命令，调用期间通过 buffer 收发数据，返回码表示本次收发结果。 */
-    virtual int32_t SendRequest(const Request& request, uint8_t *buffer, uint32_t bufferSize, Response& response) = 0;
+    virtual int32_t SendRequest(const Request& request, uint8_t* buffer, uint32_t bufferSize, Response& response) = 0;
 };
 
-} // V1_0 命名空间结束
+} // V2_0 命名空间结束
 } // ScsiDdk 命名空间结束
 } // Usb 命名空间结束
 } // HDI 命名空间结束

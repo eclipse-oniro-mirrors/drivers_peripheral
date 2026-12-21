@@ -39,7 +39,7 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
 constexpr uint8_t SCSIPERIPHERAL_MAX_SENSE_DATA_LEN = 252;
 constexpr uint8_t TWO_BYTE = 2;
@@ -66,28 +66,39 @@ static std::string BytesToHex(const uint8_t* data, size_t length)
 static std::string DxferDirectionToString(int direction)
 {
     switch (direction) {
-        case SG_DXFER_NONE: return "SG_DXFER_NONE";
-        case SG_DXFER_TO_DEV: return "SG_DXFER_TO_DEV";
-        case SG_DXFER_FROM_DEV: return "SG_DXFER_FROM_DEV";
-        case SG_DXFER_TO_FROM_DEV: return "SG_DXFER_TO_FROM_DEV";
-        default: return "UNKNOWN (" + std::to_string(direction) + ")";
+    case SG_DXFER_NONE:
+        return "SG_DXFER_NONE";
+    case SG_DXFER_TO_DEV:
+        return "SG_DXFER_TO_DEV";
+    case SG_DXFER_FROM_DEV:
+        return "SG_DXFER_FROM_DEV";
+    case SG_DXFER_TO_FROM_DEV:
+        return "SG_DXFER_TO_FROM_DEV";
+    default:
+        return "UNKNOWN (" + std::to_string(direction) + ")";
     }
 }
 static std::string ToString(const struct sg_io_hdr& ioHdr)
 {
     std::ostringstream buffer;
-    buffer << "sg_io_hdr{\n" << "  interface_id='" << ioHdr.interface_id << "' (" <<
-        static_cast<int>(ioHdr.interface_id) << ")\n" << "  cmdp=" <<  static_cast<void*>(ioHdr.cmdp) << " (";
+    buffer << "sg_io_hdr{\n"
+           << "  interface_id='" << ioHdr.interface_id << "' (" << static_cast<int>(ioHdr.interface_id) << ")\n"
+           << "  cmdp=" << static_cast<void*>(ioHdr.cmdp) << " (";
     if (ioHdr.cmdp && ioHdr.cmd_len > 0) {
         buffer << "CMD: " << BytesToHex(reinterpret_cast<const uint8_t*>(ioHdr.cmdp), ioHdr.cmd_len);
     } else {
         buffer << "NULL or empty CMD";
     }
-    buffer << ")\n" << "  cmd_len=" << static_cast<int>(ioHdr.cmd_len) << '\n' << "  dxfer_direction=" <<
-        DxferDirectionToString(ioHdr.dxfer_direction) << " (" << std::dec << ioHdr.dxfer_direction << ")\n" <<
-        "  dxferp=" << static_cast<void*>(ioHdr.dxferp) << '\n' << "  dxfer_len=" << ioHdr.dxfer_len << '\n' <<
-        "  sbp=" << static_cast<void*>(ioHdr.sbp) << '\n' << "  mx_sb_len=" << static_cast<int>(ioHdr.mx_sb_len) <<
-        '\n' << "  timeout=" << ioHdr.timeout << "\n" << "}";
+    buffer << ")\n"
+           << "  cmd_len=" << static_cast<int>(ioHdr.cmd_len) << '\n'
+           << "  dxfer_direction=" << DxferDirectionToString(ioHdr.dxfer_direction) << " (" << std::dec
+           << ioHdr.dxfer_direction << ")\n"
+           << "  dxferp=" << static_cast<void*>(ioHdr.dxferp) << '\n'
+           << "  dxfer_len=" << ioHdr.dxfer_len << '\n'
+           << "  sbp=" << static_cast<void*>(ioHdr.sbp) << '\n'
+           << "  mx_sb_len=" << static_cast<int>(ioHdr.mx_sb_len) << '\n'
+           << "  timeout=" << ioHdr.timeout << "\n"
+           << "}";
 
     return buffer.str();
 }
@@ -107,13 +118,13 @@ static void UpdateResponse(const struct sg_io_hdr& ioHdr, Response& response)
     if (ioHdr.resid >= 0 && static_cast<uint32_t>(ioHdr.resid) <= ioHdr.dxfer_len) {
         response.transferredLength = ioHdr.dxfer_len - static_cast<uint32_t>(ioHdr.resid);
     } else {
-        HDF_LOGW("%{public}s: invalid residual=%{public}d for submitted length=%{public}u",
-            __func__, ioHdr.resid, ioHdr.dxfer_len);
+        HDF_LOGW("%{public}s: invalid residual=%{public}d for submitted length=%{public}u", __func__, ioHdr.resid,
+            ioHdr.dxfer_len);
     }
 }
 
-int32_t LinuxScsiOsAdapter::SendRequest(const Request& request, uint8_t *buffer, uint32_t bufferSize,
-    Response& response)
+int32_t LinuxScsiOsAdapter::SendRequest(
+    const Request& request, uint8_t* buffer, uint32_t bufferSize, Response& response)
 {
     const size_t cmdLen = request.commandDescriptorBlock.size();
     if (cmdLen == 0 || cmdLen > UINT8_MAX) {
@@ -168,8 +179,8 @@ int32_t LinuxScsiOsAdapter::SendRequest(const Request& request, uint8_t *buffer,
         transferResult = SCSIPERIPHERAL_DDK_TIMEOUT;
     } else {
         // Linux 可能根据设备 Sense 生成 TARGET、NEXUS、ALLOC、MEDIUM 等主机标记。
-        const bool deviceResult = ioHdr.host_status >= HOST_DID_TARGET_FAILURE &&
-            ioHdr.host_status <= HOST_DID_MEDIUM_ERROR;
+        const bool deviceResult
+            = ioHdr.host_status >= HOST_DID_TARGET_FAILURE && ioHdr.host_status <= HOST_DID_MEDIUM_ERROR;
         const bool hostError = ioHdr.host_status != 0 && ioHdr.host_status != HOST_DID_PASSTHROUGH && !deviceResult;
         const bool driverError = driverStatus != 0 && driverStatus != DRIVER_SENSE && driverStatus != DRIVER_MEDIA;
         if (hostError || driverError) {
@@ -178,8 +189,8 @@ int32_t LinuxScsiOsAdapter::SendRequest(const Request& request, uint8_t *buffer,
     }
     if (transferResult != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: SG_IO transfer failed, status=0x%{public}02x, host=0x%{public}04x, "
-            "driver=0x%{public}04x, ret=%{public}d", __func__, ioHdr.status, ioHdr.host_status,
-            ioHdr.driver_status, transferResult);
+                 "driver=0x%{public}04x, ret=%{public}d",
+            __func__, ioHdr.status, ioHdr.host_status, ioHdr.driver_status, transferResult);
         return transferResult;
     }
 
@@ -194,7 +205,7 @@ int32_t LinuxScsiOsAdapter::SendRequest(const Request& request, uint8_t *buffer,
 
     return HDF_SUCCESS;
 }
-} // V1_0 命名空间结束
+} // V2_0 命名空间结束
 } // ScsiDdk 命名空间结束
 } // Usb 命名空间结束
 } // HDI 命名空间结束

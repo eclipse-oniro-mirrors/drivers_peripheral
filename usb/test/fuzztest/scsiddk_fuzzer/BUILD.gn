@@ -29,8 +29,8 @@ ohos_fuzztest("ScsiDdkFuzzTest") {
 
   external_deps = [
     "c_utils:utils",
-    "drivers_interface_usb:libscsi_ddk_proxy_1.0",
-    "drivers_interface_usb:libscsi_ddk_stub_1.0",
+    "drivers_interface_usb:libscsi_ddk_proxy_2.0",
+    "drivers_interface_usb:libscsi_ddk_stub_2.0",
     "hdf_core:libhdf_utils",
     "hdf_core:libhdi",
     "hilog:libhilog",

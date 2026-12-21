@@ -53,7 +53,7 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
 constexpr uint8_t THIRTY_TWO_BIT = 32;
 constexpr uint8_t SCSIPERIPHERAL_MAX_SENSE_DATA_LEN = 252;
@@ -102,8 +102,8 @@ static const std::string PERMISSION_NAME = "ohos.permission.ACCESS_DDK_SCSI_PERI
 class MemMapFinalizer {
 public:
     MemMapFinalizer() = default;
-    MemMapFinalizer(const MemMapFinalizer &) = delete;
-    MemMapFinalizer &operator=(const MemMapFinalizer &) = delete;
+    MemMapFinalizer(const MemMapFinalizer&) = delete;
+    MemMapFinalizer& operator=(const MemMapFinalizer&) = delete;
 
     ~MemMapFinalizer()
     {
@@ -112,19 +112,19 @@ public:
         }
     }
 
-    uint8_t *Map(int fd, uint32_t size)
+    uint8_t* Map(int fd, uint32_t size)
     {
         size_ = size;
         buffer_ = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-        return static_cast<uint8_t *>(buffer_);
+        return static_cast<uint8_t*>(buffer_);
     }
 
 private:
-    void *buffer_ = MAP_FAILED;
+    void* buffer_ = MAP_FAILED;
     uint32_t size_ = 0;
 };
 
-template<typename Func, typename ResultType = decltype(std::declval<Func>()())>
+template <typename Func, typename ResultType = decltype(std::declval<Func>()())>
 ResultType TrackTime(Func&& func, const char* desc = "")
 {
     auto start = std::chrono::high_resolution_clock::now();
@@ -135,28 +135,22 @@ ResultType TrackTime(Func&& func, const char* desc = "")
     return result;
 }
 
-inline uint32_t GetBusNum(uint64_t devHandle)
-{
-    return static_cast<uint32_t>(devHandle >> THIRTY_TWO_BIT);
-}
+inline uint32_t GetBusNum(uint64_t devHandle) { return static_cast<uint32_t>(devHandle >> THIRTY_TWO_BIT); }
 
-inline uint32_t GetDevNum(uint64_t devHandle)
-{
-    return static_cast<uint32_t>(devHandle & 0xFFFFFFFF);
-}
+inline uint32_t GetDevNum(uint64_t devHandle) { return static_cast<uint32_t>(devHandle & 0xFFFFFFFF); }
 
-static bool VerifyPermission(const std::string &permissionName)
+static bool VerifyPermission(const std::string& permissionName)
 {
     return DdkPermissionManager::VerifyPermission(permissionName);
 }
 
-static inline void SetUint16(unsigned char *cdb, int start, uint16_t val)
+static inline void SetUint16(unsigned char* cdb, int start, uint16_t val)
 {
     cdb[start] = (val >> EIGHT_BIT) & BYTE_MASK;
     cdb[start + ONE_BYTE] = val & BYTE_MASK;
 }
 
-static inline void SetUint32(unsigned char *cdb, int start, uint32_t val)
+static inline void SetUint32(unsigned char* cdb, int start, uint32_t val)
 {
     cdb[start] = (val >> TWENTY_FOUR_BIT) & BYTE_MASK;
     cdb[start + ONE_BYTE] = (val >> SIXTEEN_BIT) & BYTE_MASK;
@@ -164,29 +158,27 @@ static inline void SetUint32(unsigned char *cdb, int start, uint32_t val)
     cdb[start + THREE_BYTE] = val & BYTE_MASK;
 }
 
-static inline void SetUint64(unsigned char *cdb, int start, uint64_t val)
+static inline void SetUint64(unsigned char* cdb, int start, uint64_t val)
 {
     SetUint32(cdb, start, static_cast<uint32_t>(val >> THIRTY_TWO_BIT));
     SetUint32(cdb, start + FOUR_BYTE, static_cast<uint32_t>(val));
 }
 
-static inline uint32_t GetUint32(unsigned char *buf, int start)
+static inline uint32_t GetUint32(unsigned char* buf, int start)
 {
-    return (
-        (static_cast<uint32_t>(buf[start]) << TWENTY_FOUR_BIT) |
-        (static_cast<uint32_t>(buf[start + ONE_BYTE]) << SIXTEEN_BIT) |
-        (static_cast<uint32_t>(buf[start + TWO_BYTE]) << EIGHT_BIT) |
-        (static_cast<uint32_t>(buf[start + THREE_BYTE]))
-    );
+    return ((static_cast<uint32_t>(buf[start]) << TWENTY_FOUR_BIT)
+        | (static_cast<uint32_t>(buf[start + ONE_BYTE]) << SIXTEEN_BIT)
+        | (static_cast<uint32_t>(buf[start + TWO_BYTE]) << EIGHT_BIT)
+        | (static_cast<uint32_t>(buf[start + THREE_BYTE])));
 }
 
-static inline uint64_t GetUint64(unsigned char *buf, int start)
+static inline uint64_t GetUint64(unsigned char* buf, int start)
 {
     return (static_cast<uint64_t>(GetUint32(buf, start)) << THIRTY_TWO_BIT) | GetUint32(buf, start + FOUR_BYTE);
 }
 
-static void BuildCdbForReadAndWrite(const ScsiPeripheralIORequest& request, unsigned char cdb[CDB_LENGTH_TEN],
-    uint8_t operationCode)
+static void BuildCdbForReadAndWrite(
+    const ScsiPeripheralIORequest& request, unsigned char cdb[CDB_LENGTH_TEN], uint8_t operationCode)
 {
     cdb[0] = operationCode;
     cdb[ONE_BYTE] = request.byte1;
@@ -198,11 +190,11 @@ static void BuildCdbForReadAndWrite(const ScsiPeripheralIORequest& request, unsi
 
 // 校验并映射本次缓冲范围，按 initialize 参数清零接收区域。
 static int32_t AllocateAndInitializeBuffer(int memMapFd, uint32_t memMapSize, uint32_t offset,
-    uint32_t allocationLength, bool initialize, MemMapFinalizer &mapping, uint8_t *&buffer)
+    uint32_t allocationLength, bool initialize, MemMapFinalizer& mapping, uint8_t*& buffer)
 {
     if (memMapSize == 0 || offset > memMapSize || allocationLength > memMapSize - offset) {
-        HDF_LOGE("%{public}s: invalid mapped range, size=%{public}u, offset=%{public}u, length=%{public}u",
-            __func__, memMapSize, offset, allocationLength);
+        HDF_LOGE("%{public}s: invalid mapped range, size=%{public}u, offset=%{public}u, length=%{public}u", __func__,
+            memMapSize, offset, allocationLength);
         return SCSIPERIPHERAL_DDK_INVALID_PARAMETER;
     }
     struct stat fileInfo = {};
@@ -217,7 +209,7 @@ static int32_t AllocateAndInitializeBuffer(int memMapFd, uint32_t memMapSize, ui
     if (allocationLength == 0) {
         return HDF_SUCCESS;
     }
-    auto *base = mapping.Map(memMapFd, offset + allocationLength);
+    auto* base = mapping.Map(memMapFd, offset + allocationLength);
     if (base == MAP_FAILED) {
         HDF_LOGE("%{public}s: mmap failed, errno=%{public}d", __func__, errno);
         return SCSIPERIPHERAL_DDK_MEMORY_ERROR;
@@ -245,15 +237,18 @@ static void UpdateResponseFromOsAdapter(ScsiPeripheralResponse& response, const 
     response.transferredLength = resp.transferredLength;
 }
 
-extern "C" IScsiPeripheralDdk *ScsiPeripheralDdkImplGetInstance(void)
+sptr<ScsiDdkService> GetScsiDdkBackend()
 {
-    std::shared_ptr<ScsiOsAdapter> osAdapter;
-    #ifdef __LITEOS__
+    static const auto backend = [] {
+        std::shared_ptr<ScsiOsAdapter> osAdapter;
+#ifdef __LITEOS__
         osAdapter = std::make_shared<LiteosScsiOsAdapter>();
-    #else
+#else
         osAdapter = std::make_shared<LinuxScsiOsAdapter>();
-    #endif
-    return new (std::nothrow) ScsiDdkService(osAdapter);
+#endif
+        return sptr<ScsiDdkService>(new (std::nothrow) ScsiDdkService(osAdapter));
+    }();
+    return backend;
 }
 
 namespace {
@@ -1078,7 +1073,7 @@ int32_t ScsiDdkService::StartStopUnit(uint64_t deviceId, uint8_t interfaceIndex,
 
     return HDF_SUCCESS;
 }
-} // V1_0 命名空间结束
+} // V2_0 命名空间结束
 } // ScsiDdk 命名空间结束
 } // Usb 命名空间结束
 } // HDI 命名空间结束

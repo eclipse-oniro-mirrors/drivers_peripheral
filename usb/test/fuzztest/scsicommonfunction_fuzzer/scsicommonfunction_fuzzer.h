@@ -16,14 +16,13 @@
 #ifndef SCSICOMMONFUNCTION_FUZZER_H
 #define SCSICOMMONFUNCTION_FUZZER_H
 
-#include <unistd.h>
 #include "usbd_wrapper.h"
 #include "v1_0/iusb_interface.h"
 #include "v1_0/usb_types.h"
-#include "v1_0/iscsi_peripheral_ddk.h"
+#include "v2_0/iscsi_peripheral_ddk.h"
+#include <unistd.h>
 
-
-using OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk;
+using OHOS::HDI::Usb::ScsiDdk::V2_0::IScsiPeripheralDdk;
 
 namespace OHOS {
 namespace SCSI {

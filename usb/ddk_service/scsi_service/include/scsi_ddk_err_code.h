@@ -20,7 +20,7 @@ namespace OHOS {
 namespace HDI {
 namespace Usb {
 namespace ScsiDdk {
-namespace V1_0 {
+namespace V2_0 {
 
 enum ScsiPeripheralDdkErrCode {
     SCSIPERIPHERAL_DDK_NO_PERM = 201,
@@ -34,7 +34,7 @@ enum ScsiPeripheralDdkErrCode {
     SCSIPERIPHERAL_DDK_DEVICE_NOT_FOUND = 31700007,
 };
 
-} // V1_0
+} // V2_0
 } // ScsiDdk
 } // Usb
 } // HDI

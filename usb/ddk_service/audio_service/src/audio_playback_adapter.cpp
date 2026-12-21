@@ -44,6 +44,7 @@ namespace OHOS::HDI::Usb::AudioDdk::V1_0 {
 using namespace AudioAdapterInternal;
 
 // 组织播放传输、反馈处理及流的排空和清空。
+#ifdef AUDIO_DDK_PCM_TRACE
 namespace AudioAdapterInternal {
 uint32_t UpdatePcmDigest(uint32_t state, const uint8_t* data, size_t length)
 {
@@ -77,6 +78,7 @@ AudioPcmPrefix GetPcmPrefix(const uint8_t* data, size_t length)
     return result;
 }
 }
+#endif
 
 namespace AudioAdapterInternal {
 // 读取从 Open 起累计的播放诊断计数，输出传输和供数状态。
@@ -116,6 +118,7 @@ void LogPlaybackDiagnostics(AudioDeviceContext* ctx, const char* phase, bool for
 }
 }
 
+#ifdef AUDIO_DDK_PCM_TRACE
 namespace AudioAdapterInternal {
 void ReadPlaybackTraceSamples(AudioDeviceContext* ctx, const uint8_t* data, size_t length,
                               int64_t (&samples)[PCM_TRACE_SAMPLE_COUNT])
@@ -174,6 +177,7 @@ void LogPlaybackDigests(AudioDeviceContext* ctx, const char* phase)
              d.preparedDigest.load());
 }
 }
+#endif
 
 namespace AudioAdapterInternal {
 void RecordPlaybackCallbackGap(AudioDeviceContext* ctx)
@@ -224,7 +228,9 @@ void RecordPlaybackCompletion(AudioDeviceContext* ctx, const libusb_transfer* tr
     }
     int index = FindPlaybackTransferIndex(ctx, transfer);
     const int count = std::min(transfer->num_iso_packets, ctx->playIsoPackets);
+#ifdef AUDIO_DDK_PCM_TRACE
     size_t offset = 0;
+#endif
     for (int packetIndex = 0; packetIndex < count; packetIndex++) {
         const auto& packet = transfer->iso_packet_desc[packetIndex];
         const size_t business = index < 0 ? 0 : ctx->playTransferPacketBusiness[index][packetIndex];
@@ -238,6 +244,7 @@ void RecordPlaybackCompletion(AudioDeviceContext* ctx, const libusb_transfer* tr
         } else {
             diag.packetError.fetch_add(1);
         }
+#ifdef AUDIO_DDK_PCM_TRACE
         if (business != 0) {
             const uint64_t sequence = diag.completedBlocks.fetch_add(1);
             if (sequence < PCM_TRACE_BLOCK_LIMIT) {
@@ -250,6 +257,7 @@ void RecordPlaybackCompletion(AudioDeviceContext* ctx, const libusb_transfer* tr
             }
         }
         offset += packet.length;
+#endif
     }
     if (count < ctx->playIsoPackets) {
         diag.packetError.fetch_add(static_cast<uint64_t>(ctx->playIsoPackets - count));
@@ -399,6 +407,7 @@ void LinuxAudioOsAdapter::PreparePlayTransfer(AudioDeviceContext* ctx, int index
         transfer->iso_packet_desc[packetIndex].length = sendLen;
         ctx->playTransferPacketBusiness[index][packetIndex] = business;
         ctx->playTransferBusiness[index] += business;
+#ifdef AUDIO_DDK_PCM_TRACE
         if (business != 0) {
             auto& diag = ctx->playDiagnostics;
             const uint64_t sequence = diag.preparedBlocks.fetch_add(1);
@@ -412,6 +421,7 @@ void LinuxAudioOsAdapter::PreparePlayTransfer(AudioDeviceContext* ctx, int index
                          static_cast<unsigned long long>(business), static_cast<unsigned int>(transfer->endpoint));
             }
         }
+#endif
         offset += sendLen;
     }
     transfer->length = static_cast<int>(offset);
@@ -690,7 +700,9 @@ int32_t LinuxAudioOsAdapter::StopPlayStream(AudioDeviceContext* ctx)
     ResetPlayPendingFromBuffer(ctx);
     ctx->playError = 0;
     LogPlaybackDiagnostics(ctx, "stop-ready", true);
+#ifdef AUDIO_DDK_PCM_TRACE
     LogPlaybackDigests(ctx, "stop-digests");
+#endif
     return AUDIO_DDK_SUCCESS;
 }
 
@@ -806,6 +818,7 @@ int32_t LinuxAudioOsAdapter::FlushPlayback(AudioDeviceContext* ctx)
     ctx->playSampleAccum = 0;
     ctx->playError = 0;
     LogPlaybackDiagnostics(ctx, "flush-ready", true);
+#ifdef AUDIO_DDK_PCM_TRACE
     LogPlaybackDigests(ctx, "flush-digests");
     auto& diag = ctx->playDiagnostics;
     diag.traceRound.fetch_add(1);
@@ -817,6 +830,7 @@ int32_t LinuxAudioOsAdapter::FlushPlayback(AudioDeviceContext* ctx)
     diag.preparedDigest = PCM_DIGEST_OFFSET;
     diag.tracedAcceptedBytes = 0;
     diag.tracedPreparedBytes = 0;
+#endif
     return AUDIO_DDK_SUCCESS;
 }
 

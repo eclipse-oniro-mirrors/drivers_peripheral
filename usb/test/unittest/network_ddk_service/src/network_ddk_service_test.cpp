@@ -655,24 +655,12 @@ class ServiceFixture : public testing::Test {
         NetworkDeviceInfo info{};
         NetworkErrorDetail error{};
         NetworkLinkStateInfo link{};
-        return {service.Start(dev),
-                service.Stop(dev),
-                service.GetProtocol(dev, v),
-                service.GetDeviceInfo(dev, info),
-                service.GetCapabilities(dev, v),
-                service.GetMacAddr(dev, out),
-                service.SetMacAddr(dev, b),
-                service.GetMtu(dev, v),
-                service.GetLinkState(dev, link),
-                service.SetPacketFilter(dev, 0),
-                service.SetMulticastFilter(dev, {}, 0),
-                service.Send(dev, b, 14, n),
-                service.UnsubscribeRx(dev),
-                service.UnsubscribeLink(dev),
-                service.GetStats(dev, stats),
-                service.GetLastError(dev, error),
-                service.SetTxTerminationMode(dev, 0),
-                service.SendVendorRequest(dev, 0, 0, 0, 0, {}, 0, out, n)};
+        return { service.Start(dev), service.Stop(dev), service.GetProtocol(dev, v), service.GetDeviceInfo(dev, info),
+            service.GetCapabilities(dev, v), service.GetMacAddr(dev, out), service.SetMacAddr(dev, b),
+            service.GetMtu(dev, v), service.GetLinkState(dev, link), service.SetPacketFilter(dev, 0),
+            service.SetMulticastFilter(dev, {}, 0), service.Send(dev, b, 14, n), service.UnsubscribeRx(dev),
+            service.UnsubscribeLink(dev), service.GetStats(dev, stats), service.GetLastError(dev, error),
+            service.SetTxTerminationMode(dev, 0), service.SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 0, out, n) };
     }
 };
 HWTEST_F(ServiceFixture, PermissionGatesEveryPublicEntry, TestSize.Level1) {
@@ -845,31 +833,48 @@ HWTEST_F(ServiceFixture, NcmMacFailureBlocksBusinessAndPreservesDiagnostics, Tes
     EXPECT_EQ(service.SetPacketFilter(dev, 0), NETWORK_DDK_IO_ERROR);
     EXPECT_EQ(service.SetMulticastFilter(dev, {}, 0), NETWORK_DDK_IO_ERROR);
     EXPECT_EQ(service.SetTxTerminationMode(dev, 0), NETWORK_DDK_IO_ERROR);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {}, 0, out, n), NETWORK_DDK_IO_ERROR);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 0, out, n), NETWORK_DDK_IO_ERROR);
     bool running = false;
     EXPECT_EQ(service.SubscribeRx(dev, running), NETWORK_DDK_IO_ERROR);
     EXPECT_EQ(service.SubscribeLink(dev), NETWORK_DDK_IO_ERROR);
     EXPECT_EQ(service.UnsubscribeRx(dev), 0);
     EXPECT_EQ(service.UnsubscribeLink(dev), 0);
 }
+HWTEST_F(ServiceFixture, VendorRequestRejectsNonVendorTypes, TestSize.Level1)
+{
+    Open();
+    adapter->controlResult = HDF_ERR_TIMEOUT;
+    for (unsigned int type = 0; type <= UINT8_MAX; ++type) {
+        if ((type & 0x60) == 0x40) {
+            continue;
+        }
+        std::vector<uint8_t> output { 99 };
+        int32_t transferred = 99;
+        EXPECT_EQ(service.SendVendorRequest(dev, static_cast<uint8_t>(type), 9, 0, 0, {}, 0, output, transferred),
+            NETWORK_DDK_INVALID_PARAMETER)
+            << type;
+        EXPECT_TRUE(output.empty());
+        EXPECT_EQ(transferred, 0);
+    }
+}
 HWTEST_F(ServiceFixture, VendorTransferChecksDirectionAndRetainsNativeError, TestSize.Level1) {
     Open();
     std::vector<uint8_t> out;
     int32_t n = 0;
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {}, 65536, out, n), NETWORK_DDK_INVALID_PARAMETER);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {}, 1, out, n), NETWORK_DDK_INVALID_PARAMETER);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {1}, 2, out, n), NETWORK_DDK_INVALID_PARAMETER);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {}, 0, out, n), 0);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0, 0, 0, 0, {1, 2}, 2, out, n), 0);
-    EXPECT_EQ(service.SendVendorRequest(dev, 0x80, 0, 0, 0, {}, 4, out, n), 0);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 65536, out, n), NETWORK_DDK_INVALID_PARAMETER);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 1, out, n), NETWORK_DDK_INVALID_PARAMETER);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, { 1 }, 2, out, n), NETWORK_DDK_INVALID_PARAMETER);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, {}, 0, out, n), 0);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0x40, 0, 0, 0, { 1, 2 }, 2, out, n), 0);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0xC0, 0, 0, 0, {}, 4, out, n), 0);
     EXPECT_EQ(out, std::vector<uint8_t>({42, 42}));
-    EXPECT_EQ(service.SendVendorRequest(dev, 0x80, 0, 0, 0, {}, 2, out, n), 0);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0xC0, 0, 0, 0, {}, 2, out, n), 0);
     EXPECT_EQ(out.size(), 2u);
     adapter->transferred = 0;
-    EXPECT_EQ(service.SendVendorRequest(dev, 0x80, 0, 0, 0, {}, 2, out, n), 0);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0xC0, 0, 0, 0, {}, 2, out, n), 0);
     EXPECT_TRUE(out.empty());
     adapter->controlResult = HDF_ERR_TIMEOUT;
-    EXPECT_EQ(service.SendVendorRequest(dev, 0x80, 0, 0, 0, {}, 2, out, n), NETWORK_DDK_TIMEOUT);
+    EXPECT_EQ(service.SendVendorRequest(dev, 0xC0, 0, 0, 0, {}, 2, out, n), NETWORK_DDK_TIMEOUT);
     EXPECT_EQ(Impl()->lastError.nativeError, 110);
 }
 HWTEST_F(ServiceFixture, SendChecksLengthStateAndMappedErrors, TestSize.Level1) {
@@ -1221,7 +1226,7 @@ HWTEST_F(ServiceFixture, AllocationFailuresReturnMemoryErrorAndAllowRetry, TestS
     std::vector<uint8_t> out;
     int32_t n = 0;
     serviceAllocationCountdown = 0;
-    result = service.SendVendorRequest(dev, 0x80, 0, 0, 0, {}, 400, out, n);
+    result = service.SendVendorRequest(dev, 0xC0, 0, 0, 0, {}, 400, out, n);
     serviceAllocationCountdown = -1;
     EXPECT_EQ(result, NETWORK_DDK_MEMORY_ERROR);
     EXPECT_EQ(service.Close(dev), 0);

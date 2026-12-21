@@ -14,6 +14,7 @@
  */
 
 #include "blockstorage_ddk_service.h"
+#include "blockstorage_response_parser.h"
 
 #include <cinttypes>
 #include <cstdlib>
@@ -77,17 +78,6 @@ private:
     uint8_t *buffer_;
     uint32_t size_;
 };
-
-
-// 只读取已经由调用方确认存在的设备字段，复用 SCSI 的大端解码规则。
-static uint64_t ReadBigEndian(const uint8_t *bytes, uint32_t width)
-{
-    uint64_t value = 0;
-    for (uint32_t index = 0; index < width; ++index) {
-        value = (value << 8) | bytes[index];
-    }
-    return value;
-}
 
 static void CopyDeviceResponse(const ScsiResponse &source, BlockStorageResponse &result)
 {
@@ -162,13 +152,12 @@ void BlockStorageDdkService::RecordError(BlockStorageServiceImpl *impl, int32_t 
     impl->lastError.ascq      = 0;
     impl->lastError.senseKeyStr = "";
 
-    if (resp.senseData.size() > 2) {
-        impl->lastError.senseKey = static_cast<uint8_t>(resp.senseData[2] & 0x0F);
-    }
+    const auto sense = ParseBlockStorageSense(resp.senseData.data(), resp.senseData.size());
+    impl->lastError.senseKey = sense.key;
+    impl->lastError.asc = sense.asc;
+    impl->lastError.ascq = sense.ascq;
     if (resp.senseData.size() >= 14) {
-        impl->lastError.asc  = resp.senseData[12];
-        impl->lastError.ascq = resp.senseData[13];
-        impl->lastError.senseKeyStr = SenseKeyToString(impl->lastError.senseKey);
+        impl->lastError.senseKeyStr = SenseKeyToString(sense.key);
     }
 }
 
@@ -521,8 +510,9 @@ int32_t BlockStorageDdkService::QueryCapacity(BlockStorageServiceImpl *impl,
     if (completion.status != 0 || completion.transferredLength < 8 || completion.transferredLength > 8) {
         return HDF_SUCCESS;
     }
-    uint64_t lastLba = ReadBigEndian(bytes, 4);
-    uint32_t size = static_cast<uint32_t>(ReadBigEndian(bytes + 4, 4));
+    uint64_t lastLba = 0;
+    uint32_t size = 0;
+    ParseBlockStorageCapacity(bytes, completion.transferredLength, false, lastLba, size);
     if (lastLba == kMaxLba10Byte) {
         uint8_t extended[kCdb16Len] = {0x9E, 0x10};
         extended[13] = kReadCap16DataLen;
@@ -537,8 +527,7 @@ int32_t BlockStorageDdkService::QueryCapacity(BlockStorageServiceImpl *impl,
         if (completion.status != 0 || completion.transferredLength < 12 || completion.transferredLength > sizeof(bytes)) {
             return HDF_SUCCESS;
         }
-        lastLba = ReadBigEndian(bytes, 8);
-        size = static_cast<uint32_t>(ReadBigEndian(bytes + 8, 4));
+        ParseBlockStorageCapacity(bytes, completion.transferredLength, true, lastLba, size);
     }
     // 仅将可表示且可用于后续字节长度计算的几何信息写入输出。
     if (size != 0 && lastLba != UINT64_MAX) {

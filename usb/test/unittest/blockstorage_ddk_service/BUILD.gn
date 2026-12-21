@@ -59,7 +59,7 @@ foreach(test_name, [
   }
 }
 
-group("blockstorage_unittest") {
+group("blockstorage_ddk_service_unittest") {
   testonly = true
   deps = [
     ":blockstorage_service_test",

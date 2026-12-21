@@ -42,6 +42,7 @@ group("audio_ddk_service_unittest") {
 }
 
 ohos_unittest("ddk_audio_service_test") {
+  defines = [ "AUDIO_DDK_PCM_TRACE" ]
   module_out_path = module_output_path
   sources = [
     "ddk_audio_service_test.cpp",
@@ -79,6 +80,7 @@ ohos_unittest("ddk_audio_service_test") {
 }
 
 ohos_unittest("ddk_audio_adapter_test") {
+  defines = [ "AUDIO_DDK_PCM_TRACE" ]
   module_out_path = module_output_path
   sources = [
     "ddk_audio_adapter_test.cpp",
