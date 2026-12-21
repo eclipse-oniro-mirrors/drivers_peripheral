@@ -111,7 +111,8 @@ int32_t DrmDevice::GetProperty(uint32_t objId, uint32_t objType, const std::stri
         drmModePropertyPtr p = drmModeGetProperty(GetDrmFd(), props->props[i]);
         if (p == nullptr) {
             DISPLAY_LOGE("drmModeGetProperty return nullptr");
-            continue;
+            drmModeFreeObjectProperties(props);
+            return DISPLAY_FAILURE;
         }
         if (strcmp(p->name, name.c_str()) == 0) {
             found = true;

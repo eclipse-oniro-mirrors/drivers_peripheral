@@ -168,8 +168,8 @@ int32_t DrmPlane::Init(DrmDevice &drmDevice)
     GetNameProp(drmDevice);
 
     ret = drmDevice.GetPlaneProperty(*this, PROP_FBID, prop);
-    mPropFbId = prop.propId;
     DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("can not get plane fb id"));
+    mPropFbId = prop.propId;
     ret = drmDevice.GetPlaneProperty(*this, PROP_IN_FENCE_FD, prop);
     DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("cat not get plane in fence prop id"));
     mPropFenceInId = prop.propId;

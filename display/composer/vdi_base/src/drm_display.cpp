@@ -235,8 +235,17 @@ int32_t DrmDisplay::PushFirstFrame()
 
     BufferHandle *buffer = nullptr;
     ret = hdiImpl->AllocMem(info, buffer);
-    DISPLAY_CHK_RETURN((ret != DISPLAY_SUCCESS), DISPLAY_FAILURE, DISPLAY_LOGE("can not alloc memory"));
-    DISPLAY_CHK_RETURN((buffer == nullptr), DISPLAY_NULL_PTR, DISPLAY_LOGE("alloc memory return nullptr"));
+    if (ret != DISPLAY_SUCCESS || buffer == nullptr) {
+        if (buffer != nullptr) {
+            hdiImpl->FreeMem(*buffer);
+        }
+        DISPLAY_LOGE("can not alloc memory or alloc memory return nullptr");
+        return (ret != DISPLAY_SUCCESS) ? DISPLAY_FAILURE : DISPLAY_NULL_PTR;
+    }
+    if (mClientLayer == nullptr) {
+        hdiImpl->FreeMem(*buffer);
+        return DISPLAY_NULL_PTR;
+    }
     mClientLayer->SetLayerBuffer(buffer, -1);
 
     std::vector<HdiLayer *> layers;

@@ -355,7 +355,12 @@ int32_t DisplayComposerVdiImpl::SetLayerColor(uint32_t devId, uint32_t layerId, 
 
 extern "C" IDisplayComposerVdi *CreateComposerVdi()
 {
-    return new (std::nothrow) DisplayComposerVdiImpl();
+    IDisplayComposerVdi *vdi = new (std::nothrow) DisplayComposerVdiImpl();
+    if (vdi == nullptr) {
+        DISPLAY_LOGE("create composer vdi failed");
+        return nullptr;
+    }
+    return vdi;
 }
 
 extern "C" void DestroyComposerVdi(IDisplayComposerVdi* vdi)
