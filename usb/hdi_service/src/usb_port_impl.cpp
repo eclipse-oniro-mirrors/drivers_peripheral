@@ -66,11 +66,24 @@ int32_t UsbPortImpl::SetPortRole(int32_t portId, int32_t powerRole, int32_t data
 {
     HDF_LOGI("%{public}s: enter: portId: %{public}d, powerRole: %{public}d, dataRole: %{public}d",
         __func__, portId, powerRole, dataRole);
+    // SetPortRole does not hold subscriberOpMutex_, so Unbind/OnRemoteDied may clear the
+    // slot fields concurrently. Reading the raw array unlocked would race on the
+    // non-atomic sptr member, so snapshot the slots under the shared lock first; the
+    // snapshot copies keep the proxies alive for the PortChangedEvent calls below.
+    UsbdSubscriber subscriberSnapshot[MAX_SUBSCRIBER];
+    {
+        std::shared_lock<std::shared_mutex> lock(subscribersMutex_);
+        for (int32_t i = 0; i < MAX_SUBSCRIBER; i++) {
+            subscriberSnapshot[i] = subscribers_[i];
+        }
+    }
     int32_t ret = 0;
     if (g_productFlag) {
-        ret = V1_2::UsbdPorts::GetInstance().SetPort(portId, powerRole, dataRole, subscribers_, MAX_SUBSCRIBER);
+        ret = V1_2::UsbdPorts::GetInstance().SetPort(
+            portId, powerRole, dataRole, subscriberSnapshot, MAX_SUBSCRIBER);
     } else {
-        ret = V1_2::UsbdPort::GetInstance().SetUsbPort(portId, powerRole, dataRole, subscribers_, MAX_SUBSCRIBER);
+        ret = V1_2::UsbdPort::GetInstance().SetUsbPort(
+            portId, powerRole, dataRole, subscriberSnapshot, MAX_SUBSCRIBER);
     }
 
     if (ret != HDF_SUCCESS) {
