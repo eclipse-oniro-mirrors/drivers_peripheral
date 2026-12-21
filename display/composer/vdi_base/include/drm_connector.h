@@ -114,7 +114,7 @@ private:
     static void ConvertToHdiType(uint32_t type, InterfaceType &hdiType);
 
     void InitModes(drmModeConnector c);
-    bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrtc> &crtcs, bool plugIn,
+    bool CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrtc> &crtcs, bool plugIn,
         drmModeConnectorPtr c, int drmFd, drmModeAtomicReq *pset);
     uint32_t mId;
     InterfaceType mType;
