@@ -25,19 +25,20 @@ constexpr uint32_t GAUGE_REQUIRED = BATTERY_CAPACITY | BATTERY_PRESENT | BATTERY
 
 void ApplyEmptyDeviceDefaults(BatterySnapshot &snapshot)
 {
-    // Match PowerSupplyProvider's mock nodes, preserving the kernel revision and device states.
+    // Keep the legacy empty-board UI percentage and nominal gauge values for HDI getters.
     snapshot.validMask = BATTERY_V4_FIELDS;
     snapshot.capacityPercent = 11;
     snapshot.voltageUv = 4123456;
-    snapshot.currentUa = 1000;
-    snapshot.currentAverageUa = 1000;
+    // Do not signal charging or an external power source to Battery Manager.
+    snapshot.currentUa = 0;
+    snapshot.currentAverageUa = 0;
     snapshot.temperatureDeciC = 222;
     snapshot.present = 0;
     snapshot.health = HDF_BATTERY_HEALTH_GOOD;
-    snapshot.status = HDF_BATTERY_STATUS_CHARGING;
-    snapshot.plugged = HDF_BATTERY_PLUG_USB;
+    snapshot.status = HDF_BATTERY_STATUS_NOT_CHARGING;
+    snapshot.plugged = HDF_BATTERY_PLUG_NONE;
     snapshot.fullCapacityUah = 4000000;
-    snapshot.remainingCapacityUah = 4000000;
+    snapshot.remainingCapacityUah = snapshot.fullCapacityUah * snapshot.capacityPercent / 100;
     constexpr char technology[] = "Li-ion";
     static_assert(sizeof(technology) <= sizeof(snapshot.technology));
     std::copy_n(technology, sizeof(technology), snapshot.technology);
@@ -69,7 +70,7 @@ void HdfBatteryDataAdapter::Disconnect()
 }
 
 HdfBatteryDataAdapter::Source HdfBatteryDataAdapter::Adapt(
-    BatterySnapshot &snapshot, HdfBatteryProvider &provider, Clock::time_point now)
+    BatterySnapshot &snapshot, Clock::time_point now)
 {
     const auto gauge = snapshot.devices[BATTERY_GAUGE].state;
     const auto charger = snapshot.devices[BATTERY_CHARGER].state;
@@ -99,7 +100,7 @@ HdfBatteryDataAdapter::Source HdfBatteryDataAdapter::Adapt(
         return Source::WAITING;
     }
     bool control = false;
-    if (provider.ReadControlMode(control) != HDF_SUCCESS) {
+    if (!readControlMode_ || readControlMode_(control) != HDF_SUCCESS) {
         emptySince_.reset();
         return Source::UNAVAILABLE;
     }

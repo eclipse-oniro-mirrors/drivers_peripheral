@@ -21,11 +21,14 @@
 #include <thread>
 #include <vector>
 #include "hdf_battery_data_adapter.h"
+#include "hdf_battery_provider.h"
 #include "v2_0/types.h"
 
 namespace OHOS::HDI::Battery::Hdf {
 /* Owns transport recovery and callback delivery, never a battery data cache.
  * Start/Stop belong to one lifecycle thread. GetSnapshot may run concurrently.
+ * The worker calls the sink synchronously without the read lock. A stalled Update
+ * IPC delays event delivery, polling and Stop(), but not direct GetSnapshot calls.
  * The sink must not destroy this backend or call Stop from its worker thread.
  */
 class HdfBatteryBackend final {
@@ -46,7 +49,7 @@ private:
     static void Changed(void *context);
     void Run();
     HdfBatteryProvider provider_;
-    HdfBatteryDataAdapter adapter_;
+    HdfBatteryDataAdapter adapter_ { [this](bool &control) { return provider_.ReadControlMode(control); } };
     std::mutex readMutex_;
     Sink sink_;
     std::mutex mutex_;

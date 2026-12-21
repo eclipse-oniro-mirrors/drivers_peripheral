@@ -30,9 +30,12 @@ ohos_shared_library("libbattery_interface_service_2.0") {
   sources = [ "src/battery_interface_impl.cpp" ]
 
   if (drivers_peripheral_battery_hdf_backend) {
+    assert(is_standard_system,
+           "The HDF battery framework targets standard systems")
     sources += [
       "src/hdf_battery_backend.cpp",
       "src/hdf_battery_data_adapter.cpp",
+      "src/hdf_battery_provider.cpp",
     ]
     public_configs = [ ":battery_hdf_backend_config" ]
   } else {
@@ -42,14 +45,6 @@ ohos_shared_library("libbattery_interface_service_2.0") {
       "src/battery_thread.cpp",
       "src/power_supply_provider.cpp",
     ]
-  }
-
-  if (drivers_peripheral_battery_hdf_client ||
-    drivers_peripheral_battery_hdf_backend) {
-    assert(is_standard_system,
-           "The HDF battery framework targets standard systems")
-    sources += [ "src/hdf_battery_provider.cpp" ]
-    include_dirs += [ battery_protocol_dir ]
   }
 
   defines = []
@@ -66,7 +61,10 @@ ohos_shared_library("libbattery_interface_service_2.0") {
       external_deps += [ "config_policy:configpolicy_util" ]
     }
     if (drivers_peripheral_battery_feature_c_utils) {
-      external_deps += [ "c_utils:utils" ]
+      external_deps += [
+        "c_utils:utils",
+        "bounds_checking_function:libsec_shared",
+      ]
     }
 
     # xcollie has a bug, disable it

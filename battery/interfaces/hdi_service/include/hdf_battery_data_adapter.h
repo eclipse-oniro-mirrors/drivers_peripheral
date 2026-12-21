@@ -17,8 +17,10 @@
 #define HDI_HDF_BATTERY_DATA_ADAPTER_H
 
 #include <chrono>
+#include <functional>
 #include <optional>
-#include "hdf_battery_provider.h"
+#include <utility>
+#include "hdf_battery_protocol.h"
 
 namespace OHOS::HDI::Battery::Hdf {
 // HDI-local state. Never keep an old measurement for use in a later snapshot.
@@ -26,12 +28,16 @@ class HdfBatteryDataAdapter final {
 public:
     using Clock = std::chrono::steady_clock;
     enum class Source { WAITING, MOCK, HARDWARE, UNAVAILABLE };
+    using ControlModeReader = std::function<int32_t(bool &)>;
+
+    explicit HdfBatteryDataAdapter(ControlModeReader reader) : readControlMode_(std::move(reader)) {}
 
     // The backend serializes raw reads and adaptation for queries and callbacks.
-    Source Adapt(BatterySnapshot &snapshot, HdfBatteryProvider &provider, Clock::time_point now);
+    Source Adapt(BatterySnapshot &snapshot, Clock::time_point now);
     void Disconnect();
 
 private:
+    ControlModeReader readControlMode_;
     std::optional<Clock::time_point> emptySince_;
     bool mockBlocked_ = false;
     bool chargerSeen_ = false;

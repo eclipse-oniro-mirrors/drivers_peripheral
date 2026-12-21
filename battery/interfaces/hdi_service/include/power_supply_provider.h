@@ -151,12 +151,14 @@ private:
     int32_t ParsePluggedMaxVoltage(int32_t* maxVoltage);
     void CopyBatteryInfo(const struct BatterydInfo* info) const;
     void CreateFile(const std::string& path, const std::string& content);
+    void OverrideFile(const std::string& path, const std::string& content);
     void CreateMockTechPath(std::string& mockTechPath);
     void CreateMockChargerPath(std::string& mockChargerPath);
     void CreateMockBatteryPath(std::string& mockBatteryPath);
     void CreateMockChargeTypePath(std::string& mockChargeTypePath);
     int32_t ReadFileToMap(std::map<std::string, std::string>& chargingLimitMap, std::string chargingLimitPath);
     int32_t WriteConf(std::string path);
+    bool IsBatterylessProduct();
     std::vector<std::string> nodeNames_;
     std::map<std::string, std::string> nodeNamePathMap_;
     std::map<std::string, int32_t> nodeCacheFiles_;

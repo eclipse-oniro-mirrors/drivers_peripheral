@@ -63,13 +63,19 @@ ohos_unittest("test_hdisrv") {
     external_deps += [ "config_policy:configpolicy_util" ]
   }
   if (drivers_peripheral_battery_feature_c_utils) {
-    external_deps += [ "c_utils:utils" ]
+    external_deps += [
+      "c_utils:utils",
+      "bounds_checking_function:libsec_shared",
+    ]
   }
 }
 
 ohos_unittest("hdi_unittest_battery") {
   module_out_path = module_output_path
   sources = [ "src/hdi_interface_test.cpp" ]
+  if (drivers_peripheral_battery_hdf_backend) {
+    sources += [ "src/hdf_battery_data_adapter_test.cpp" ]
+  }
 
   configs = [ ":module_private_config" ]
 

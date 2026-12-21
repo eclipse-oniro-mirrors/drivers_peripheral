@@ -129,7 +129,7 @@ int32_t HdfBatteryBackend::ReadAdapted(BatterySnapshot &snapshot, Source &source
         adapter_.Disconnect();
         return ret;
     }
-    source = adapter_.Adapt(snapshot, provider_, HdfBatteryDataAdapter::Clock::now());
+    source = adapter_.Adapt(snapshot, HdfBatteryDataAdapter::Clock::now());
     return HDF_SUCCESS;
 }
 
