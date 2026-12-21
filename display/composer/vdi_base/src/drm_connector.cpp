@@ -295,10 +295,6 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
 {
     DISPLAY_LOGD("plug %{public}d", plugIn);
     int drmFd = mDrmFdPtr->GetFd();
-    int ret;
-    int crtc_id = 0;
-    std::shared_ptr<DrmCrtc> crtc;
-    uint32_t blob_id = 0;
     drmModeAtomicReq *pset = drmModeAtomicAlloc();
     DISPLAY_CHK_RETURN((pset == nullptr), DISPLAY_NULL_PTR,
         DISPLAY_LOGE("drm atomic alloc failed errno %{public}d", errno));
@@ -313,47 +309,49 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
         drmModeAtomicFree(pset);
         drmModeFreeConnector(c);
         return false;
-    } else {
-        crtc = UpdateCrtcId(encoders, crtcs, plugIn, c, &crtc_id);
-        if (crtc == nullptr) {
-            drmModeAtomicFree(pset);
-            drmModeFreeConnector(c);
-            return false;
-        }
-        DISPLAY_LOGD("get crtc id %{public}d ", crtc_id);
-
-        DrmVsyncWorker::GetInstance().EnableVsync(plugIn);
-        ret = drmModeCreatePropertyBlob(drmFd, &c->modes[0], sizeof(c->modes[0]), &blob_id);
-        if (ret != 0) {
-            DISPLAY_LOGE("create property blob failed %{public}d errno %{public}d", ret, errno);
-            drmModeAtomicFree(pset);
-            drmModeFreeConnector(c);
-            return false;
-        }
-        ret = drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetActivePropId(), (int)plugIn);
-        ret |= drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetModePropId(), blob_id);
-        ret |= drmModeAtomicAddProperty(pset, GetId(), GetPropCrtcId(), crtc_id);
-        if (ret < 0) {
-            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
-            drmModeAtomicFree(pset);
-            drmModeFreeConnector(c);
-            return false;
-        }
-
-        ret = drmModeAtomicCommit(drmFd, pset, DRM_MODE_ATOMIC_ALLOW_MODESET, nullptr);
-        if (ret < 0) {
-            DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
-            drmModeAtomicFree(pset);
-            drmModeFreeConnector(c);
-            return false;
-        }   
-        drmModeAtomicFree(pset);
-
-        mConnectState = c->connection;
-        InitModes(*c);
-        drmModeFreeConnector(c);
-        return true;
     }
+
+    bool ret = CommitHotplug(encoders, crtcs, plugIn, c, drmFd, pset);
+    drmModeAtomicFree(pset);
+    if (ret) {
+        mConnectState == c->connection;
+        InitModes(*c);
+    }
+    drmModeFreeConnector(c);
+    return ret;
+}
+
+bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrtc> &crtcs, bool plugIn,
+    drmModeConnectorPtr c, int drmFd, drmModeAtomicReq *pset)
+{
+    int crtc_id = 0;
+    std::shared_ptr<DrmCrtc> crtc = UpdateCrtcId(encoders, crtcs, plugIn, c, &crtc_id);
+    if (crtc = nullptr) {
+        return false;
+    }
+    DISPLAY_LOGD("get crtc id %{public}d ", crtc_id);
+
+    DrmVsyncWorker::GetInstance().EnableVsync(plugIn);
+    uint32_t blob_id = 0;
+    int  ret = drmModeCreatePropertyBlob(drmFd, &c->modes[0], sizeof(c->modes[0]), &blob_id);
+    if (ret != 0) {
+        DISPLAY_LOGE("create property blob failed %{public}d errno %{public}d", ret, errno);
+        return false;
+    }
+    ret = drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetActivePropId(), (int)plugIn);
+    ret |= drmModeAtomicAddProperty(pset, crtc->GetId(), crtc->GetModePropId(), blob_id);
+    ret |= drmModeAtomicAddProperty(pset, GetId(), GetPropCrtcId(), crtc_id);
+    if (ret < 0) {
+        DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+        return false;
+    }
+
+    ret = drmModeAtomicCommit(drmFd, pset, DRM_MODE_ATOMIC_ALLOW_MODESET, nullptr);
+    if (ret < 0) {
+        DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+        return false;
+    }
+    return true;
 }
 
 int32_t DrmConnector::GetDisplaySupportedModes(uint32_t *num, DisplayModeInfo *modes)
