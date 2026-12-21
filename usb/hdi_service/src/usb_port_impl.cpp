@@ -68,17 +68,15 @@ int32_t UsbPortImpl::SetPortRole(int32_t portId, int32_t powerRole, int32_t data
         __func__, portId, powerRole, dataRole);
     // SetPortRole does not hold subscriberOpMutex_, so Unbind/OnRemoteDied may clear the
     // slot fields concurrently. Reading the raw array unlocked would race on the
-    // non-atomic sptr member, so snapshot the slots under the shared lock first; the
-    // snapshot copies keep the proxies alive for the PortChangedEvent calls below.
-    UsbdSubscriber subscriberSnapshot[MAX_SUBSCRIBER];
+    // non-atomic sptr member, so copy the subscriber pointers under the shared lock.
+    // Only the subscriber field is copied: the callees read nothing else, and skipping
+    // usbPnpListener avoids racing with DdkListenerMgrRemove mutating its listNode
+    // outside the slot lock, which a whole-struct copy would read.
+    UsbdSubscriber subscriberSnapshot[MAX_SUBSCRIBER] = {};
     {
         std::shared_lock<std::shared_mutex> lock(subscribersMutex_);
         for (int32_t i = 0; i < MAX_SUBSCRIBER; i++) {
-            subscriberSnapshot[i] = subscribers_[i];
-            // usbPnpListener.priv still points at the original array slot after the
-            // copy; the callees only read the subscriber field, so null it out to
-            // keep the snapshot self-contained and misuse-proof
-            subscriberSnapshot[i].usbPnpListener.priv = nullptr;
+            subscriberSnapshot[i].subscriber = subscribers_[i].subscriber;
         }
     }
     int32_t ret = 0;
@@ -393,9 +391,11 @@ int32_t UsbPortImpl::UnbindUsbdPortSubscriber(const sptr<IUsbdSubscriber> &subsc
     // null check in UsbdPnpLoaderEventReceived. DdkListenerMgrRemove waits for in-flight
     // notify callbacks and unlinks the node, so only after it returns is it safe to
     // clear callBack/priv.
+    // DdkListenerMgrRemove only fails when the node is not in the global list, in which
+    // case no notify thread can reach this listener any more and clearing the fields is
+    // safe; still clear callBack/priv to leave the slot fully cleaned up.
     if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listener failed", __func__);
-        return HDF_FAILURE;
     }
     {
         std::unique_lock<std::shared_mutex> lock(subscribersMutex_);

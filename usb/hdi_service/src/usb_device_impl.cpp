@@ -384,9 +384,11 @@ int32_t UsbDeviceImpl::UnbindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &s
     // null check in UsbdPnpLoaderEventReceived. DdkListenerMgrRemove waits for in-flight
     // notify callbacks and unlinks the node, so only after it returns is it safe to
     // clear callBack/priv.
+    // DdkListenerMgrRemove only fails when the node is not in the global list, in which
+    // case no notify thread can reach this listener any more and clearing the fields is
+    // safe; still clear callBack/priv to leave the slot fully cleaned up.
     if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listerer failed", __func__);
-        return HDF_FAILURE;
     }
     {
         std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
