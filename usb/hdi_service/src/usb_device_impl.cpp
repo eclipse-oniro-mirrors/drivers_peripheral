@@ -200,8 +200,8 @@ void UsbDeviceImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &o
         }
         // Hold a self reference so this object cannot be freed before the callback returns
         self = sptr<IRemoteObject::DeathRecipient>(
-            static_cast<UsbDeathRecipient *>(UsbDeviceImpl::subscribers_[i].deathRecipient));
-        UsbDeviceImpl::subscribers_[i].subscriber = nullptr;
+            static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
+        subscribers_[i].subscriber = nullptr;
         subscribers_[i].remote = nullptr;
         subscribers_[i].deathRecipient = nullptr;
         subscribers_[i].impl = nullptr;
@@ -213,13 +213,13 @@ void UsbDeviceImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &o
     // subscriber field already cleared such callbacks bail out via the null check.
     // DdkListenerMgrRemove waits for in-flight notify callbacks and unlinks the node,
     // so only after it returns is it safe to clear callBack/priv.
-    if (DdkListenerMgrRemove(&UsbDeviceImpl::subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listerer failed", __func__);
     }
     {
-        std::unique_lock<std::shared_mutex> lock(UsbDeviceImpl::subscribersMutex_);
-        UsbDeviceImpl::subscribers_[i].usbPnpListener.callBack = nullptr;
-        UsbDeviceImpl::subscribers_[i].usbPnpListener.priv = nullptr;
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
     }
 }
 

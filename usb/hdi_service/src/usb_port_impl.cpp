@@ -75,6 +75,10 @@ int32_t UsbPortImpl::SetPortRole(int32_t portId, int32_t powerRole, int32_t data
         std::shared_lock<std::shared_mutex> lock(subscribersMutex_);
         for (int32_t i = 0; i < MAX_SUBSCRIBER; i++) {
             subscriberSnapshot[i] = subscribers_[i];
+            // usbPnpListener.priv still points at the original array slot after the
+            // copy; the callees only read the subscriber field, so null it out to
+            // keep the snapshot self-contained and misuse-proof
+            subscriberSnapshot[i].usbPnpListener.priv = nullptr;
         }
     }
     int32_t ret = 0;
@@ -171,8 +175,8 @@ void UsbPortImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &obj
         }
         // Hold a self reference so this object cannot be freed before the callback returns
         self = sptr<IRemoteObject::DeathRecipient>(
-            static_cast<UsbDeathRecipient *>(UsbPortImpl::subscribers_[i].deathRecipient));
-        UsbPortImpl::subscribers_[i].subscriber = nullptr;
+            static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
+        subscribers_[i].subscriber = nullptr;
         subscribers_[i].remote = nullptr;
         subscribers_[i].deathRecipient = nullptr;
         subscribers_[i].impl = nullptr;
@@ -184,13 +188,13 @@ void UsbPortImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &obj
     // subscriber field already cleared such callbacks bail out via the null check.
     // DdkListenerMgrRemove waits for in-flight notify callbacks and unlinks the node,
     // so only after it returns is it safe to clear callBack/priv.
-    if (DdkListenerMgrRemove(&UsbPortImpl::subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listener failed", __func__);
     }
     {
-        std::unique_lock<std::shared_mutex> lock(UsbPortImpl::subscribersMutex_);
-        UsbPortImpl::subscribers_[i].usbPnpListener.callBack = nullptr;
-        UsbPortImpl::subscribers_[i].usbPnpListener.priv = nullptr;
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
     }
 }
 
