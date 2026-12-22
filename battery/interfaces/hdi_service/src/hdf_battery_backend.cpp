@@ -195,6 +195,26 @@ int32_t HdfBatteryBackend::FieldStatus(const BatterySnapshot &snapshot, uint32_t
     return HDF_ERR_NOT_SUPPORT;
 }
 
+int32_t HdfBatteryBackend::DecodeChargeType(const BatterySnapshot &snapshot, V2_0::ChargeType &type)
+{
+    int32_t ret = FieldStatus(snapshot, BATTERY_PLUG);
+    if (ret != HDF_SUCCESS) {
+        return ret;
+    }
+    // The snapshot reports the source, not a negotiated fast-charge mode.
+    switch (snapshot.plugged) {
+        case HDF_BATTERY_PLUG_NONE:
+            type = V2_0::CHARGE_TYPE_NONE;
+            return HDF_SUCCESS;
+        case HDF_BATTERY_PLUG_USB:
+        case HDF_BATTERY_PLUG_AC:
+            type = V2_0::CHARGE_TYPE_WIRED_NORMAL;
+            return HDF_SUCCESS;
+        default:
+            return HDF_ERR_NOT_SUPPORT;
+    }
+}
+
 void HdfBatteryBackend::Run()
 {
     bool connected = false;

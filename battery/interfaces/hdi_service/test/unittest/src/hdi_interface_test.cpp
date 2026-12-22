@@ -71,6 +71,42 @@ static std::string CreateFile(std::string path, std::string content)
 
 namespace {
 #ifdef BATTERY_USE_HDF_BACKEND
+HWTEST_F (HdiInterfaceTest, DecodeWiredChargeType, TestSize.Level0)
+{
+    BatterySnapshot snapshot {};
+    snapshot.validMask = BATTERY_PLUG;
+    ChargeType type = CHARGE_TYPE_NONE;
+    for (auto plug : {HDF_BATTERY_PLUG_USB, HDF_BATTERY_PLUG_AC}) {
+        snapshot.plugged = plug;
+        EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_SUCCESS);
+        EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+    }
+    snapshot.plugged = HDF_BATTERY_PLUG_NONE;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_SUCCESS);
+    EXPECT_EQ(type, CHARGE_TYPE_NONE);
+}
+
+HWTEST_F (HdiInterfaceTest, RejectUnavailableChargeType, TestSize.Level0)
+{
+    BatterySnapshot snapshot {};
+    ChargeType type = CHARGE_TYPE_WIRED_NORMAL;
+    snapshot.devices[BATTERY_CHARGER].state = BATTERY_DEVICE_STALE;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_ERR_TIMEOUT);
+    EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+    snapshot.validMask = BATTERY_PLUG;
+    snapshot.plugged = HDF_BATTERY_PLUG_WIRELESS;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_ERR_NOT_SUPPORT);
+    EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+}
+
+HWTEST_F (HdiInterfaceTest, QueryUnsupportedBatteryScenes, TestSize.Level0)
+{
+    ASSERT_NE(g_batteryInterface, nullptr);
+    bool supported = false;
+    EXPECT_EQ(g_batteryInterface->IsBatteryConfigSupported("wireless", supported), HDF_ERR_NOT_SUPPORT);
+    EXPECT_EQ(g_batteryInterface->IsBatteryConfigSupported("unknown", supported), HDF_ERR_NOT_SUPPORT);
+}
+
 // Keep target-side tests non-destructive. Valid requests reach a real charger
 // on HDF products and are exercised with the simulated backend on the host.
 HWTEST_F (HdiInterfaceTest, RejectInvalidChargingLimits, TestSize.Level0)

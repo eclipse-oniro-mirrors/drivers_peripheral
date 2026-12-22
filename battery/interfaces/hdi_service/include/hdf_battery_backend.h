@@ -43,6 +43,7 @@ public:
     int32_t GetSnapshot(BatterySnapshot &snapshot);
     int32_t SetChargingLimit(const std::vector<V2_0::ChargingLimit> &limits);
     static int32_t FieldStatus(const BatterySnapshot &snapshot, uint32_t fields);
+    static int32_t DecodeChargeType(const BatterySnapshot &snapshot, V2_0::ChargeType &type);
 private:
     using Source = HdfBatteryDataAdapter::Source;
     int32_t ReadAdapted(BatterySnapshot &snapshot, Source &source);

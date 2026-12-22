@@ -462,8 +462,9 @@ int32_t BatteryInterfaceImpl::SetChargingLimit(const std::vector<ChargingLimit>&
 int32_t BatteryInterfaceImpl::GetChargeType(ChargeType& chargeType)
 {
 #ifdef BATTERY_USE_HDF_BACKEND
-    (void)chargeType;
-    return HDF_ERR_NOT_SUPPORT;
+    BatterySnapshot snapshot {};
+    int32_t ret = backend_.GetSnapshot(snapshot);
+    return ret == HDF_SUCCESS ? backend_.DecodeChargeType(snapshot, chargeType) : ret;
 #else
     auto& batteryConfig = BatteryConfig::GetInstance();
     BatteryConfig::ChargerConfig chargerConfig = batteryConfig.GetChargerConfig();
