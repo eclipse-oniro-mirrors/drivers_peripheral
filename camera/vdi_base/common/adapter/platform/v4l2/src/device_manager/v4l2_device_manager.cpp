@@ -185,22 +185,53 @@ RetCode V4L2DeviceManager::DestroyManager()
 {
     return RC_OK;
 }
+
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+void V4L2DeviceManager::SetVirtualIdResolver(VirtualIdResolverCb resolver)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    virtualIdResolver_ = resolver;
+}
+#endif
+
 CameraId V4L2DeviceManager::HardwareToCameraId(std::string hardwareName)
 {
-    CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
-    hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
-    if (hardwareName.size() != 0) {
+    VirtualIdResolverCb resolver;
+    std::vector<HardwareConfiguration> snapshot;
+    {
         std::lock_guard<std::mutex> l(mtx_);
-        for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
-            CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
-                (*iter).hardwareName.c_str());
-            if (hardwareName == (*iter).hardwareName) {
+        CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
+        hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
+        if (hardwareName.size() != 0) {
+            for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+                CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
+                    (*iter).hardwareName.c_str());
+                if (hardwareName == (*iter).hardwareName) {
+                    return (*iter).cameraId;
+                }
+            }
+        }
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+        resolver = virtualIdResolver_;
+        snapshot = hardwareList_;
+#endif
+    }
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    if (resolver == nullptr) {
+        return CAMERA_MAX;
+    }
+    std::string ownerHardware = resolver(hardwareName);
+    if (!ownerHardware.empty()) {
+        for (auto iter = snapshot.cbegin(); iter != snapshot.cend(); iter++) {
+            if (ownerHardware == (*iter).hardwareName) {
                 return (*iter).cameraId;
             }
         }
-        return CAMERA_MAX;
     }
+#endif
+    return CAMERA_MAX;
 }
+
 std::shared_ptr<IController> V4L2DeviceManager::GetController(CameraId cameraId, ManagerId managerId,
     ControllerId controllerId)
 {
@@ -279,13 +310,14 @@ void V4L2DeviceManager::Configure(std::shared_ptr<CameraMetadata> meta)
 
 RetCode V4L2DeviceManager::SetFlashlight(FlashMode flashMode, bool enable, CameraId cameraId)
 {
-    if (cameraId == CAMERA_MAX) {
-        return std::static_pointer_cast<FlashController>(
-            GetController(CAMERA_FIRST, DM_M_FLASH, DM_C_FLASH))->SetFlashlight(flashMode, enable);
-    } else {
-        return std::static_pointer_cast<FlashController>(
-            GetController(cameraId, DM_M_FLASH, DM_C_FLASH))->SetFlashlight(flashMode, enable);
+    CameraId resolvedId = (cameraId == CAMERA_MAX) ? CAMERA_FIRST : cameraId;
+    std::shared_ptr<FlashController> flashController = std::static_pointer_cast<FlashController>(
+            GetController(resolvedId, DM_M_FLASH, DM_C_FLASH));
+    if (flashController == nullptr) {
+        CAMERA_LOGE("flash controller is null, cameraId=%{public}d.", static_cast<int32_t>(cameraId));
+        return RC_ERROR;
     }
+    return flashController->SetFlashlight(flashMode, enable);
 }
 
 void V4L2DeviceManager::SetMetaDataCallBack(const MetaDataCb cb, CameraId cameraId)
@@ -376,6 +408,18 @@ void V4L2DeviceManager::AddHardware(CameraId id, const std::string hardwareName)
     hardware.hardwareName = std::string("flash");
     hardwareList_.push_back(hardware);
 }
+
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+void V4L2DeviceManager::RemoveHardwareById(CameraId id)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    CAMERA_LOGD("erase hardware entries of cameraId %{public}d", static_cast<int32_t>(id));
+    hardwareList_.erase(
+        std::remove_if(hardwareList_.begin(), hardwareList_.end(), [id](const HardwareConfiguration &hw) {
+            return hw.cameraId == id;
+        }), hardwareList_.end());
+}
+#endif
 
 void V4L2DeviceManager::UvcCallBack(const std::string hardwareName, std::vector<DeviceControl>& deviceControl,
     std::vector<DeviceFormat>& deviceFormat, bool uvcState)

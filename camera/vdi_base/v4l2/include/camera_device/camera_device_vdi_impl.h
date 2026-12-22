@@ -59,6 +59,9 @@ public:
     void OnMetadataChanged(const std::shared_ptr<CameraMetadata> &metadata);
     void OnDevStatusErr();
     bool IsOpened() const;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    void RebindDeviceManagerCallbacks();
+#endif
 private:
     RetCode GetEnabledFromCfg();
     uint64_t GetCurrentLocalTimeStamp();

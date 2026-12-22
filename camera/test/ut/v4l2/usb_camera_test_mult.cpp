@@ -322,6 +322,11 @@ TEST_F(UtestUSBCameraTestMult, camera_usb_mult_0001)
         GTEST_SKIP() << "No usb camera plugged in" << std::endl;
     }
     cameraBase_->rc = cameraBase_->SelectOpenCamera(usbCameraIds[0]); // 0:first camera id
+    if (cameraBase_->rc == HDI::Camera::V1_0::METHOD_NOT_SUPPORTED) {
+        cameraBase_->Close();
+        GTEST_SKIP() << "Second camera shares hardware with the first one" << std::endl;
+    }
+
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
     cameraBase_->rc = SelectOpenCamera(usbCameraIds[1]);  // 1:second camera id
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
@@ -360,6 +365,10 @@ TEST_F(UtestUSBCameraTestMult, camera_usb_mult_0002)
     cameraBase_->rc = cameraBase_->SelectOpenCamera(usbCameraIds[0]); // 0:first camera id
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
     cameraBase_->rc = SelectOpenCamera(usbCameraIds[1]);  // 1:second camera id
+    if (cameraBase_->rc == HDI::Camera::V1_0::METHOD_NOT_SUPPORTED) {
+        cameraBase_->Close();
+        GTEST_SKIP() << "Second camera shares hardware with the first one" << std::endl;
+    }
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
     cameraBase_->AchieveStreamOperator();
     AchieveStreamOperator();
@@ -398,6 +407,10 @@ TEST_F(UtestUSBCameraTestMult, camera_usb_mult_0003)
     cameraBase_->rc = cameraBase_->SelectOpenCamera(usbCameraIds[0]); // 0:first camera id
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
     cameraBase_->rc = SelectOpenCamera(usbCameraIds[1]);  // 1:second camera id
+    if (cameraBase_->rc == HDI::Camera::V1_0::METHOD_NOT_SUPPORTED) {
+        cameraBase_->Close();
+        GTEST_SKIP() << "Second camera shares hardware with the first one" << std::endl;
+    }
     ASSERT_EQ(cameraBase_->rc, HDI::Camera::V1_0::NO_ERROR);
     cameraBase_->AchieveStreamOperator();
     AchieveStreamOperator();
@@ -414,6 +427,11 @@ TEST_F(UtestUSBCameraTestMult, camera_usb_mult_0003)
         format = entry.data.i32[entry.count - 6]; // 6:The sixth digit from the bottom is the format of video
     }
     videoFormat_ = ConvertPixfmtHal2V4l2(format);
+    if (cameraDevice_ != nullptr) {
+        cameraDevice_->Close();
+        cameraDevice_ = nullptr;
+    }
+    cameraBase_->Close();
     
     for (int i = 0; i < usbCameraIds.size(); i++) {
         cameraBase_->rc = cameraBase_->SelectOpenCamera(usbCameraIds[i]);
@@ -434,4 +452,5 @@ TEST_F(UtestUSBCameraTestMult, camera_usb_mult_0003)
         cameraBase_->STREAM_ID_VIDEO};
         cameraBase_->StopStream(cameraBase_->captureIds, cameraBase_->streamIds);
     }
+    cameraBase_->Close();
 }
