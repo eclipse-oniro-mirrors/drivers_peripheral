@@ -19,6 +19,7 @@
 #include "sensor_manager.h"
 #include "enumerator_manager.h"
 #include "v4l2_metadata.h"
+#include <algorithm>
 
 constexpr int ITEM_CAPACITY_SIZE = 30;
 constexpr int DATA_CAPACITY_SIZE = 2000;
@@ -374,20 +375,62 @@ std::string V4L2DeviceManager::CameraIdToHardware(CameraId cameraId, ManagerId m
     return "";
 }
 
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+void V4L2DeviceManager::SetVirtualIdResolver(VirtualIdResolverCb resolver)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    virtualIdResolver_ = resolver;
+}
+
+void V4L2DeviceManager::RemoveHardwareById(CameraId id)
+{
+    std::lock_guard<std::mutex> l(mtx_);
+    CAMERA_LOGD("%{public}s, CameraId:%{public}d ", __FUNCTION__, static_cast<int32_t>(id));
+    hardwareList_.erase(std::remove_if(hardwareList_.begin(), hardwareList_.end(),
+        [id](const HardwareConfiguration &hw) {
+            return hw.cameraId == id;
+        }), hardwareList_.end());
+}
+#endif
+
 CameraId V4L2DeviceManager::HardwareToCameraId(std::string hardwareName)
 {
-    CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
-    hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
-    if (hardwareName.size() != 0) {
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    VirtualIdResolverCb resolver;
+    std::vector<HardwareConfiguration> snapshot;
+#endif
+    {
+        CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
+        hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
+        if (hardwareName.size() != 0) {
+            std::lock_guard<std::mutex> l(mtx_);
+            for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+                CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
+                    (*iter).hardwareName.c_str());
+                if (hardwareName == (*iter).hardwareName) {
+                    return (*iter).cameraId;
+                }
+            }
+        }
+#ifdef USB_VIRTUAL_DUAL_CAMERA
         std::lock_guard<std::mutex> l(mtx_);
-        for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
-            CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
-                (*iter).hardwareName.c_str());
-            if (hardwareName == (*iter).hardwareName) {
+        resolver = virtualIdResolver_;
+        snapshot = hardwareList_;
+#endif
+    }
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    if (resolver == nullptr) {
+        return CAMERA_MAX;
+    }
+    std::string ownerHardware = resolver(hardwareName);
+    if (!ownerHardware.empty()) {
+        for (auto iter = snapshot.cbegin(); iter != snapshot.cend(); iter++) {
+            if (ownerHardware == (*iter).hardwareName) {
                 return (*iter).cameraId;
             }
         }
     }
+#endif
     return CAMERA_MAX;
 }
 
