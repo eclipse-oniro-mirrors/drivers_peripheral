@@ -54,6 +54,13 @@ public:
     virtual bool IsRunning() const = 0;
     virtual void DumpStatsInfo() const = 0;
     virtual void ReleaseStreamBufferPool() = 0;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    virtual RetCode SetStreamTransform(GraphicTransformType transform)
+    {
+        (void)transform;
+        return RC_ERROR;
+    }
+#endif
 
 public:
     static std::map<VdiStreamIntent, std::string> g_availableStreamType;
