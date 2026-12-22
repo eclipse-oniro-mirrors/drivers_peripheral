@@ -87,6 +87,20 @@
           }
         },
         {
+          "name": "//drivers/peripheral/camera/vdi_base/common/adapter/platform/hdf_driver/src/driver_adapter:peripheral_camera_hdf_driver_adapter",
+          "header": {
+            "header_files": [],
+            "header_base": "//drivers/peripheral/camera/"
+          }
+        },
+        {
+          "name": "//drivers/peripheral/camera/vdi_base/common/adapter/platform/hdf_driver/src/device_manager:peripheral_camera_hdf_device_manager",
+          "header": {
+            "header_files": [],
+            "header_base": "//drivers/peripheral/camera/"
+          }
+        },
+        {
           "name": "//drivers/peripheral/camera/vdi_base/common/pipeline_core:peripheral_camera_pipeline_core",
           "header": {
             "header_files": [

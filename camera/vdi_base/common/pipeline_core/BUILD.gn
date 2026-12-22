@@ -23,6 +23,9 @@ config("pipe_config") {
   if (drivers_peripheral_camera_feature_usb) {
     defines += [ "CAMERA_BUILT_ON_USB" ]
   }
+  if (drivers_camera_hdf_adapter) {
+    defines += [ "CAMERA_HDF_ADAPTER" ]
+  }
   if (target_cpu == "arm64" || target_cpu == "x86_64") {
     defines += [ "__ARCH64__" ]
   }
@@ -92,6 +95,13 @@ ohos_shared_library("peripheral_camera_pipeline_core") {
     cfi_cross_dso = true
     debug = false
   }
+  hdf_adapter_sources = []
+  if (drivers_camera_hdf_adapter) {
+    hdf_adapter_sources += [
+      "$camera_path/adapter/platform/hdf_driver/src/pipeline_core/nodes/hdf_source_node/hdf_source_node.cpp",
+    ]
+  }
+
   sources = [
     "$camera_path/adapter/platform/v4l2/src/pipeline_core/nodes/uvc_node/uvc_node.cpp",
     "$camera_path/adapter/platform/v4l2/src/pipeline_core/nodes/v4l2_source_node/v4l2_source_node.cpp",
@@ -118,6 +128,16 @@ ohos_shared_library("peripheral_camera_pipeline_core") {
     "$camera_path/pipeline_core/pipeline_impl/src/stream_pipeline_core.cpp",
     "$camera_path/pipeline_core/pipeline_impl/src/stream_pipeline_data_structure.cpp",
   ]
+  sources += hdf_adapter_sources
+
+  hdf_adapter_include_dirs = []
+  if (drivers_camera_hdf_adapter) {
+    hdf_adapter_include_dirs += [
+      "$camera_path/adapter/platform/hdf_driver/src/pipeline_core/nodes/hdf_source_node",
+      "$camera_path/adapter/platform/hdf_driver/src/device_manager/include",
+    ]
+  }
+
   include_dirs = [
     "$camera_path/utils/exif",
     "$camera_path/../../interfaces/include",
@@ -158,6 +178,7 @@ ohos_shared_library("peripheral_camera_pipeline_core") {
     "$camera_path/dump/include",
     "$camera_path/../interfaces",
   ]
+  include_dirs += hdf_adapter_include_dirs
 
   if (drivers_peripheral_camera_feature_board_config) {
     include_dirs += [
@@ -175,6 +196,11 @@ ohos_shared_library("peripheral_camera_pipeline_core") {
     "$camera_path/metadata_manager:peripheral_camera_metadata_manager",
     "$camera_path/utils:peripheral_camera_utils",
   ]
+  if (drivers_camera_hdf_adapter) {
+    deps += [
+      "$camera_path/adapter/platform/hdf_driver/src/device_manager:peripheral_camera_hdf_device_manager",
+    ]
+  }
 
   if (is_standard_system) {
     external_deps = [
@@ -182,6 +208,9 @@ ohos_shared_library("peripheral_camera_pipeline_core") {
       "hilog:libhilog",
       "hisysevent:libhisysevent",
     ]
+    if (drivers_camera_hdf_adapter) {
+      external_deps += [ "hdf_core:hdf_camera_framework" ]
+    }
   } else {
     external_deps = [ "hilog:libhilog" ]
   }

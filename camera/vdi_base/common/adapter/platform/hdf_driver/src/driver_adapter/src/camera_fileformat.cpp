@@ -21,8 +21,9 @@ CameraFileFormat::CameraFileFormat() {}
 CameraFileFormat::~CameraFileFormat() {}
 
 void CameraFileFormat::CameraGetCurrentFormat(struct CameraFeature &feature, std::vector<CameraCtrl> &fmtDesc,
-    struct CameraFmtDesc &enumFmtDesc)
+    struct CameraFrmSizeDesc &frmSize, struct CameraFmtDesc &enumFmtDesc)
 {
+    int32_t ret;
     struct CameraFrmRatioDesc fraMival = {};
     constexpr uint32_t fmtMax = 1;
     for (int k = 0; k < fmtMax; ++k) {
@@ -67,7 +68,7 @@ RetCode CameraFileFormat::CameraSearchFormat(struct CameraFeature feature, std::
             if (ret != 0) {
                 break;
             }
-            CameraGetCurrentFormat(feature, fmtDesc, enumFmtDesc);
+            CameraGetCurrentFormat(feature, fmtDesc, frmSize, enumFmtDesc);
         }
     }
     if (i == 0) {

@@ -38,6 +38,9 @@ public:
     RetCode Flush(char *deviceName);
 
 private:
+    RetCode EnsureMemDevBound(void);
+    void CloseMemDev(void);
+
     BufCallback dequeueBuffer_;
     std::unordered_map<uint32_t, std::shared_ptr<FrameSpec>> bufferMap;
     static const uint32_t planeCount_ = 1;
@@ -46,6 +49,8 @@ private:
     std::vector<uint32_t> lengthArray_;
     enum CameraMemType memoryType_;
     std::recursive_mutex bufferMapMutex_;
+    int memFd_ = -1;
+    uint64_t queuePtr_ = 0;
 };
 } // namespace OHOS::Camera
 #endif // CAMERA_BUFFER_H

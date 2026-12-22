@@ -24,6 +24,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <sys/ioctl.h>
 #include <camera/camera_product.h>
 #include <hdf_base.h>
 #include <hdf_io_service_if.h>
@@ -39,6 +40,10 @@ namespace OHOS::Camera {
 #define FORMAT_TYPE_MAX_NUM 32
 #define CAMERA_DEVICE_MAX_NUM 4
 #define DESCRIPTION_NAME_NAME 50
+
+/* Must match kernel mem_dev.c: bind MemDev fd to BufferQueue* (as uint64_t) */
+#define MEMDEV_IOC_MAGIC   'M'
+#define MEMDEV_IOC_BIND    _IOW(MEMDEV_IOC_MAGIC, 1, uint64_t)
 
 #define CHECK_SBUF_RET(param) do { \
     if ((param) == nullptr) { \
@@ -111,7 +116,8 @@ struct FlashInfo {
     uint8_t flashIntensity;
 };
 
-struct VdiStreamInfo {
+/* Renamed from VdiStreamInfo to avoid collision with OHOS::VDI::Camera::V1_0::VdiStreamInfo */
+struct CameraHwStreamInfo {
     uint8_t mode;
     char driverName[DRIVER_NAME_NUM];
     uint8_t id;
@@ -129,7 +135,7 @@ struct DeviceaInfo {
     struct VcmInfo vcm;
     struct LensInfo lens;
     struct FlashInfo flash;
-    struct VdiStreamInfo stream;
+    struct CameraHwStreamInfo stream;
 };
 
 struct CameraFeature {
