@@ -22,6 +22,9 @@
 #include "camera_device_vdi_impl.h"
 #include "utils.h"
 
+class CameraHostOpenMutexTest;
+class VirtualCameraTest;
+
 namespace OHOS::Camera {
 using namespace OHOS::VDI::Camera::V1_0;
 
@@ -65,6 +68,10 @@ private:
     OHOS::sptr<ICameraHostVdiCallback> cameraHostCallback_;
     // to keep remote object OHOS::sptr<ICameraDeviceVdi> alive
     std::map<std::string, OHOS::sptr<ICameraDeviceVdi>> deviceBackup_ = {};
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    friend class ::CameraHostOpenMutexTest;
+    friend class ::VirtualCameraTest;
+#endif
 };
 } // end namespace OHOS::Camera
 #endif // CAMERA_HOST_CAMERA_HOST_VDI_IMPL_H
