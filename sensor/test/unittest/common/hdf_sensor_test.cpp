@@ -584,6 +584,19 @@ namespace {
     {
         ASSERT_NE(nullptr, g_sensorDev);
 
+        bool hasAlsSensor = false;
+        if (g_sensorInfo != nullptr) {
+            for (int32_t i = 0; i < g_count; i++) {
+                if (g_sensorInfo[i].sensorTypeId == SENSOR_TYPE_AMBIENT_LIGHT) {
+                    hasAlsSensor = true;
+                    break;
+                }
+            }
+        }
+        if (!hasAlsSensor) {
+            GTEST_SKIP() << "no ambient light sensor on this board";
+        }
+
         g_sensorEvents = (struct SensorEvents*)OsalMemCalloc(sizeof(*g_sensorEvents));
         ASSERT_NE(nullptr, g_sensorEvents);
         g_sensorEvents->data = (uint8_t *)OsalMemCalloc(SENSOR_DATA_LEN);
