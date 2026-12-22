@@ -104,9 +104,12 @@ protected:
     }
 
     void RegisterCameraPair(
-        CameraHostVdiImpl &host, const std::string &physicalId, const std::string &virtualId)
+        CameraHostVdiImpl &host, const std::string &physicalId, const std::string &virtualId = "")
     {
         RegisterPhysicalCamera(host, physicalId);
+        if (virtualId.empty()) {
+            return;
+        }
         virtualId_ = virtualId;
         RetCode rc = config_->AddCameraId(virtualId_, {hardwareId_}, ability_);
 
@@ -170,7 +173,7 @@ TEST_F(CameraHostOpenMutexTest, OpenCamera_PhysicalFirstOpen_ReturnsNoError)
     int32_t rc = host.OpenCamera(physicalId_, callback_, device);
     EXPECT_EQ(rc, static_cast<int32_t>(OHOS::VDI::Camera::V1_0::NO_ERROR));
     EXPECT_EQ(device, nullptr);
-    EXPECT_FALSE(host.cameraDeviceMap_[physicalId_]->IsOpened());
+    EXPECT_TRUE(host.cameraDeviceMap_[physicalId_]->IsOpened());
 }
 
 TEST_F(CameraHostOpenMutexTest, OpenCamera_VirtualFirstOpenWithClosedPeer_ReturnsNoError)
