@@ -64,6 +64,11 @@ ohos_shared_library("usb_camera_device_manager") {
     "$camera_path_vdi/device_manager/src/isensor.cpp",
   ]
 
+  defines = []
+  if (drivers_peripheral_camera_feature_usb_virtual_dual) {
+    defines += [ "USB_VIRTUAL_DUAL_CAMERA" ]
+  }
+
   include_dirs = [
     "$camera_path_vdi/include",
     "$camera_path_vdi/utils/event",
