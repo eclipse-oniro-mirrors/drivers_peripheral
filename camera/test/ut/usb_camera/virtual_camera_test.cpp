@@ -34,7 +34,7 @@ using OHOS::Camera::RC_ERROR;
 namespace {
 constexpr size_t TEST_ITEM_CAPACITY = 10;
 constexpr size_t TEST_DATA_CAPACITY = 1024;
-constexpr uint32_t TEST_CAMERA_SENSOR_ORIENTATION = 270;
+constexpr int32_t TEST_CAMERA_SENSOR_ORIENTATION = 270;
 
 std::shared_ptr<CameraAbility> MakePhysicalAbility(uint8_t position)
 {
@@ -169,7 +169,7 @@ TEST_F(VirtualCameraTest, AddVirtualCamera_DuplicateReturnsError)
     EXPECT_EQ(rc1, RC_OK);
     RetCode rc2 = config->AddVirtualCamera(virtualId, physicalId, physical);
     EXPECT_EQ(rc2, RC_ERROR);
-    
+
     config->RemoveVirtualCamera(virtualId);
     config->SubtractCameraId({"CAMERA_SECOND"});
 }

@@ -457,10 +457,15 @@ std::string CameraHostConfig::RebuildVirtualCamera()
         return std::string("");
     }
     std::lock_guard<std::recursive_mutex> l(mapMutex_);
-    if (cameraIdMap_.find(ownerId) == cameraIdMap_.end() ||
-        virtualCameraMap_.find(ownerId) != virtualCameraMap_.end()) {
-        CAMERA_LOGE("%{public}s owner %{public}s no longer available", __FUNCTION__, ownerId.c_str());
+    if (cameraIdMap_.find(ownerId) == cameraIdMap_.end()) {
+        CAMERA_LOGE("%{public}s owner %{public}s no longer in cameraIdMap_", __FUNCTION__, ownerId.c_str());
         return std::string("");
+    }
+    for (auto &entry : virtualCameraMap_) {
+        if (entry.second == ownerId) {
+            CAMERA_LOGE("%{public}s owner %{public}s already has a virtual camera", __FUNCTION__, ownerId.c_str());
+            return std::string("");
+        }
     }
     std::string virtualId = GenerateVirtualLogicalCameraIdLocked(cameraName);
     if (virtualId.empty()) {

@@ -83,6 +83,9 @@ std::shared_ptr<CameraDeviceVdiImpl> CameraDeviceVdiImpl::CreateCameraDevice(con
 }
 
 #ifdef USB_VIRTUAL_DUAL_CAMERA
+// TODO: SetMetaDataCallBack/SetDevStatusCallBack are global singleton slots;
+// multiple active CameraDeviceVdiImpl instances will clobber each other's
+// callbacks. Redesign to dispatch by CameraId when multi-device support is needed.
 void CameraDeviceVdiImpl::RebindDeviceManagerCallbacks()
 {
     std::shared_ptr<IDeviceManager> deviceManager = IDeviceManager::GetInstance();
