@@ -17,6 +17,8 @@
 #define OHOS_HDI_USB_V2_1_USB_DEVICE_IMPL_H
 
 #include <iostream>
+#include <mutex>
+#include <shared_mutex>
 #include <filesystem>
 
 #include "hdf_slist.h"
@@ -74,6 +76,13 @@ private:
     static int32_t UsbdLoadServiceCallback(void *priv, uint32_t id, HdfSBuf *data);
     static int32_t UsbdPnpLoaderEventReceived(void *priv, uint32_t id, HdfSBuf *data);
     static void UpdateFunctionStatus(void);
+    static sptr<IUsbdSubscriber> GetUsbdSubscriber(UsbdSubscriber *usbdSubscriber);
+    static int32_t FindSubscriberIndex(const sptr<IRemoteObject> &remote);
+    static int32_t FindFreeSubscriberIndex();
+    int32_t RegisterSubscriber(int32_t index, const sptr<IUsbdSubscriber> &subscriber,
+        const sptr<IRemoteObject> &remote);
+    void CleanupSubscriber(int32_t index, const sptr<IUsbdSubscriber> &subscriber,
+        const sptr<IRemoteObject> &remote);
     std::string UsbGetAttribute(const std::string &devDir, const std::string &attrName);
     std::string GetDeviceDirName(uint8_t devNum, uint8_t devAddr);
     std::string GetInterfaceDirName(uint8_t devNum, uint8_t devAddr, uint8_t configId, uint8_t interfaceId);
@@ -81,6 +90,8 @@ private:
     int32_t SetDefaultAuthorize(bool authorized);
     int32_t SetGlobalDefaultAuthorize(bool authorized);
     static UsbdSubscriber subscribers_[MAX_SUBSCRIBER];
+    static std::shared_mutex subscribersMutex_;
+    static std::mutex subscriberOpMutex_;
     static bool isGadgetConnected_;
     static bool isEdmExist_;
     static HdfDevEventlistener listenerForLoadService_;
