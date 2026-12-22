@@ -454,11 +454,10 @@ int32_t DisplayComposerService::SetClientBufferCacheCount(uint32_t devId, uint32
 {
     CHECK_NULLPOINTER_RETURN_VALUE(vdiAdapter_, HDF_FAILURE);
     CHECK_NULLPOINTER_RETURN_VALUE(cacheMgr_, HDF_FAILURE);
-    std::lock_guard<std::mutex> lock(cacheMgr_->GetCacheMgrMutex());
     DeviceCache* devCache = cacheMgr_->DeviceCacheInstance(devId);
     DISPLAY_CHK_RETURN(devCache == nullptr, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail, devId:%{public}u, count:%{public}u", __func__, devId, count));
-
+    std::lock_guard<std::mutex> lock(devCache->GetMutex());
     DISPLAY_CHK_RETURN(devCache->SetClientBufferCacheCount(count) != HDF_SUCCESS, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail, devId:%{public}u, count:%{public}u", __func__, devId, count));
     return HDF_SUCCESS;
@@ -733,12 +732,11 @@ int32_t DisplayComposerService::CreateLayer(uint32_t devId, const LayerInfo& lay
         __func__, devId, cacheCount, layerId));
 
     CHECK_NULLPOINTER_RETURN_VALUE(cacheMgr_, HDF_FAILURE);
-    std::lock_guard<std::mutex> lock(cacheMgr_->GetCacheMgrMutex());
     DeviceCache* devCache = cacheMgr_->DeviceCacheInstance(devId);
     DISPLAY_CHK_RETURN(devCache == nullptr, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail devId:%{public}u, cacheCount:%{public}u, layerId:%{public}u",
         __func__, devId, cacheCount, layerId));
-
+    std::lock_guard<std::mutex> lock(devCache->GetMutex());
     DISPLAY_LOGI("enter, devId %{public}u, layerId %{public}u", devId, layerId);
     return devCache->AddLayerCache(layerId, cacheCount);
 }
@@ -754,11 +752,10 @@ int32_t DisplayComposerService::DestroyLayer(uint32_t devId, uint32_t layerId)
         DISPLAY_LOGE("%{public}s fail devId:%{public}u, layerId:%{public}u", __func__, devId, layerId));
 
     CHECK_NULLPOINTER_RETURN_VALUE(cacheMgr_, HDF_FAILURE);
-    std::lock_guard<std::mutex> lock(cacheMgr_->GetCacheMgrMutex());
     DeviceCache* devCache = cacheMgr_->DeviceCacheInstance(devId);
     DISPLAY_CHK_RETURN(devCache == nullptr, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail devId:%{public}u, layerId:%{public}u", __func__, devId, layerId));
-
+    std::lock_guard<std::mutex> lock(devCache->GetMutex());
     return devCache->RemoveLayerCache(layerId);
 }
 
@@ -1193,11 +1190,10 @@ int32_t DisplayComposerService::ClearClientBuffer(uint32_t devId)
 {
     DISPLAY_LOGI("enter, devId %{public}u", devId);
     CHECK_NULLPOINTER_RETURN_VALUE(cacheMgr_, HDF_FAILURE);
-    std::lock_guard<std::mutex> lock(cacheMgr_->GetCacheMgrMutex());
     DeviceCache* devCache = cacheMgr_->DeviceCacheInstance(devId);
     DISPLAY_CHK_RETURN(devCache == nullptr, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail devId:%{public}u", __func__, devId));
-
+    std::lock_guard<std::mutex> lock(devCache->GetMutex());
     if (vdiAdapter_ != nullptr && vdiAdapter_->ClearDisplayClientBuffer != nullptr) {
         vdiAdapter_->ClearDisplayClientBuffer(devId);
     }
@@ -1208,11 +1204,10 @@ int32_t DisplayComposerService::ClearLayerBuffer(uint32_t devId, uint32_t layerI
 {
     DISPLAY_LOGI("enter, devId %{public}u, layerId %{public}u", devId, layerId);
     CHECK_NULLPOINTER_RETURN_VALUE(cacheMgr_, HDF_FAILURE);
-    std::lock_guard<std::mutex> lock(cacheMgr_->GetCacheMgrMutex());
     DeviceCache* devCache = cacheMgr_->DeviceCacheInstance(devId);
     DISPLAY_CHK_RETURN(devCache == nullptr, HDF_FAILURE, DISPLAY_LOGE(
         "%{public}s fail devId:%{public}u layerId %{public}u", __func__, devId, layerId));
-
+    std::lock_guard<std::mutex> lock(devCache->GetMutex());
     if (vdiAdapter_ != nullptr && vdiAdapter_->ClearLayerBuffer != nullptr) {
         vdiAdapter_->ClearLayerBuffer(devId, layerId);
     }
