@@ -54,6 +54,7 @@ public:
 
     RetCode Init();
     RetCode ReleaseStreams();
+    void SetCallback(const OHOS::sptr<IStreamOperatorVdiCallback> &callback);
 
 private:
     void FillCaptureErrorInfo(std::vector<VdiCaptureErrorInfo> &info, MessageGroup message);
@@ -85,6 +86,7 @@ private:
     std::unordered_map<int32_t, std::shared_ptr<CaptureRequest>> requestMap_ = {};
     OHOS::sptr<OfflineStreamOperatorVdiImpl> oflstor_ = nullptr;
     std::function<void()> requestTimeoutCB_ = nullptr;
+    std::mutex callbackLock_ = {};
 };
 } // end namespace OHOS::Camera
 #endif // STREAM_OPERATOR_STREAM_OPERATOR_VDI_IMPL_H

@@ -34,7 +34,10 @@ StreamOperatorVdiImpl::StreamOperatorVdiImpl(const OHOS::sptr<IStreamOperatorVdi
     const std::weak_ptr<ICameraDeviceVdi> &device)
 {
     CAMERA_LOGV("enter");
-    callback_ = callback;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback_ = callback;
+    }
     device_ = device;
 }
 
@@ -676,16 +679,32 @@ void StreamOperatorVdiImpl::HandleCallbackMessage(MessageGroup &message)
     return;
 }
 
+void StreamOperatorVdiImpl::SetCallback(const OHOS::sptr<IStreamOperatorVdiCallback> &callback)
+{
+    std::lock_guard<std::mutex> l(callbackLock_);
+    callback_ = callback;
+}
+
 void StreamOperatorVdiImpl::OnCaptureStarted(int32_t captureId, const std::vector<int32_t> &streamIds)
 {
-    CHECK_IF_EQUAL_RETURN_VOID(callback_, nullptr);
-    callback_->OnCaptureStarted(captureId, streamIds);
+    OHOS::sptr<IStreamOperatorVdiCallback> callback = nullptr;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback = callback_;
+    }
+    CHECK_IF_EQUAL_RETURN_VOID(callback, nullptr);
+    callback->OnCaptureStarted(captureId, streamIds);
 }
 
 void StreamOperatorVdiImpl::OnCaptureEnded(int32_t captureId, const std::vector<VdiCaptureEndedInfo> &infos)
 {
-    CHECK_IF_EQUAL_RETURN_VOID(callback_, nullptr);
-    int32_t ret = callback_->OnCaptureEnded(captureId, infos);
+    OHOS::sptr<IStreamOperatorVdiCallback> callback = nullptr;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback = callback_;
+    }
+    CHECK_IF_EQUAL_RETURN_VOID(callback, nullptr);
+    int32_t ret = callback->OnCaptureEnded(captureId, infos);
     if (ret != 0) {
         CAMERA_LOGE("OnCaptureEnded captureId: %{public}d failed, ret = %{public}d", captureId, ret);
         return;
@@ -702,14 +721,24 @@ void StreamOperatorVdiImpl::OnCaptureEnded(int32_t captureId, const std::vector<
 
 void StreamOperatorVdiImpl::OnCaptureError(int32_t captureId, const std::vector<VdiCaptureErrorInfo> &infos)
 {
-    CHECK_IF_EQUAL_RETURN_VOID(callback_, nullptr);
-    callback_->OnCaptureError(captureId, infos);
+    OHOS::sptr<IStreamOperatorVdiCallback> callback = nullptr;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback = callback_;
+    }
+    CHECK_IF_EQUAL_RETURN_VOID(callback, nullptr);
+    callback->OnCaptureError(captureId, infos);
 }
 
 void StreamOperatorVdiImpl::OnFrameShutter(int32_t captureId,
     const std::vector<int32_t> &streamIds, uint64_t timestamp)
 {
-    CHECK_IF_EQUAL_RETURN_VOID(callback_, nullptr);
-    callback_->OnFrameShutter(captureId, streamIds, timestamp);
+    OHOS::sptr<IStreamOperatorVdiCallback> callback = nullptr;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback = callback_;
+    }
+    CHECK_IF_EQUAL_RETURN_VOID(callback, nullptr);
+    callback->OnFrameShutter(captureId, streamIds, timestamp);
 }
 } // end namespace OHOS::Camera

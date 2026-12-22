@@ -18,7 +18,8 @@
       "drivers_peripheral_camera_feature_board_config",
       "drivers_peripheral_camera_feature_host_codec",
       "drivers_peripheral_camera_use_commom_usb_camera_host_config",
-      "drivers_peripheral_camera_v4l2_emulator"
+      "drivers_peripheral_camera_v4l2_emulator",
+      "drivers_peripheral_camera_feature_usb_virtual_dual"
     ],
     "adapted_system_type": ["standard", "small"],
     "hisysevent_config": ["//drivers/peripheral/camera/hisysevent.yaml"],

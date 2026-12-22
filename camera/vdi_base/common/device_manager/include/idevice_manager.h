@@ -152,6 +152,14 @@ public:
         (void)height;
         return false;
     }
+
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    virtual void SetVirtualIdResolver(VirtualIdResolverCb resolver)
+    {
+        (void)resolver;
+        return;
+    }
+#endif
 };
 } // namespace Camera
 } // namespace OHOS

@@ -53,6 +53,9 @@ public:
     bool IsRunning() const override;
     void DumpStatsInfo() const override;
     void ReleaseStreamBufferPool() override;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    RetCode SetStreamTransform(GraphicTransformType transform) override;
+#endif
 
     virtual void HandleRequest();
     virtual uint64_t GetUsage();
