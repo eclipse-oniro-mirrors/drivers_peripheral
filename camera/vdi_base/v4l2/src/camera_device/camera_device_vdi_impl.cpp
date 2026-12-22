@@ -82,6 +82,31 @@ std::shared_ptr<CameraDeviceVdiImpl> CameraDeviceVdiImpl::CreateCameraDevice(con
     return device;
 }
 
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+void CameraDeviceVdiImpl::RebindDeviceManagerCallbacks()
+{
+    std::shared_ptr<IDeviceManager> deviceManager = IDeviceManager::GetInstance();
+    if (deviceManager == nullptr) {
+        return;
+    }
+    std::weak_ptr<CameraDeviceVdiImpl> weakDevice = shared_from_this();
+    deviceManager->SetMetaDataCallBack([weakDevice](const std::shared_ptr<CameraMetadata> &metadata) {
+        std::shared_ptr<CameraDeviceVdiImpl> device = weakDevice.lock();
+        if (device == nullptr) {
+            return;
+        }
+        device->OnMetadataChanged(metadata);
+    });
+    deviceManager->SetDevStatusCallBack([weakDevice]() {
+        std::shared_ptr<CameraDeviceVdiImpl> device = weakDevice.lock();
+        if (device == nullptr) {
+            return;
+        }
+        device->OnDevStatusErr();
+    });
+}
+#endif
+
 int32_t CameraDeviceVdiImpl::GetStreamOperator(const sptr<IStreamOperatorVdiCallback> &callbackObj,
     sptr<IStreamOperatorVdi> &streamOperator)
 {

@@ -20,8 +20,12 @@
 #include <map>
 #include <list>
 #include <mutex>
+#include <tuple>
 #include "utils.h"
 #include "camera.h"
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+#include "camera_metadata_info.h"
+#endif
 
 namespace OHOS::Camera {
 class HcsDeal;
@@ -41,6 +45,35 @@ public:
     std::string ReturnLogicalCameraIdToString(const std::string &physicalCameraId);
     void AddUsbCameraId(std::string cameraId);
     bool SearchUsbCameraId(std::string cameraId);
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    void SubtractCameraId(const std::string &cameraId);
+
+    RetCode AddVirtualCamera(const std::string &virtualId, const std::string &physicalId,
+        const std::shared_ptr<CameraAbility> &physicalAbility);
+
+    void RemoveVirtualCamera(const std::string &virtualId);
+
+    bool IsVirtualCamera(const std::string &cameraId);
+
+    std::string GetPhysicalCameraId(const std::string &virtualId);
+
+    std::string GetVirtualIdByPhysicalId(const std::string &physicalId);
+
+    std::shared_ptr<CameraAbility> GenerateVirtualAbility(const std::shared_ptr<CameraAbility> &physicalAbility);
+
+    std::string GenerateVirtualLogicalCameraId(const std::string &cameraName);
+
+    std::string RebuildVirtualCamera();
+
+private:
+    void VirtualMetaAddEntry(
+        std::shared_ptr<CameraMetadata> virtualMeta, common_metadata_header_t *src, uint32_t itemCount);
+    std::tuple<std::shared_ptr<CameraAbility>, std::string> GetOwnerAbilityLocked();
+    RetCode AddVirtualCameraLocked(const std::string &virtualId, const std::string &physicalId,
+        const std::shared_ptr<CameraAbility> &virtualAbility);
+
+    std::string GenerateVirtualLogicalCameraIdLocked(const std::string &cameraName);
+#endif
 
 public:
     virtual ~CameraHostConfig();
@@ -78,6 +111,9 @@ private:
     CameraIdMap cameraIdMap_;
     std::vector<std::string> usbCameraIdVector_;
     std::recursive_mutex mapMutex_;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    std::map<std::string, std::string> virtualCameraMap_;
+#endif
 };
 } // end namespace OHOS::Camera
 #endif // CAMERA_HOST_CONFIG_MANAGER_H

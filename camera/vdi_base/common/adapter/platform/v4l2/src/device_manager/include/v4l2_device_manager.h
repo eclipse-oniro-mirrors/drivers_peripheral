@@ -51,6 +51,9 @@ public:
     void SetMemoryType(uint8_t &memType);
     CameraId HardwareToCameraId(std::string hardwareName) override;
     bool CheckFormatSupportMjpeg(CameraId cameraId, int width, int height) override;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    void SetVirtualIdResolver(VirtualIdResolverCb resolver) override;
+#endif
 
 private:
     void AddHardware(CameraId id, const std::string hardwareName);
@@ -149,6 +152,9 @@ private:
     void AddDefaultAbilityStreamAvailableBasicConfigurations(std::shared_ptr<CameraMetadata> metadata);
     void AddDefaultSensorOrientation(std::shared_ptr<CameraMetadata> metadata);
     void AddDefaultFocalLength(std::shared_ptr<CameraMetadata> metadata);
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    void RemoveHardwareById(CameraId id);
+#endif
 
 private:
     HotplugDevCb uvcCb_ = nullptr;
@@ -157,6 +163,9 @@ private:
     std::vector<std::shared_ptr<IManager>> managerList_;
     std::mutex mtx_;
     std::vector<int32_t> streamAvailableExtendConfigurationsVector_;
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    VirtualIdResolverCb virtualIdResolver_ = nullptr;
+#endif
 };
 } // namespace OHOS::Camera
 #endif

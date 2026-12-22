@@ -30,4 +30,5 @@ declare_args() {
       !defined(device_usb_camera_info.ffmpeg)) {
     device_usb_camera_ffmpeg_enable = false
   }
+  drivers_peripheral_camera_feature_usb_virtual_dual = false
 }
