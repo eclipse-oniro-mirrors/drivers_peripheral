@@ -48,6 +48,9 @@ public:
     void DumpStats(int interval = 0);
     void SetStreamId(int32_t streamId);
     RetCode DetachBufferQueue();
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+    RetCode SetTransform(GraphicTransformType transform);
+#endif
 
     StreamTunnel() = default;
     virtual ~StreamTunnel();

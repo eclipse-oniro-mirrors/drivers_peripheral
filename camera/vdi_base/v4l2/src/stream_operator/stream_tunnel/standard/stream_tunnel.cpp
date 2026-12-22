@@ -49,6 +49,20 @@ RetCode StreamTunnel::DetachBufferQueue()
     return RC_OK;
 }
 
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+RetCode StreamTunnel::SetTransform(GraphicTransformType transform)
+{
+    std::lock_guard<std::mutex> l(lock_);
+    CHECK_IF_PTR_NULL_RETURN_VALUE(bufferQueue_, RC_ERROR);
+    GSError ret = bufferQueue_->SetTransform(transform);
+    if (ret != OHOS::GSERROR_OK) {
+        CAMERA_LOGE("SetTransform failed, ret:%{public}d", ret);
+        return RC_ERROR;
+    }
+    return RC_OK;
+}
+#endif
+
 void StreamTunnel::CleanBuffers()
 {
     if (stop_ == false) {

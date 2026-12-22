@@ -13,7 +13,9 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <chrono>
+#include <vector>
 #include "camera_device_vdi_impl.h"
 #include "ipipeline_core.h"
 #include "camera_host_config.h"
@@ -33,6 +35,51 @@
     PLACE_A_NOKILL_WATCHDOG(std::bind(&CameraDeviceVdiImpl::OnRequestTimeout, this))
 
 namespace OHOS::Camera {
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+static std::mutex g_deviceRegistryMutex;
+static std::vector<std::weak_ptr<CameraDeviceVdiImpl>> g_activeDevices;
+
+static void AddDeviceToRegistry(const std::shared_ptr<CameraDeviceVdiImpl> &device)
+{
+    std::lock_guard<std::mutex> lock(g_deviceRegistryMutex);
+    g_activeDevices.erase(
+        std::remove_if(g_activeDevices.begin(), g_activeDevices.end(),
+            [](const std::weak_ptr<CameraDeviceVdiImpl> &w) { return w.expired(); }),
+        g_activeDevices.end());
+    g_activeDevices.push_back(device);
+}
+
+static void RegisterDispatcherCallbacks(const std::shared_ptr<IDeviceManager> &deviceManager)
+{
+    deviceManager->SetMetaDataCallBack([](const std::shared_ptr<CameraMetadata> &metadata) {
+        std::vector<std::weak_ptr<CameraDeviceVdiImpl>> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(g_deviceRegistryMutex);
+            snapshot = g_activeDevices;
+        }
+        for (const auto &weak : snapshot) {
+            auto device = weak.lock();
+            if (device != nullptr) {
+                device->OnMetadataChanged(metadata);
+            }
+        }
+    });
+    deviceManager->SetDevStatusCallBack([]() {
+        std::vector<std::weak_ptr<CameraDeviceVdiImpl>> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(g_deviceRegistryMutex);
+            snapshot = g_activeDevices;
+        }
+        for (const auto &weak : snapshot) {
+            auto device = weak.lock();
+            if (device != nullptr) {
+                device->OnDevStatusErr();
+            }
+        }
+    });
+}
+#endif
+
 CameraDeviceVdiImpl::CameraDeviceVdiImpl(const std::string &cameraId,
     const std::shared_ptr<IPipelineCore> &pipelineCore)
     : isOpened_(false),
@@ -71,16 +118,33 @@ std::shared_ptr<CameraDeviceVdiImpl> CameraDeviceVdiImpl::CreateCameraDevice(con
     // set deviceManager metadata & dev status callback
     std::shared_ptr<IDeviceManager> deviceManager = IDeviceManager::GetInstance();
     if (deviceManager != nullptr) {
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+        AddDeviceToRegistry(device);
+        RegisterDispatcherCallbacks(deviceManager);
+#else
         deviceManager->SetMetaDataCallBack([device](const std::shared_ptr<CameraMetadata> &metadata) {
             device->OnMetadataChanged(metadata);
         });
         deviceManager->SetDevStatusCallBack([device]() {
             device->OnDevStatusErr();
         });
+#endif
     }
 
     return device;
 }
+
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+void CameraDeviceVdiImpl::RebindDeviceManagerCallbacks()
+{
+    std::shared_ptr<IDeviceManager> deviceManager = IDeviceManager::GetInstance();
+    if (deviceManager == nullptr) {
+        return;
+    }
+    AddDeviceToRegistry(shared_from_this());
+    RegisterDispatcherCallbacks(deviceManager);
+}
+#endif
 
 int32_t CameraDeviceVdiImpl::GetStreamOperator(const sptr<IStreamOperatorVdiCallback> &callbackObj,
     sptr<IStreamOperatorVdi> &streamOperator)
