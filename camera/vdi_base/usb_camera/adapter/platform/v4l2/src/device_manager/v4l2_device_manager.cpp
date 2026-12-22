@@ -384,7 +384,7 @@ void V4L2DeviceManager::SetVirtualIdResolver(VirtualIdResolverCb resolver)
 void V4L2DeviceManager::RemoveHardwareById(CameraId id)
 {
     std::lock_guard<std::mutex> l(mtx_);
-    CAMERA_LOGD("%{public}s, CameraId:%{public}d ", __FUNCTION__, static_cast<int>(id));
+    CAMERA_LOGD("%{public}s, CameraId:%{public}d ", __FUNCTION__, static_cast<int32_t>(id));
     hardwareList_.erase(std::remove_if(hardwareList_.begin(), hardwareList_.end(),
         [id](const HardwareConfiguration &hw) {
             return hw.cameraId == id;

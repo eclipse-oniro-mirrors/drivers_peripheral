@@ -34,7 +34,10 @@ StreamOperatorVdiImpl::StreamOperatorVdiImpl(const OHOS::sptr<IStreamOperatorVdi
     const std::weak_ptr<ICameraDeviceVdi> &device)
 {
     CAMERA_LOGV("enter");
-    callback_ = callback;
+    {
+        std::lock_guard<std::mutex> l(callbackLock_);
+        callback_ = callback;
+    }
     device_ = device;
 }
 

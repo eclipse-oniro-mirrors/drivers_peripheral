@@ -196,32 +196,24 @@ void V4L2DeviceManager::SetVirtualIdResolver(VirtualIdResolverCb resolver)
 
 CameraId V4L2DeviceManager::HardwareToCameraId(std::string hardwareName)
 {
-    {
-        std::lock_guard<std::mutex> l(mtx_);
-        CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
-        hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
-        if (hardwareName.size() != 0) {
-            for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
-                CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
-                    (*iter).hardwareName.c_str());
-                if (hardwareName == (*iter).hardwareName) {
-                    return (*iter).cameraId;
-                }
+    std::lock_guard<std::mutex> l(mtx_);
+    CAMERA_LOGD("ReturnEnableCameraId begin : %{public}s end", hardwareName.c_str());
+    hardwareName = hardwareName.substr(0, hardwareName.find("&id"));
+    if (hardwareName.size() != 0) {
+        for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
+            CAMERA_LOGD("ReturnEnableCameraId %{public}d : %{public}s end", (*iter).cameraId,
+                (*iter).hardwareName.c_str());
+            if (hardwareName == (*iter).hardwareName) {
+                return (*iter).cameraId;
             }
         }
     }
 #ifdef USB_VIRTUAL_DUAL_CAMERA
-    VirtualIdResolverCb resolver;
-    {
-        std::lock_guard<std::mutex> lock(mtx_);
-        resolver = virtualIdResolver_;
-    }
-    if (resolver == nullptr) {
+    if (virtualIdResolver_ == nullptr) {
         return CAMERA_MAX;
     }
-    std::string ownerHardware = resolver(hardwareName);
+    std::string ownerHardware = virtualIdResolver_(hardwareName);
     if (!ownerHardware.empty()) {
-        std::lock_guard<std::mutex> lock(mtx_);
         for (auto iter = hardwareList_.cbegin(); iter != hardwareList_.cend(); iter++) {
             if (ownerHardware == (*iter).hardwareName) {
                 return (*iter).cameraId;

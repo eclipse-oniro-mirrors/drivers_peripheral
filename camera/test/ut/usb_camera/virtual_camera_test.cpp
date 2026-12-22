@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#define private public
+#define private public  // NOLINT(cppcoreguidelines-macro-usage) ODR risk: test-only access to private members
 #include "camera_host_vdi_impl.h"
 #include "camera_metadata_info.h"
 

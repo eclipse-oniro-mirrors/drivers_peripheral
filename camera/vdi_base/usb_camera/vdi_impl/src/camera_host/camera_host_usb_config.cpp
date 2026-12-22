@@ -435,12 +435,18 @@ std::tuple<std::shared_ptr<CameraAbility>, std::string> CameraHostConfig::GetOwn
 
 std::string CameraHostConfig::RebuildVirtualCamera()
 {
-    std::lock_guard<std::recursive_mutex> l(mapMutex_);
-    auto [ownerAbility, ownerId] = GetOwnerAbilityLocked();
+    std::shared_ptr<CameraAbility> ownerAbility;
+    std::string ownerId;
+    std::string cameraName;
+    {
+        std::lock_guard<std::recursive_mutex> l(mapMutex_);
+        auto [ability, id] = GetOwnerAbilityLocked();
+        ownerAbility = ability;
+        ownerId = id;
+    }
     if (ownerAbility == nullptr) {
         return std::string("");
     }
-    std::string cameraName;
     std::string::size_type pos = ownerId.find("&id=");
     if (pos != std::string::npos) {
         cameraName = ownerId.substr(0, pos);
@@ -450,6 +456,7 @@ std::string CameraHostConfig::RebuildVirtualCamera()
         CAMERA_LOGE("%{public}s GenerateVirtualAbility failed for %{public}s", __FUNCTION__, ownerId.c_str());
         return std::string("");
     }
+    std::lock_guard<std::recursive_mutex> l(mapMutex_);
     std::string virtualId = GenerateVirtualLogicalCameraIdLocked(cameraName);
     if (virtualId.empty()) {
         return std::string("");
