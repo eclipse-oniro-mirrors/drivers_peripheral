@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file expected in compliance with the License.
+ * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
@@ -17,7 +17,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-#define private public  // NOLINT(cppcoreguidelines-macro-usage) ODR risk: test-only access to private members
 #include "camera_host_vdi_impl.h"
 #include "camera_metadata_info.h"
 
@@ -40,7 +39,9 @@ constexpr uint32_t TEST_CAMERA_SENSOR_ORIENTATION = 270;
 std::shared_ptr<CameraAbility> MakePhysicalAbility(uint8_t position)
 {
     auto ability = std::make_shared<CameraMetadata>(TEST_ITEM_CAPACITY, TEST_DATA_CAPACITY);
-    EXPECT_NE(ability, nullptr);
+    if (ability == nullptr) {
+        return nullptr;
+    }
     ability->addEntry(OHOS_ABILITY_CAMERA_POSITION, &position, 1);
     uint8_t connectionType = OHOS_CAMERA_CONNECTION_TYPE_USB_PLUGIN;
     ability->addEntry(OHOS_ABILITY_CAMERA_CONNECTION_TYPE, &connectionType, 1);

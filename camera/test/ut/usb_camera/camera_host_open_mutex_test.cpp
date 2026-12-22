@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file expected in compliance with the License.
+ * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
@@ -17,7 +17,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-#define private public  // NOLINT(cppcoreguidelines-macro-usage) ODR risk: test-only access to private members
 #include "camera_host_vdi_impl.h"
 #include "camera_metadata_info.h"
 
@@ -75,8 +74,9 @@ protected:
         EXPECT_NE(config_, nullptr);
         ability_ = MakePhysicalAbility(OHOS_CAMERA_POSITION_FRONT);
         EXPECT_NE(ability_, nullptr);
-        callback_ = new (std::nothrow)TestCameraDeviceVdiCallback();
-        EXPECT_NE(callback_, nullptr);
+        auto rawCallback = new (std::nothrow) TestCameraDeviceVdiCallback();
+        EXPECT_NE(rawCallback, nullptr);
+        callback_ = rawCallback;
     }
 
     void TearDown() override

@@ -23,9 +23,6 @@
 #include <tuple>
 #include "utils.h"
 #include "camera.h"
-#ifdef USB_VIRTUAL_DUAL_CAMERA
-#include "camera_metadata_info.h"
-#endif
 
 namespace OHOS::Camera {
 class HcsDeal;

@@ -230,8 +230,8 @@ void CameraHostConfig::VirtualMetaAddEntry(
             case META_TYPE_DOUBLE: dataPtr = item.data.d; break;
             case META_TYPE_RATIONAL: dataPtr = item.data.r; break;
             default:
-                CAMERA_LOGW("%{public}s unknown data_type [%{public}u] for item=%{public}u",
-                    __FUNCTION__, item.data_type, item.item);
+                CAMERA_LOGW("%{public}s unknown data_type [%{public}u] for item=%{public}u index=%{public}u, skipped",
+                    __FUNCTION__, item.data_type, item.item, index);
                 continue;
         }
         if (!virtualMeta->addEntry(item.item, dataPtr, item.count)) {
@@ -457,6 +457,11 @@ std::string CameraHostConfig::RebuildVirtualCamera()
         return std::string("");
     }
     std::lock_guard<std::recursive_mutex> l(mapMutex_);
+    if (cameraIdMap_.find(ownerId) == cameraIdMap_.end() ||
+        virtualCameraMap_.find(ownerId) != virtualCameraMap_.end()) {
+        CAMERA_LOGE("%{public}s owner %{public}s no longer available", __FUNCTION__, ownerId.c_str());
+        return std::string("");
+    }
     std::string virtualId = GenerateVirtualLogicalCameraIdLocked(cameraName);
     if (virtualId.empty()) {
         return std::string("");
