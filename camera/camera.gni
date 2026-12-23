@@ -52,5 +52,5 @@ declare_args() {
 }
 
 declare_args() {
-  drivers_camera_hdf_adapter = false
+  drivers_peripheral_camera_hdf_adapter = false
 }
