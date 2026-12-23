@@ -1872,7 +1872,7 @@ int32_t UsbfnMtpImpl::ReceiveFileEx()
     }
     HDF_LOGD("%{public}s: wait async rx", __func__);
     sem_wait(&asyncReq_);
-    if (WaitRequestCancel(MAX_WAIT_READY_TIME)) {
+    if (WaitRequestCancel(MAX_CANCEL_WAIT_READY_TIME)) {
         std::lock_guard<std::mutex> guard(tempMutex_);
         (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
         mtpDev_->asyncRecvWriteTempContent = nullptr;
