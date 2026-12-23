@@ -111,9 +111,11 @@ int32_t AccessTokenCompatKit::GetHapTokenInfo(AccessTokenID tokenID, HapTokenInf
 /* Size of the shared buffer used by the ashmem pipe requests. */
 #define ASHMEM_SIZE 4096
 /* libusb error codes injected through the mock, matching the real enum values. */
-#define LIBUSB_ERROR_IO      (-1)
-#define LIBUSB_ERROR_TIMEOUT (-7)
-#define LIBUSB_ERROR_PIPE    (-9)
+#define LIBUSB_ERROR_IO         (-1)
+#define LIBUSB_ERROR_TIMEOUT    (-7)
+#define LIBUSB_ERROR_OVERFLOW   (-8)
+#define LIBUSB_ERROR_PIPE       (-9)
+#define LIBUSB_ERROR_NO_DEVICE  (-4)
 /* API version threshold above which the adapter stops masking transfer errors. */
 #define API_VERSION_ID_18 18
 #define API_VERSION_ID_20 20
@@ -607,6 +609,84 @@ HWTEST_F(DdkStateBasicTest, SendPipeRequestWithAshmemErrorMapping, TestSize.Leve
 }
 
 /**
+ * @tc.name: SendPipeRequestErrorMapping
+ * @tc.desc: Test function to SendPipeRequest
+ * @tc.desc: int32_t SendPipeRequest(const UsbRequestPipe &pipe, uint32_t size, uint32_t offset, uint32_t length,
+ *           uint32_t &transferedLength);
+ * @tc.desc: Negative test: a stalled / timed out / overflowed / no-device transfer maps to a specific HDF code
+ * @tc.desc: Positive test: below API version 20 the same failures are masked as success
+ * @tc.desc: The pipe path maps the device mmap backing, so these assertions only run when the backing
+ * @tc.desc: directory is writable on the host.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DdkStateBasicTest, SendPipeRequestErrorMapping, TestSize.Level1)
+{
+    uint64_t handle = ClaimMainInterface();
+
+    constexpr uint32_t pipeSize = 64;
+    UsbRequestPipe pipe = {handle, TRANSFER_TIMEOUT_MS, BULK_IN_EP};
+    uint32_t transferred = 0;
+
+    /* The pipe path maps the device mmap backing file; without a writable backing
+     * directory the call fails cleanly before the libusb transfer is reached and
+     * the per-error mapping below cannot be observed on this host. */
+    int memFd = -1;
+    if (service_.GetDeviceMemMapFd(mainDeviceId_, memFd) != HDF_SUCCESS) {
+        EXPECT_NE(HDF_SUCCESS, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+        return;
+    }
+
+    mock_usb::EndpointSpec ep;
+    ep.address = BULK_IN_EP;
+    ep.failInTimes = 1;
+
+    /* A completed transfer still succeeds and reports the transferred length. */
+    mock_usb::EndpointSpec sink;
+    sink.address = BULK_IN_EP;
+    sink.mode = mock_usb::DataMode::SINK_ONLY;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, sink));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_SUCCESS, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+
+    /* A stalled endpoint is an I/O failure. */
+    ep.errorIn = LIBUSB_ERROR_PIPE;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, ep));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_ERR_IO, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+
+    /* A timed out transfer keeps HDF_ERR_TIMEOUT instead of the generic failure. */
+    ep.errorIn = LIBUSB_ERROR_TIMEOUT;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, ep));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_ERR_TIMEOUT, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+
+    /* An overflow maps to HDF_ERR_INVALID_PARAM. */
+    ep.errorIn = LIBUSB_ERROR_OVERFLOW;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, ep));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_ERR_INVALID_PARAM, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+
+    /* A disconnected device maps to an I/O failure. */
+    ep.errorIn = LIBUSB_ERROR_NO_DEVICE;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, ep));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_ERR_IO, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+
+    /* Legacy callers below API version 20 keep the old success-on-error behaviour. */
+    SetTestHapApiVersion(API_VERSION_ID_20 - 1);
+    ep.errorIn = LIBUSB_ERROR_PIPE;
+    ASSERT_EQ(0, mock_usb::SetEndpointBehavior(BUS_NUM, ADDR_MAIN, BULK_IN_EP, ep));
+    transferred = 0xFFFF;
+    EXPECT_EQ(HDF_SUCCESS, service_.SendPipeRequest(pipe, pipeSize, 0, pipeSize, transferred));
+    EXPECT_EQ(0U, transferred);
+}
+
+/**
  * @tc.name: GetDeviceMemMapFdOutcome
  * @tc.desc: Test function to GetDeviceMemMapFd
  * @tc.desc: int32_t GetDeviceMemMapFd(uint64_t deviceId, int &fd);
@@ -627,6 +707,29 @@ HWTEST_F(DdkStateBasicTest, GetDeviceMemMapFdOutcome, TestSize.Level1)
     } else {
         EXPECT_NE(HDF_SUCCESS, ret);
     }
+}
+
+/**
+ * @tc.name: GetDeviceMemMapFdErrorNotCollapsed
+ * @tc.desc: Test function to GetDeviceMemMapFd
+ * @tc.desc: int32_t GetDeviceMemMapFd(uint64_t deviceId, int &fd);
+ * @tc.desc: Negative test: when the mmap backing file cannot be opened the failure is a specific
+ * @tc.desc: HDF code (NO_PERM / NO_MEMORY / IO), never the generic HDF_FAILURE of the old mapping
+ * @tc.desc: Positive test: a writable backing directory still returns a usable fd
+ * @tc.type: FUNC
+ */
+HWTEST_F(DdkStateBasicTest, GetDeviceMemMapFdErrorNotCollapsed, TestSize.Level1)
+{
+    int fd = -1;
+    int32_t ret = service_.GetDeviceMemMapFd(MakeDeviceId(MISSING_DEVICE_ADDR), fd);
+    if (ret == HDF_SUCCESS) {
+        EXPECT_GE(fd, 0);
+        return;
+    }
+    /* The open failure must surface as a specific HDF code rather than the
+     * generic HDF_FAILURE used before the errno based mapping. */
+    EXPECT_NE(HDF_FAILURE, ret);
+    EXPECT_TRUE(ret == HDF_ERR_NOPERM || ret == HDF_DEV_ERR_NO_MEMORY || ret == HDF_ERR_IO);
 }
 
 /**
