@@ -259,6 +259,7 @@ private:
     static std::mutex writeMutex_;
     static std::mutex eventMutex_;
     static std::mutex asyncMutex_;
+    static std::mutex tempMutex_;
     static sem_t asyncReq_;
     static pthread_rwlock_t mtpRunrwLock_;
     std::vector<uint8_t> vectorSplited_;
