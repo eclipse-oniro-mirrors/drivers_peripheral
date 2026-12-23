@@ -51,7 +51,7 @@ public:
         return onResultResult_;
     }
 
-    int32_t OnGetData(const std::vector<uint8_t>& algoParameter, uint64_t authSubType, uint32_t algoVersion,
+    int32_t OnGetData(const std::vector<HdiPinAlgoParameter> &algoParameters, uint64_t authSubType,
          const std::vector<uint8_t>& challenge, const std::string &pinComplexityReg) override
     {
         return onGetDataResult_;
@@ -65,12 +65,6 @@ public:
     int32_t OnMessage(int32_t destRole, const std::vector<uint8_t>& msg) override
     {
         return onMessageResult_;
-    }
-
-    int32_t OnGetDataExt(const std::vector<HdiPinAlgoParameter>& algoParameters, uint64_t authSubType,
-        const std::vector<uint8_t>& challenge, const std::string& complexityReg) override
-    {
-        return onGetDataResult_;
     }
 
 private:
@@ -149,7 +143,7 @@ void FuzzSetData(Parcel &parcel)
     FillFuzzUint8Vector(parcel, data);
     uint32_t pinLength = data.size();
     int32_t resultCode = parcel.ReadInt32();
-    g_executorImpl.SetData(scheduleId, authSubType, data, pinLength, resultCode);
+    g_executorImpl.SetData(scheduleId, authSubType, { { data } }, pinLength, resultCode);
     IAM_LOGI("end");
 }
 
@@ -183,7 +177,9 @@ void FuzzDelete(Parcel &parcel)
 {
     IAM_LOGI("begin");
     uint64_t templateId = parcel.ReadUint64();
-    g_executorImpl.Delete(templateId);
+    std::vector<uint8_t> extraInfo;
+    FillFuzzUint8Vector(parcel, extraInfo);
+    g_executorImpl.Delete(templateId, extraInfo);
     IAM_LOGI("end");
 }
 
