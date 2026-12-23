@@ -118,6 +118,7 @@ std::mutex UsbfnMtpImpl::readMutex_;
 std::mutex UsbfnMtpImpl::writeMutex_;
 std::mutex UsbfnMtpImpl::eventMutex_;
 std::mutex UsbfnMtpImpl::asyncMutex_;
+std::mutex UsbfnMtpImpl::tempMutex_;
 sem_t UsbfnMtpImpl::asyncReq_ {0};
 
 constexpr uint32_t BULK_IN_TIMEOUT_JIFFIES = 0;  /* sync timeout, set to 0 means wait forever */
@@ -1124,7 +1125,7 @@ int32_t UsbfnMtpImpl::UsbMtpDeviceFree()
     return HDF_SUCCESS;
 }
 
-void UsbfnMtpImpl::WaitRequestCancel(int32_t maxWaitReadyTime)
+bool UsbfnMtpImpl::WaitRequestCancel(int32_t maxWaitReadyTime)
 {
     int32_t time = 0;
     while (mtpPort_ != nullptr &&
@@ -1134,10 +1135,11 @@ void UsbfnMtpImpl::WaitRequestCancel(int32_t maxWaitReadyTime)
         if (time >= maxWaitReadyTime) {
             HDF_LOGW("%{public}s: wait request cancel timeout, readStarted=%{public}d, writeStarted=%{public}d",
                 __func__, mtpPort_->readStarted, mtpPort_->writeStarted);
-            break;
+            return false;
         }
     }
     HDF_LOGI("%{public}s: request cancel ready.", __func__);
+    return true;
 }
 
 int32_t UsbfnMtpImpl::Init()
@@ -1226,7 +1228,10 @@ int32_t UsbfnMtpImpl::Release()
         (void)UsbMtpPortCancelRequest(mtpPort_);
     }
     pthread_rwlock_unlock(&mtpRunrwLock_);
-    (void)WaitRequestCancel(MAX_WAIT_READY_TIME);
+    if (!WaitRequestCancel(MAX_WAIT_READY_TIME)) {
+        HDF_LOGE("%{public}s: requests still in-flight, skip release, retry later", __func__);
+        return HDF_ERR_DEVICE_BUSY;
+    }
     pthread_rwlock_wrlock(&mtpRunrwLock_);
     if (mtpPort_ == nullptr || mtpDev_ == nullptr) {
         pthread_rwlock_unlock(&mtpRunrwLock_);
@@ -1245,6 +1250,10 @@ int32_t UsbfnMtpImpl::Release()
         pthread_rwlock_unlock(&mtpRunrwLock_);
         HDF_LOGE("%{public}s: free device failed: %{public}d", __func__, ret);
         return ret;
+    }
+    if (mtpDev_->asyncRecvWriteTempContent != nullptr) {
+        (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
+        mtpDev_->asyncRecvWriteTempContent = nullptr;
     }
     (void)OsalMemFree(mtpDev_);
     mtpDev_ = nullptr;
@@ -1685,13 +1694,16 @@ int32_t UsbfnMtpImpl::UsbMtpPortProcessAsyncRxDone(struct UsbMtpPort *mtpPort)
 int32_t UsbfnMtpImpl::UsbMtpPortAbortRx(struct UsbMtpPort *mtpPort)
 {
     struct UsbMtpDevice *mtpDev = mtpPort->mtpDev;
-    mtpDev->mtpState = MTP_STATE_ERROR;
-    DListHead *queueHead = &mtpPort->readQueue;
-    if (!DListIsEmpty(queueHead)) {
-        struct UsbFnRequest *queueReq = nullptr;
-        struct UsbFnRequest *queueReqTmp = nullptr;
-        DLIST_FOR_EACH_ENTRY_SAFE(queueReq, queueReqTmp, queueHead, struct UsbFnRequest, list) {
-            (void)UsbFnCancelRequest(queueReq);
+    {
+        std::lock_guard<std::mutex> guard(asyncMutex_);
+        mtpDev->mtpState = MTP_STATE_ERROR;
+        DListHead *queueHead = &mtpPort->readQueue;
+        if (!DListIsEmpty(queueHead)) {
+            struct UsbFnRequest *queueReq = nullptr;
+            struct UsbFnRequest *queueReqTmp = nullptr;
+            DLIST_FOR_EACH_ENTRY_SAFE(queueReq, queueReqTmp, queueHead, struct UsbFnRequest, list) {
+                (void)UsbFnCancelRequest(queueReq);
+            }
         }
     }
     sem_post(&asyncReq_);
@@ -1713,38 +1725,41 @@ int32_t UsbfnMtpImpl::UsbMtpPortRxPush(struct UsbMtpPort *mtpPort, struct UsbFnR
         sem_post(&asyncReq_);
         return HDF_ERR_IO;
     }
-    if (writeToFile && mtpDev->asyncRecvWriteTempContent) {
-        uint8_t *bufOff = mtpDev->asyncRecvWriteTempContent + mtpDev->asyncRecvWriteTempCount;
-        size_t remaining = WRITE_FILE_TEMP_SLICE - mtpDev->asyncRecvWriteTempCount;
-        if (req->actual > remaining) {
-            HDF_LOGE("%{public}s: buffer overflow: remain %{public}zu, actual %{public}u", __func__, remaining,
-                req->actual);
-            return UsbMtpPortAbortRx(mtpPort);
-        }
-        if (memcpy_s(bufOff, remaining, req->buf, req->actual) != EOK) {
-            HDF_LOGE("%{public}s: memcpy_s failed", __func__);
-            return UsbMtpPortAbortRx(mtpPort);
-        }
-        mtpDev->asyncRecvWriteTempCount += req->actual;
-        if (mtpDev->asyncRecvWriteTempCount >= WRITE_FILE_TEMP_SLICE) {
-            ssize_t writeRet = write(mtpDev->xferFd, static_cast<void *>(mtpDev->asyncRecvWriteTempContent),
-                static_cast<size_t>(WRITE_FILE_TEMP_SLICE));
-            if (writeRet != static_cast<ssize_t>(WRITE_FILE_TEMP_SLICE)) {
-                HDF_LOGE("%{public}s: write temp failed: %{public}zd", __func__, writeRet);
+    {
+        std::lock_guard<std::mutex> guard(tempMutex_);
+        if (writeToFile && mtpDev->asyncRecvWriteTempContent) {
+            uint8_t *bufOff = mtpDev->asyncRecvWriteTempContent + mtpDev->asyncRecvWriteTempCount;
+            size_t remaining = WRITE_FILE_TEMP_SLICE - mtpDev->asyncRecvWriteTempCount;
+            if (req->actual > remaining) {
+                HDF_LOGE("%{public}s: buffer overflow: remain %{public}zu, actual %{public}u", __func__, remaining,
+                    req->actual);
                 return UsbMtpPortAbortRx(mtpPort);
             }
-            mtpDev->asyncRecvWriteTempCount = 0;
+            if (memcpy_s(bufOff, remaining, req->buf, req->actual) != EOK) {
+                HDF_LOGE("%{public}s: memcpy_s failed", __func__);
+                return UsbMtpPortAbortRx(mtpPort);
+            }
+            mtpDev->asyncRecvWriteTempCount += req->actual;
+            if (mtpDev->asyncRecvWriteTempCount >= WRITE_FILE_TEMP_SLICE) {
+                ssize_t writeRet = write(mtpDev->xferFd, static_cast<void *>(mtpDev->asyncRecvWriteTempContent),
+                    static_cast<size_t>(WRITE_FILE_TEMP_SLICE));
+                if (writeRet != static_cast<ssize_t>(WRITE_FILE_TEMP_SLICE)) {
+                    HDF_LOGE("%{public}s: write temp failed: %{public}zd", __func__, writeRet);
+                    return UsbMtpPortAbortRx(mtpPort);
+                }
+                mtpDev->asyncRecvWriteTempCount = 0;
+            }
+            mtpDev->asyncRecvFileActual += static_cast<uint64_t>(req->actual);
         }
-        mtpDev->asyncRecvFileActual += static_cast<uint64_t>(req->actual);
-    }
-    if (mtpDev->asyncXferFile == ASYNC_XFER_FILE_DONE && mtpDev->asyncRecvWriteTempContent) {
-        ssize_t writeRet = write(mtpDev->xferFd, static_cast<void *>(mtpDev->asyncRecvWriteTempContent),
-            static_cast<size_t>(mtpDev->asyncRecvWriteTempCount));
-        if (writeRet != static_cast<ssize_t>(mtpDev->asyncRecvWriteTempCount)) {
-            HDF_LOGE("%{public}s: write last failed: %{public}d", __func__, mtpDev->asyncRecvWriteTempCount);
-            return UsbMtpPortAbortRx(mtpPort);
+        if (mtpDev->asyncXferFile == ASYNC_XFER_FILE_DONE && mtpDev->asyncRecvWriteTempContent) {
+            ssize_t writeRet = write(mtpDev->xferFd, static_cast<void *>(mtpDev->asyncRecvWriteTempContent),
+                static_cast<size_t>(mtpDev->asyncRecvWriteTempCount));
+            if (writeRet != static_cast<ssize_t>(mtpDev->asyncRecvWriteTempCount)) {
+                HDF_LOGE("%{public}s: write last failed: %{public}d", __func__, mtpDev->asyncRecvWriteTempCount);
+                return UsbMtpPortAbortRx(mtpPort);
+            }
+            return UsbMtpPortProcessAsyncRxDone(mtpPort);
         }
-        return UsbMtpPortProcessAsyncRxDone(mtpPort);
     }
     if ((mtpDev->xferFileLength == MTP_MAX_FILE_SIZE) || (mtpDev->asyncRecvFileActual == mtpDev->xferFileLength) ||
         (mtpDev->xferFileLength != MTP_MAX_FILE_SIZE && mtpDev->asyncRecvFileExpect != mtpDev->xferFileLength)) {
@@ -1836,20 +1851,34 @@ int32_t UsbfnMtpImpl::ReceiveFileEx()
     HITRACE_METER_NAME(HITRACE_TAG_HDF, MTP_FUNCTION);
     sem_init(&asyncReq_, 1, 0);
     mtpDev_->asyncXferFile = ASYNC_XFER_FILE_NORMAL;
-    mtpDev_->asyncRecvWriteTempContent = static_cast<uint8_t *>(OsalMemCalloc(WRITE_FILE_TEMP_SLICE));
+    {
+        std::lock_guard<std::mutex> guard(tempMutex_);
+        if (mtpDev_->asyncRecvWriteTempContent != nullptr) {
+            (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
+            mtpDev_->asyncRecvWriteTempContent = nullptr;
+        }
+        mtpDev_->asyncRecvWriteTempContent = static_cast<uint8_t *>(OsalMemCalloc(WRITE_FILE_TEMP_SLICE));
+    }
     mtpDev_->asyncRecvWriteTempCount = 0;
     int32_t ret = UsbMtpPortStartRxAsync(mtpPort_);
     if (ret != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: start async tx failed: %{public}d", __func__, ret);
-        (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
-        mtpDev_->asyncRecvWriteTempContent = nullptr;
+        {
+            std::lock_guard<std::mutex> guard(tempMutex_);
+            (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
+            mtpDev_->asyncRecvWriteTempContent = nullptr;
+        }
         return HDF_ERR_IO;
     }
     HDF_LOGD("%{public}s: wait async rx", __func__);
     sem_wait(&asyncReq_);
-    WaitRequestCancel(MAX_CANCEL_WAIT_READY_TIME);
-    (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
-    mtpDev_->asyncRecvWriteTempContent = nullptr;
+    if (WaitRequestCancel(MAX_WAIT_READY_TIME)) {
+        std::lock_guard<std::mutex> guard(tempMutex_);
+        (void)OsalMemFree(mtpDev_->asyncRecvWriteTempContent);
+        mtpDev_->asyncRecvWriteTempContent = nullptr;
+    } else {
+        HDF_LOGE("%{public}s: cancel timeout, leave temp buffer to Release", __func__);
+    }
     if (syncfs(mtpDev_->xferFd) != 0) {
         HDF_LOGE("%{public}s: failed: commit filesystem caches to disk", __func__);
         return HDF_ERR_IO;

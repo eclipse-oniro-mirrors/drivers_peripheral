@@ -209,6 +209,11 @@ static void UsbParseConfigDescriptorProcess(
     switch (ifaceClass) {
         case USB_DDK_CLASS_COMM:
             acm->ctrlIface = interfaceIndex;
+            if (numEndpoints < 1) {
+                HDF_LOGE("%{public}s:%{public}d COMM interface %{public}hhu has no endpoint", __func__, __LINE__,
+                    interfaceIndex);
+                break;
+            }
             acm->notifyEp = OsalMemAlloc(sizeof(struct UsbEndpoint));
             if (acm->notifyEp == NULL) {
                 HDF_LOGE("%{public}s:%{public}d allocate endpoint failed", __func__, __LINE__);
@@ -249,6 +254,11 @@ static int32_t UsbParseConfigDescriptor(struct AcmDevice *acm, struct UsbRawConf
             return HDF_ERR_INVALID_PARAM;
         }
         const struct UsbRawInterface *interface = config->interface[interfaceIndex];
+        if (interface == NULL) {
+            HDF_LOGE("%{public}s:%{public}d interface %{public}hhu is not populated", __func__, __LINE__,
+                interfaceIndex);
+            continue;
+        }
 
         int32_t ret = UsbRawClaimInterface(acm->devHandle, interfaceIndex);
         if (ret != HDF_SUCCESS) {
