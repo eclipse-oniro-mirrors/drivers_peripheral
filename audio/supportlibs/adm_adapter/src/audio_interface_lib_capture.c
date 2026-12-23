@@ -20,6 +20,7 @@
 #include "audio_uhdf_log.h"
 #include "osal_mem.h"
 #include "securec.h"
+#include <stdlib.h>
 
 #define HDF_LOG_TAG HDF_AUDIO_HAL_LIB
 
@@ -505,7 +506,13 @@ int32_t AudioCtlCaptureSceneSelectSBuf(struct HdfSBuf *sBuf,
     elemCaptureValue.id.iface = AUDIODRV_CTL_ELEM_IFACE_MIXER;
     elemCaptureValue.id.itemName =
         handleData->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].deviceSwitch;
-    elemCaptureValue.value[0] = handleData->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value;
+#ifdef AUDIO_HAL_P7885
+    elemCaptureValue.value[0] = (int32_t)atoi(
+        handleData->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value);
+#else
+    elemCaptureValue.value[0] =
+        handleData->captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[deviceIndex].value;
+#endif
 
     return AudioSetElemValue(sBuf, &elemCaptureValue, true);
 }

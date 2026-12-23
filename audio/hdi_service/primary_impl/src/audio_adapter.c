@@ -511,7 +511,7 @@ int32_t AudioCtrlRenderClose(struct AudioHwRender *hwRender, InterfaceLibModeRen
     }
 
 #ifdef AUDIO_HAL_P7885
-	ret =
+    ret =
         (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam, AUDIODRV_CTL_IOCTL_DEV_VOICE_CLOSE);
     if (ret < 0) {
         AUDIO_FUNC_LOGE("Audio DEV_VOICE DEVICE CLOSE FAIL");
@@ -526,6 +526,36 @@ int32_t AudioCtrlRenderClose(struct AudioHwRender *hwRender, InterfaceLibModeRen
         return HDF_FAILURE;
     }
     return HDF_SUCCESS;
+}
+
+static void AudioAdapterBindRenderWriteTurning(struct AudioHwRender *hwRender,
+    InterfaceLibModeRenderPassthrough *pInterfaceLibModeRender)
+{
+#ifdef AUDIO_HAL_P7885
+    int32_t ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
+        AUDIODRV_CTL_IOCTL_DEV_TURNING_WRITE);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("IAudioRender write param to turning fail");
+    }
+#else
+    (void)hwRender;
+    (void)pInterfaceLibModeRender;
+#endif
+}
+
+static void AudioAdapterBindRenderReadVoice(struct AudioHwRender *hwRender,
+    InterfaceLibModeRenderPassthrough *pInterfaceLibModeRender)
+{
+#ifdef AUDIO_HAL_P7885
+    int32_t ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
+        AUDIODRV_CTL_IOCTL_DEV_VOICE_READ);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("IAudioRender read voice param form audio_pipe_voice fail");
+    }
+#else
+    (void)hwRender;
+    (void)pInterfaceLibModeRender;
+#endif
 }
 
 int32_t AudioAdapterBindServiceRender(struct AudioHwRender *hwRender)
@@ -559,14 +589,7 @@ int32_t AudioAdapterBindServiceRender(struct AudioHwRender *hwRender)
         }
     }
 #endif
-#ifdef AUDIO_HAL_P7885
-    // new add write param to turning
-    ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
-                                     AUDIODRV_CTL_IOCTL_DEV_TURNING_WRITE);
-    if (ret < 0) {
-        AUDIO_FUNC_LOGE("IAudioRender write param to turning fail");
-    }
-#endif
+    AudioAdapterBindRenderWriteTurning(hwRender, pInterfaceLibModeRender);
     /* set Attr Para */
     ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam, AUDIO_DRV_PCM_IOCTL_HW_PARAMS);
     if (ret < 0) {
@@ -590,14 +613,7 @@ int32_t AudioAdapterBindServiceRender(struct AudioHwRender *hwRender)
         (void)AudioCtrlRenderClose(hwRender, pInterfaceLibModeRender);
         return HDF_FAILURE;
     }
-#ifdef AUDIO_HAL_P7885
-    // new add read voice param from audio_pipe_voice
-    ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
-                                     AUDIODRV_CTL_IOCTL_DEV_VOICE_READ);
-    if (ret < 0) {
-        AUDIO_FUNC_LOGE("IAudioRender read voice param form audio_pipe_voice fail");
-    }
-#endif
+    AudioAdapterBindRenderReadVoice(hwRender, pInterfaceLibModeRender);
     return HDF_SUCCESS;
 }
 
@@ -705,6 +721,44 @@ int32_t AudioAdapterCreateRender(struct IAudioAdapter *adapter, const struct Aud
     return AUDIO_SUCCESS;
 }
 
+static void AudioAdapterDestroyRenderResources(struct AudioHwRender *hwRender)
+{
+    AudioReleaseRenderHandle(hwRender);
+    AudioMemFree((void **)&hwRender->renderParam.frameRenderMode.buffer);
+    pthread_mutex_unlock(&hwRender->renderParam.frameRenderMode.mutex);
+    pthread_mutex_destroy(&hwRender->renderParam.frameRenderMode.mutex);
+    pthread_mutex_destroy(&hwRender->renderParam.renderMode.ctlParam.mutex);
+    for (int i = 0; i < ERROR_LOG_MAX_NUM; i++) {
+        AudioMemFree((void **)&hwRender->errorLog.errorDump[i].reason);
+        AudioMemFree((void **)&hwRender->errorLog.errorDump[i].currentTime);
+    }
+#ifdef AUDIO_HAL_P7885
+    for (int i = 0; i < PATHPLAN_COUNT; i++) {
+        AudioMemFree((void **)&hwRender->renderParam.renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value);
+        hwRender->renderParam.renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value = NULL;
+    }
+#endif
+}
+
+static void AudioAdapterDestroyRenderClose(struct AudioHwRender *hwRender,
+    InterfaceLibModeRenderPassthrough *pInterfaceLibModeRender)
+{
+    int32_t ret;
+
+#ifdef AUDIO_HAL_P7885
+    ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
+        AUDIODRV_CTL_IOCTL_DEV_VOICE_CLOSE);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("Audio DEV_VOICE DEVICE CLOSE FAIL");
+    }
+#endif
+    ret = (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam,
+        AUDIO_DRV_PCM_IOCTRL_RENDER_CLOSE);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("Audio RENDER_CLOSE FAIL");
+    }
+}
+
 int32_t AudioAdapterDestroyRender(struct IAudioAdapter *adapter, uint32_t renderId)
 {
     AUDIO_FUNC_LOGD("Enter.");
@@ -744,44 +798,171 @@ int32_t AudioAdapterDestroyRender(struct IAudioAdapter *adapter, uint32_t render
         pthread_mutex_unlock(&hwRender->renderParam.frameRenderMode.mutex);
         return HDF_FAILURE;
     }
-#ifdef AUDIO_HAL_P7885
-    ret =
-        (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam, AUDIODRV_CTL_IOCTL_DEV_VOICE_CLOSE);
-    if (ret < 0) {
-        AUDIO_FUNC_LOGE("Audio DEV_VOICE DEVICE CLOSE FAIL");
-    }
-#endif
-    ret =
-        (*pInterfaceLibModeRender)(hwRender->devDataHandle, &hwRender->renderParam, AUDIO_DRV_PCM_IOCTRL_RENDER_CLOSE);
-    if (ret < 0) {
-        AUDIO_FUNC_LOGE("Audio RENDER_CLOSE FAIL");
-    }
-    AudioReleaseRenderHandle(hwRender);
-    AudioMemFree((void **)&hwRender->renderParam.frameRenderMode.buffer);
-    pthread_mutex_unlock(&hwRender->renderParam.frameRenderMode.mutex);
-    pthread_mutex_destroy(&hwRender->renderParam.frameRenderMode.mutex);
-    pthread_mutex_destroy(&hwRender->renderParam.renderMode.ctlParam.mutex);
-    for (int i = 0; i < ERROR_LOG_MAX_NUM; i++) {
-        AudioMemFree((void **)&hwRender->errorLog.errorDump[i].reason);
-        AudioMemFree((void **)&hwRender->errorLog.errorDump[i].currentTime);
-    }
-#ifdef AUDIO_HAL_P7885
-    for (int i = 0; i < PATHPLAN_COUNT; i++) {
-        AudioMemFree((void **)&hwRender->renderParam.renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value);
-        hwRender->renderParam.renderMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value = NULL;
-    }
-#endif
+    AudioAdapterDestroyRenderClose(hwRender, pInterfaceLibModeRender);
+    AudioAdapterDestroyRenderResources(hwRender);
     AudioMemFree((void **)&render);
     hwAdapter->infos.renderServicePtr[renderId] = NULL;
     return AUDIO_SUCCESS;
 }
 
-int32_t AudioAdapterUpdateAudioRoute(
-    struct IAudioAdapter *adapter, const struct AudioRoute *route, int32_t *routeHandle)
+static bool AudioAdapterIsInputRoute(const struct AudioRoute *route)
 {
+    return (route->sources != NULL) && (route->sourcesLen > 0U) &&
+        (route->sources[0].type == AUDIO_PORT_DEVICE_TYPE) &&
+        (route->sources[0].role == AUDIO_PORT_SOURCE_ROLE);
+}
+
+static struct AudioHwCapture *AudioAdapterFindCaptureRoute(struct AudioHwAdapter *hwAdapter, int32_t routeStreamId)
+{
+    struct AudioHwCapture *hwCapture = NULL;
+    struct AudioHwCapture *firstCapture = NULL;
+
+    pthread_mutex_lock(&hwAdapter->infosLock);
+    for (uint32_t i = 0; i < MAX_AUDIO_STREAM_NUM; i++) {
+        struct AudioHwCapture *candidate = hwAdapter->infos.captureServicePtr[i];
+        if (candidate == NULL) {
+            continue;
+        }
+        if ((routeStreamId >= 0) &&
+            (candidate->captureParam.frameCaptureMode.attrs.streamId == routeStreamId)) {
+            hwCapture = candidate;
+            break;
+        }
+        if (firstCapture == NULL) {
+            firstCapture = candidate;
+        }
+    }
+    if (hwCapture == NULL) {
+        hwCapture = firstCapture;
+    }
+    pthread_mutex_unlock(&hwAdapter->infosLock);
+    return hwCapture;
+}
+
+#ifndef AUDIO_HAL_NOTSUPPORT_PATHSELECT
+static int32_t AudioAdapterUpdateCapturePathSelect(struct AudioHwCapture *hwCapture)
+{
+    PathSelAnalysisJson *pPathSelAnalysisJson = AudioPassthroughGetPathSelAnalysisJson();
+    if (pPathSelAnalysisJson == NULL || *pPathSelAnalysisJson == NULL) {
+        AUDIO_FUNC_LOGE("PathSelAnalysisJson not exist");
+        return HDF_FAILURE;
+    }
+    if ((*pPathSelAnalysisJson)((void *)&hwCapture->captureParam, CAPTURE_PATH_SELECT) < 0) {
+        AUDIO_FUNC_LOGE("UpdateAudioRoute capture Path Select Fail!");
+        return AUDIO_ERR_INTERNAL;
+    }
+    return AUDIO_SUCCESS;
+}
+
+static int32_t AudioAdapterUpdateRenderPathSelect(struct AudioHwRender *hwRender, enum AudioPortPin oldPins)
+{
+    PathSelAnalysisJson *pPathSelAnalysisJson = AudioPassthroughGetPathSelAnalysisJson();
+    if (pPathSelAnalysisJson == NULL || *pPathSelAnalysisJson == NULL) {
+        AUDIO_FUNC_LOGE("PathSelAnalysisJson not exist");
+        hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins = oldPins;
+        return HDF_FAILURE;
+    }
+    if ((*pPathSelAnalysisJson)((void *)&hwRender->renderParam, RENDER_PATH_SELECT) < 0) {
+        AUDIO_FUNC_LOGE("AudioAdapterUpdateAudioRoute render Path Select Fail!");
+        hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins = oldPins;
+        return AUDIO_ERR_INTERNAL;
+    }
+    return AUDIO_SUCCESS;
+}
+#endif
+
+static int32_t AudioAdapterUpdateCaptureRoute(struct AudioHwAdapter *hwAdapter, const struct AudioRoute *route)
+{
+    int32_t routeStreamId = -1;
+    int32_t ret;
+    struct AudioHwCapture *hwCapture = NULL;
+    InterfaceLibModeCapturePassthrough *pInterfaceLibModeCapture = NULL;
+
+    if ((route->sinks != NULL) && (route->sinksLen > 0U) && (route->sinks[0].type == AUDIO_PORT_MIX_TYPE)) {
+        routeStreamId = route->sinks[0].ext.mix.streamId;
+    }
+    hwCapture = AudioAdapterFindCaptureRoute(hwAdapter, routeStreamId);
+    if (hwCapture == NULL) {
+        AUDIO_FUNC_LOGE("UpdateAudioRoute no capture instance!");
+        return AUDIO_ERR_NOT_SUPPORT;
+    }
+    if (hwCapture->devCtlHandle == NULL) {
+        AUDIO_FUNC_LOGE("UpdateAudioRoute capture devCtlHandle is NULL!");
+        return AUDIO_ERR_INTERNAL;
+    }
+    hwCapture->captureParam.captureMode.hwInfo.deviceDescript.pins = route->sources[0].ext.device.type;
+#ifndef AUDIO_HAL_NOTSUPPORT_PATHSELECT
+    ret = AudioAdapterUpdateCapturePathSelect(hwCapture);
+    if (ret != AUDIO_SUCCESS) {
+        return ret;
+    }
+#endif
+    pInterfaceLibModeCapture = AudioPassthroughGetInterfaceLibModeCapture();
+    if (pInterfaceLibModeCapture == NULL || *pInterfaceLibModeCapture == NULL) {
+        AUDIO_FUNC_LOGE("InterfaceLibModeCapture not exist");
+        return HDF_FAILURE;
+    }
+    ret = (*pInterfaceLibModeCapture)(hwCapture->devCtlHandle, &hwCapture->captureParam,
+        AUDIODRV_CTL_IOCTL_UPDATE_ROUTER);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("AudioAdapterUpdateAudioRoute uadm capture update route fail, ret=%{public}d", ret);
+        return AUDIO_ERR_NOT_SUPPORT;
+    }
+    AUDIO_FUNC_LOGI("AudioAdapterUpdateAudioRoute capture pin 0x%{public}x success.",
+        (uint32_t)route->sources[0].ext.device.type);
+    return AUDIO_SUCCESS;
+}
+
+static int32_t AudioAdapterUpdateRenderRoute(struct AudioHwAdapter *hwAdapter, const struct AudioRoute *route)
+{
+    int32_t ret;
+    enum AudioPortPin oldPins;
+    struct IAudioRender *render = NULL;
+    struct AudioHwRender *hwRender = NULL;
+    InterfaceLibModeRenderPassthrough *pInterfaceLibModeRender = NULL;
+
+    if (renderId_ <= -1 || renderId_ >= MAX_AUDIO_STREAM_NUM) {
+        AUDIO_FUNC_LOGE("renderId_ is Invalid");
+        return AUDIO_ERR_INVALID_PARAM;
+    }
+    render = (struct IAudioRender *)hwAdapter->infos.renderServicePtr[renderId_];
+    hwRender = (struct AudioHwRender *)render;
+    if (hwRender == NULL) {
+        AUDIO_FUNC_LOGE("hwRender is NULL!");
+        return AUDIO_ERR_NOT_SUPPORT;
+    }
+    if (hwRender->devCtlHandle == NULL) {
+        AUDIO_FUNC_LOGE("UpdateAudioRoute devCtlHandle is NULL!");
+        return AUDIO_ERR_INTERNAL;
+    }
+    oldPins = hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins;
+    if ((route->sinks != NULL) && (route->sinksLen > 0U) && (route->sinks[0].type == AUDIO_PORT_DEVICE_TYPE)) {
+        hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins = route->sinks[0].ext.device.type;
+    }
+#ifndef AUDIO_HAL_NOTSUPPORT_PATHSELECT
+    ret = AudioAdapterUpdateRenderPathSelect(hwRender, oldPins);
+    if (ret != AUDIO_SUCCESS) {
+        return ret;
+    }
+#endif
+    pInterfaceLibModeRender = AudioPassthroughGetInterfaceLibModeRender();
+    if (pInterfaceLibModeRender == NULL || *pInterfaceLibModeRender == NULL) {
+        AUDIO_FUNC_LOGE("InterfaceLibModeRender not exist");
+        return HDF_FAILURE;
+    }
+    ret = (*pInterfaceLibModeRender)(hwRender->devCtlHandle, &hwRender->renderParam,
+        AUDIODRV_CTL_IOCTL_UPDATE_ROUTER);
+    if (ret < 0) {
+        AUDIO_FUNC_LOGE("AudioAdapterUpdateAudioRoute uadm update route fail, ret=%{public}d", ret);
+        return AUDIO_ERR_NOT_SUPPORT;
+    }
+    return AUDIO_SUCCESS;
+}
+
 #ifdef ALSA_LIB_MODE
+static int32_t AudioAdapterUpdateAudioRouteAlsa(struct AudioHwAdapter *hwAdapter, const struct AudioRoute *route)
+{
     AUDIO_FUNC_LOGI("AudioAdapterUpdateAudioRoute Enter.");
-    struct AudioHwAdapter *hwAdapter = (struct AudioHwAdapter *)adapter;
     if (hwAdapter == NULL || route == NULL) {
         AUDIO_FUNC_LOGE("AudioAdapterUpdateAudioRoute Invalid input param!");
         return AUDIO_ERR_INVALID_PARAM;
@@ -797,19 +978,16 @@ int32_t AudioAdapterUpdateAudioRoute(
         AUDIO_FUNC_LOGE("hwRender is NULL!");
         return AUDIO_ERR_NOT_SUPPORT;
     }
-
     if (hwRender->devCtlHandle == NULL) {
         AUDIO_FUNC_LOGE("RenderSetVoiceVolume Bind Fail!");
         return AUDIO_ERR_INTERNAL;
     }
-
 #ifndef AUDIO_HAL_NOTSUPPORT_PATHSELECT
     PathSelAnalysisJson *pPathSelAnalysisJson = AudioPassthroughGetPathSelAnalysisJson();
     if (pPathSelAnalysisJson == NULL) {
         return AUDIO_ERR_NOT_SUPPORT;
     }
     enum AudioPortPin descPins = hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins;
-
     if (route->sinks != NULL) {
         hwRender->renderParam.renderMode.hwInfo.deviceDescript.pins = route->sinks[0].ext.device.type;
     }
@@ -819,23 +997,40 @@ int32_t AudioAdapterUpdateAudioRoute(
         return AUDIO_ERR_INTERNAL;
     }
 #endif
-
     InterfaceLibModeRenderPassthrough *pInterfaceLibModeRender = AudioPassthroughGetInterfaceLibModeRender();
     if (pInterfaceLibModeRender == NULL || *pInterfaceLibModeRender == NULL) {
         AUDIO_FUNC_LOGE("InterfaceLibModeRender not exist");
         return HDF_FAILURE;
     }
-
     int32_t ret =
         (*pInterfaceLibModeRender)(hwRender->devCtlHandle, &hwRender->renderParam, AUDIODRV_CTL_IOCTL_UPDATE_ROUTER);
     if (ret < 0) {
         AUDIO_FUNC_LOGE("Audio RENDER_CLOSE FAIL");
         return AUDIO_ERR_NOT_SUPPORT;
     }
-
     return AUDIO_SUCCESS;
+}
+#endif
+
+int32_t AudioAdapterUpdateAudioRoute(
+    struct IAudioAdapter *adapter, const struct AudioRoute *route, int32_t *routeHandle)
+{
+#ifdef ALSA_LIB_MODE
+    return AudioAdapterUpdateAudioRouteAlsa((struct AudioHwAdapter *)adapter, route);
 #else
-    return HDF_ERR_NOT_SUPPORT;
+    /* uadm mode: forward the route update to the adapter lib so a running
+     * stream switches device immediately. Output routes carry the device pin
+     * in sinks[] and use the render interface; input routes carry it in
+     * sources[] and must update the capture stream instead. */
+    struct AudioHwAdapter *hwAdapter = (struct AudioHwAdapter *)adapter;
+    if (hwAdapter == NULL || route == NULL || routeHandle == NULL) {
+        AUDIO_FUNC_LOGE("AudioAdapterUpdateAudioRoute Invalid input param!");
+        return AUDIO_ERR_INVALID_PARAM;
+    }
+    if (AudioAdapterIsInputRoute(route)) {
+        return AudioAdapterUpdateCaptureRoute(hwAdapter, route);
+    }
+    return AudioAdapterUpdateRenderRoute(hwAdapter, route);
 #endif
 }
 
@@ -1266,6 +1461,24 @@ int32_t AudioAdapterCreateCapture(struct IAudioAdapter *adapter, const struct Au
     return AUDIO_SUCCESS;
 }
 
+static void AudioAdapterDestroyCaptureResources(struct AudioHwCapture *hwCapture)
+{
+    AudioReleaseCaptureHandle(hwCapture);
+    AudioMemFree((void **)&hwCapture->captureParam.frameCaptureMode.buffer);
+    pthread_mutex_unlock(&hwCapture->captureParam.frameCaptureMode.mutex);
+    pthread_mutex_destroy(&hwCapture->captureParam.captureMode.ctlParam.mutex);
+    pthread_mutex_destroy(&hwCapture->captureParam.frameCaptureMode.mutex);
+    for (int i = 0; i < ERROR_LOG_MAX_NUM; i++) {
+        AudioMemFree((void **)&hwCapture->errorLog.errorDump[i].reason);
+        AudioMemFree((void **)&hwCapture->errorLog.errorDump[i].currentTime);
+    }
+#ifdef AUDIO_HAL_P7885
+    for (int i = 0; i < PATHPLAN_COUNT; i++) {
+        AudioMemFree((void **)&hwCapture->captureParam.captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value);
+    }
+#endif
+}
+
 int32_t AudioAdapterDestroyCapture(struct IAudioAdapter *adapter, uint32_t captureId)
 {
     AUDIO_FUNC_LOGD("Enter.");
@@ -1305,20 +1518,7 @@ int32_t AudioAdapterDestroyCapture(struct IAudioAdapter *adapter, uint32_t captu
     if (ret < 0) {
         AUDIO_FUNC_LOGE("CAPTURE_CLOSE FAIL");
     }
-    AudioReleaseCaptureHandle(hwCapture);
-    AudioMemFree((void **)&hwCapture->captureParam.frameCaptureMode.buffer);
-    pthread_mutex_unlock(&hwCapture->captureParam.frameCaptureMode.mutex);
-    pthread_mutex_destroy(&hwCapture->captureParam.captureMode.ctlParam.mutex);
-    pthread_mutex_destroy(&hwCapture->captureParam.frameCaptureMode.mutex);
-    for (int i = 0; i < ERROR_LOG_MAX_NUM; i++) {
-        AudioMemFree((void **)&hwCapture->errorLog.errorDump[i].reason);
-        AudioMemFree((void **)&hwCapture->errorLog.errorDump[i].currentTime);
-    }
-#ifdef AUDIO_HAL_P7885
-    for (int i = 0; i < PATHPLAN_COUNT; i++) {
-        AudioMemFree((void **)&hwCapture->captureParam.captureMode.hwInfo.pathSelect.deviceInfo.deviceSwitchs[i].value);
-    }
-#endif
+    AudioAdapterDestroyCaptureResources(hwCapture);
     AudioMemFree((void **)&capture);
     hwAdapter->infos.captureServicePtr[captureId] = NULL;
     return AUDIO_SUCCESS;
@@ -1469,6 +1669,22 @@ int32_t AudioAdapterGetPortCapability(
     return AUDIO_ERR_INTERNAL;
 }
 
+static struct AudioPortAndCapability *AudioAdapterFindPortCapability(
+    struct AudioHwAdapter *hwAdapter, int32_t portId)
+{
+    struct AudioPortAndCapability *portCapabilityTemp = hwAdapter->portCapabilitys;
+    uint32_t portsLen = hwAdapter->adapterDescriptor.portsLen;
+
+    while (portCapabilityTemp != NULL && portsLen > 0) {
+        if (portCapabilityTemp->port.portId == (uint32_t)portId) {
+            return portCapabilityTemp;
+        }
+        portCapabilityTemp++;
+        portsLen--;
+    }
+    return NULL;
+}
+
 int32_t AudioAdapterSetPassthroughMode(
     struct IAudioAdapter *adapter, const struct AudioPort *port, enum AudioPortPassthroughMode mode)
 {
@@ -1486,21 +1702,12 @@ int32_t AudioAdapterSetPassthroughMode(
         AUDIO_FUNC_LOGE("The pointer is null!");
         return AUDIO_ERR_INTERNAL;
     }
-    struct AudioPortAndCapability *portCapabilityTemp = hwAdapter->portCapabilitys;
-    struct AudioPortCapability *portCapability = NULL;
-    uint32_t portsLen = hwAdapter->adapterDescriptor.portsLen;
-    while (portCapabilityTemp != NULL && portsLen > 0) {
-        if (portCapabilityTemp->port.portId == port->portId) {
-            portCapability = &portCapabilityTemp->capability;
-            break;
-        }
-        portCapabilityTemp++;
-        portsLen--;
-    }
-    if (portCapability == NULL || portsLen == 0) {
+    struct AudioPortAndCapability *portCapabilityTemp = AudioAdapterFindPortCapability(hwAdapter, port->portId);
+    if (portCapabilityTemp == NULL) {
         AUDIO_FUNC_LOGE("hwAdapter portCapabilitys is Not Find!");
         return AUDIO_ERR_INTERNAL;
     }
+    struct AudioPortCapability *portCapability = &portCapabilityTemp->capability;
     struct AudioSubPortCapability *subPortCapability = portCapability->subPorts;
     if (subPortCapability == NULL) {
         AUDIO_FUNC_LOGE("portCapability->subPorts is NULL!");
