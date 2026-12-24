@@ -298,7 +298,6 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
     drmModeAtomicReq *pset = drmModeAtomicAlloc();
     if (pset == nullptr) {
         DISPLAY_LOGE("drm atomic alloc failed errno %{public}d", errno);
-        drmModeFreeConnector(c);
         return false;
     }
 
@@ -346,12 +345,14 @@ bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrt
     ret |= drmModeAtomicAddProperty(pset, GetId(), GetPropCrtcId(), crtc_id);
     if (ret < 0) {
         DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+        drmModeDestroyPropertyBlob(drmFd, blob_id);
         return false;
     }
 
     ret = drmModeAtomicCommit(drmFd, pset, DRM_MODE_ATOMIC_ALLOW_MODESET, nullptr);
     if (ret < 0) {
         DISPLAY_LOGE("can not add the crtc id prop %{public}d", errno);
+        drmModeDestroyPropertyBlob(drmFd, blob_id);
         return false;
     }
     return true;
