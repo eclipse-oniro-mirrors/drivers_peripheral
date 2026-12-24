@@ -124,6 +124,10 @@ void AllocatorService::WriteAllocPidToDma(int32_t fd, pid_t remotePid)
 
 void AllocatorService::FreeMemVdi(BufferHandle* handle)
 {
+    if (vdiImpl_ == nullptr) {
+        HDF_LOGE("%{public}s: vdiImpl_ is null", __func__);
+        return;
+    }
     DisplayBufferDfx dfxIns("HDI:Display:FreeMemVdi:FreeMem");
     dfxIns.SetTimer();
     dfxIns.StartTimeStamp();
@@ -165,8 +169,8 @@ int32_t AllocatorService::AllocMem(const AllocInfo& info, sptr<NativeBuffer>& ha
         return HDF_FAILURE;
     }
 
-    handle->SetBufferHandle(buffer, true, [this](BufferHandle* freeBuffer) {
-        FreeMemVdi(freeBuffer);
+    handle->SetBufferHandle(buffer, true, [self = sptr<AllocatorService>(this)](BufferHandle* freeBuffer) {
+        self->FreeMemVdi(freeBuffer);
     });
     return HDF_SUCCESS;
 }
@@ -207,8 +211,8 @@ int32_t AllocatorService::CloneDmaBufferHandle(const sptr<NativeBuffer>& inBuffe
         return HDF_FAILURE;
     }
 
-    outBuffer->SetBufferHandle(outHandle, true, [this](BufferHandle* freeBuffer) {
-        FreeMemVdi(freeBuffer);
+    outBuffer->SetBufferHandle(outHandle, true, [self = sptr<AllocatorService>(this)](BufferHandle* freeBuffer) {
+        self->FreeMemVdi(freeBuffer);
     });
     return HDF_SUCCESS;
 }

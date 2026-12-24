@@ -112,6 +112,9 @@ private:
     std::vector<V3_0::HdfSensorInformation> hdfSensorInformations;
     std::map<SensorHandle, std::map<uint32_t, int64_t>> sdcIntervalMap_;
     int32_t SetDelay(const SensorHandle sensorHandle, int64_t &samplingInterval, int64_t &reportInterval);
+    std::vector<SensorHandle> CollectUnusedSensors(int serviceId);
+    sptr<SensorCallbackVdi> CollectPendingUnregister(int32_t groupId,
+        const sptr<IRemoteObject> &iRemoteObject, std::vector<SensorHandle> &pendingDisables);
 };
 } // V3_0
 } // Sensor

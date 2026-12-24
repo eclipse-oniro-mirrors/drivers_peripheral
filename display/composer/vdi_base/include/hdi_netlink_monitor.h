@@ -15,7 +15,7 @@
 
 #ifndef HDI_NETLINK_NONITOR_H
 #define HDI_NETLINK_NONITOR_H
-
+#include <atomic>
 #include <thread>
 
 namespace OHOS {
@@ -29,7 +29,7 @@ public:
 
 private:
     void MonitorThread();
-    volatile bool mRunning = false;
+    std::atomic<bool> mRunning { false };
     int mScoketFd = -1;
     std::unique_ptr<std::thread> mThread;
 };
