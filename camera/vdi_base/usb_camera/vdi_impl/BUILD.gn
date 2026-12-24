@@ -118,6 +118,9 @@ ohos_shared_library("camera_external_usb_camera") {
   if (drivers_peripheral_camera_feature_usb) {
     defines += [ "CAMERA_BUILT_ON_USB" ]
   }
+  if (drivers_peripheral_camera_feature_usb_virtual_dual) {
+    defines += [ "USB_VIRTUAL_DUAL_CAMERA" ]
+  }
 
   external_deps = [
     "c_utils:utils",
@@ -178,6 +181,9 @@ ohos_static_library("camera_daemon_static") {
   }
   if (drivers_peripheral_camera_feature_usb) {
     defines += [ "CAMERA_BUILT_ON_USB" ]
+  }
+  if (drivers_peripheral_camera_feature_usb_virtual_dual) {
+    defines += [ "USB_VIRTUAL_DUAL_CAMERA" ]
   }
 
   external_deps = [

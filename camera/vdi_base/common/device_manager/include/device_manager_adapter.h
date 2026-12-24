@@ -81,7 +81,9 @@ using NodeBufferCb = std::function<void(std::shared_ptr<FrameSpec>)>;
 using MetaDataCb = std::function<void(std::shared_ptr<CameraMetadata>)>;
 using HotplugDevCb = std::function<void(std::shared_ptr<CameraMetadata>, bool, CameraId, const std::string &)>;
 using DeviceStatusCb = std::function<void()>;
-
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+using VirtualIdResolverCb = std::function<std::string(const std::string &)>;
+#endif
 } // namespace Camera
 } // namespace OHOS
 #endif
