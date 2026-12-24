@@ -548,6 +548,14 @@ RetCode StreamBase::DetachStreamTunnel()
     return RC_OK;
 }
 
+#ifdef USB_VIRTUAL_DUAL_CAMERA
+RetCode StreamBase::SetStreamTransform(GraphicTransformType transform)
+{
+    CHECK_IF_PTR_NULL_RETURN_VALUE(tunnel_, RC_ERROR);
+    return tunnel_->SetTransform(transform);
+}
+#endif
+
 RetCode StreamBase::ChangeToOfflineStream(std::shared_ptr<OfflineStream> offlineStream)
 {
     (void)offlineStream;
