@@ -148,7 +148,8 @@ int32_t AllInOneImpl::Enroll(uint64_t scheduleId, const std::vector<uint8_t> &ex
 
     std::vector<uint8_t> challenge;
     std::string pinComplexityReg = "";
-    result = callbackObj->OnGetData(algoParameter, 0, algoVersion, challenge, pinComplexityReg);
+    std::vector<HdiPinAlgoParameter> algoParameters = { { algoVersion, algoParameter } };
+    result = callbackObj->OnGetData(algoParameters, 0, challenge, pinComplexityReg);
     if (result != SUCCESS) {
         IAM_LOGE("Enroll Pin failed, fail code : %{public}d", result);
         CallError(callbackObj, GENERAL_ERROR);
@@ -221,7 +222,10 @@ int32_t AllInOneImpl::Authenticate(uint64_t scheduleId, const std::vector<uint64
     }
 
     std::string pinComplexityReg = "";
-    result = callbackObj->OnGetData(pinAlgoParam.algoParameter, pinAlgoParam.subType, pinAlgoParam.algoVersion,
+    std::vector<HdiPinAlgoParameter> algoParameters = {
+        { pinAlgoParam.algoVersion, pinAlgoParam.algoParameter }
+    };
+    result = callbackObj->OnGetData(algoParameters, pinAlgoParam.subType,
         pinAlgoParam.challenge, pinComplexityReg);
     if (result != SUCCESS) {
         IAM_LOGE("Authenticate Pin failed, fail code : %{public}d", result);
@@ -341,11 +345,10 @@ int32_t AllInOneImpl::AuthPinInner(ScheduleInfo &scheduleInfo, uint64_t authSubT
     return result;
 }
 
-int32_t AllInOneImpl::SetData(uint64_t scheduleId, uint64_t authSubType, const std::vector<uint8_t> &data,
+int32_t AllInOneImpl::SetData(uint64_t scheduleId, uint64_t authSubType, const std::vector<HdiPinData> &pinDatas,
     uint32_t pinLength, int32_t resultCode)
 {
     IAM_LOGI("start");
-    std::vector<uint8_t> resultTlv;
     ScheduleInfo scheduleInfo;
     if (!scheduleList_.GetAndDelScheduleInfo(scheduleId, scheduleInfo)) {
         IAM_LOGE("Get ScheduleInfo failed");
@@ -356,13 +359,20 @@ int32_t AllInOneImpl::SetData(uint64_t scheduleId, uint64_t authSubType, const s
         CallError(scheduleInfo.callback, resultCode);
         return HDF_SUCCESS;
     }
+    if (pinDatas.empty()) {
+        IAM_LOGE("pinDatas is empty");
+        CallError(scheduleInfo.callback, GENERAL_ERROR);
+        return HDF_FAILURE;
+    }
     int32_t result = GENERAL_ERROR;
+    std::vector<uint8_t> resultTlv;
+    const auto &pinData = pinDatas.front();
     switch (scheduleInfo.commandId) {
         case ENROLL_PIN:
-            result = EnrollPinInner(scheduleInfo, authSubType, data, pinLength, resultTlv);
+            result = EnrollPinInner(scheduleInfo, authSubType, pinData.data, pinLength, resultTlv);
             break;
         case AUTH_PIN:
-            result = AuthPinInner(scheduleInfo, authSubType, data, pinLength, resultTlv);
+            result = AuthPinInner(scheduleInfo, authSubType, pinData.data, pinLength, resultTlv);
             break;
         default:
             IAM_LOGE("Error commandId");
@@ -374,7 +384,7 @@ int32_t AllInOneImpl::SetData(uint64_t scheduleId, uint64_t authSubType, const s
     return HDF_SUCCESS;
 }
 
-int32_t AllInOneImpl::Delete(uint64_t templateId)
+int32_t AllInOneImpl::Delete(uint64_t templateId, [[maybe_unused]] const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGI("start");
     if (pinHdi_ == nullptr) {
@@ -485,25 +495,6 @@ int32_t AllInOneImpl::Abandon(uint64_t scheduleId, uint64_t templateId, const st
         IAM_LOGE("callback OnResult failed");
     }
     return HDF_SUCCESS;
-}
-
-int32_t AllInOneImpl::SetDataExt(uint64_t scheduleId, uint64_t authSubType, const std::vector<HdiPinData> &pinDatas,
-    uint32_t pinLength, int32_t resultCode)
-{
-    IAM_LOGI("start");
-    static_cast<void>(scheduleId);
-    static_cast<void>(authSubType);
-    static_cast<void>(pinDatas);
-    static_cast<void>(pinLength);
-    static_cast<void>(resultCode);
-    return HDF_SUCCESS;
-}
-
-int32_t AllInOneImpl::DeleteExt(uint64_t templateId, const std::vector<uint8_t> &extraInfo)
-{
-    IAM_LOGI("start");
-    static_cast<void>(extraInfo);
-    return Delete(templateId);
 }
 
 bool AllInOneImpl::ScheduleList::AddScheduleInfo(const ScheduleInfo &scheduleInfo)

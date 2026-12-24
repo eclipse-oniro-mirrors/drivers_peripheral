@@ -15,7 +15,9 @@
 
 #include "hdi_netlink_monitor.h"
 #include <arpa/inet.h>
+#include <cerrno>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <linux/netlink.h>
 #include "hdi_session.h"
@@ -33,15 +35,19 @@ int HdiNetLinkMonitor::Init()
     DISPLAY_LOGD();
     mRunning = true;
     mThread = std::make_unique<std::thread>(std::bind(&HdiNetLinkMonitor::MonitorThread, this));
-    mThread->detach();
     return DISPLAY_SUCCESS;
 }
 
 HdiNetLinkMonitor::~HdiNetLinkMonitor()
 {
     DISPLAY_LOGD();
+    mRunning = false;
+    if (mThread && mThread->joinable()) {
+        mThread->join();
+    }
     if (mScoketFd >= 0) {
         close(mScoketFd);
+        mScoketFd = -1;
     }
 }
 
@@ -99,9 +105,18 @@ void HdiNetLinkMonitor::MonitorThread()
     fd = ThreadInit();
     DISPLAY_CHK_RETURN_NOT_VALUE(fd < 0, DISPLAY_LOGE("socket fail"));
     mScoketFd = fd;
-    while (mRunning) {
-        char buf[BUFFER_SIZE + 1] = { 0 };
-        len = read(fd, &buf, BUFFER_SIZE);
+    while (mRunning.load()) {
+        struct pollfd pfd = { fd, POLLIN, 0 };
+        int pollRet = poll(&pfd, 1, 100);
+        if (pollRet == 0) {
+            continue;
+        }
+        if (pollRet < 0) {
+            DISPLAY_LOGE("poll fail errno: %d", errno);
+            break;
+        }
+        char buf[BUFFER_SIZE] = { 0 };
+        len = read(fd, &buf, sizeof(buf));
         if (len < 0) {
             DISPLAY_LOGE("read uevent message fail");
             break;

@@ -93,6 +93,9 @@ namespace V1_2 {
 class UsbdPort {
 public:
     static UsbdPort &GetInstance();
+    // The caller owns the usbdSubscribers array lifetime. SetPort/SetUsbPort only read
+    // usbdSubscribers[i].subscriber; other fields (usbPnpListener in particular) must
+    // not be touched, so callers may pass a snapshot holding copied sptr members.
     int32_t SetPort(int32_t portId, int32_t powerRole, int32_t dataRole,
         UsbdSubscriber *usbdSubscribers, uint32_t len);
     int32_t SetUsbPort(int32_t portId, int32_t powerRole, int32_t dataRole,

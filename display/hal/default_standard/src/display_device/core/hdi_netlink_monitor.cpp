@@ -14,8 +14,9 @@
  */
 
 #include "hdi_netlink_monitor.h"
-#include <sys/socket.h>
 #include <cerrno>
+#include <poll.h>
+#include <sys/socket.h>
 
 namespace OHOS {
 namespace HDI {
@@ -32,26 +33,29 @@ int HdiNetLinkMonitor::Init()
     struct sockaddr_nl snl = { 0 };
     int ret;
     const int32_t bufferSize = 1024;
-    DISPLAY_CHK_RETURN((mScoketFd < 0), DISPLAY_FAILURE, DISPLAY_LOGE("the socket has initial"));
+    DISPLAY_CHK_RETURN((mScoketFd >= 0), DISPLAY_FAILURE, DISPLAY_LOGE("the socket has initial"));
     fd = socket(PF_NETLINK, SOCK_DGRAM, NETLINK_KOBJECT_UEVENT);
     DISPLAY_CHK_RETURN((fd < 0), DISPLAY_FAILURE, DISPLAY_LOGE("socket create failed"));
     setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &bufferSize, sizeof(bufferSize));
     ret = bind(fd, (struct sockaddr *)&snl, sizeof(struct sockaddr_nl));
     DISPLAY_CHK_RETURN((ret < 0), DISPLAY_FAILURE, DISPLAY_LOGE("bind failed errno : %{public}d", errno));
 
-    mThread = std::make_unique<std::thread>([this]() {
-        mRunning = true;
-        MonitorThread();
-    });
     mScoketFd = fd;
+    mRunning = true;
+    mThread = std::make_unique<std::thread>(&HdiNetLinkMonitor::MonitorThread, this);
     return DISPLAY_SUCCESS;
 }
 
 HdiNetLinkMonitor::~HdiNetLinkMonitor()
 {
     DISPLAY_LOGD();
+    mRunning = false;
+    if (mThread && mThread->joinable()) {
+        mThread->join();
+    }
     if (mScoketFd >= 0) {
         close(mScoketFd);
+        mScoketFd = -1;
     }
 }
 
@@ -59,9 +63,22 @@ Void HdiNetLinkMonitor::MonitorThread()
 {
     DISPLAY_LOGD();
     constexpr int BUFFER_SIZE = UEVENT_BUFFER_SIZE * 2;
-    while (mRunning) {
+    while (mRunning.load()) {
+        struct pollfd pfd = { mScoketFd, POLLIN, 0 };
+        int pollRet = poll(&pfd, 1, 100);
+        if (pollRet == 0) {
+            continue;
+        }
+        if (pollRet < 0) {
+            DISPLAY_LOGE("poll fail errno: %d", errno);
+            break;
+        }
         char buf[BUFFER_SIZE] = { 0 };
-        recv(mScoketFd, &buf, sizeof(buf), 0);
+        ssize_t recvLen = recv(mScoketFd, &buf, sizeof(buf), 0);
+        if (recvLen < 0) {
+            DISPLAY_LOGE("recv fail errno: %d", errno);
+            break;
+        }
     }
 }
 } // DISPLAY

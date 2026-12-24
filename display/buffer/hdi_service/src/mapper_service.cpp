@@ -188,6 +188,10 @@ int32_t MapperService::GetImageLayout(const sptr<NativeBuffer>& handle, V1_2::Im
 
 void MapperService::FreeMemVdi(BufferHandle* handle)
 {
+    if (vdiImpl_ == nullptr) {
+        HDF_LOGE("%{public}s: vdiImpl_ is null", __func__);
+        return;
+    }
     HdfTrace traceTwo("FreeMem", "HDI:VDI:");
     vdiImpl_->FreeMem(*handle);
 }
@@ -217,8 +221,8 @@ int32_t MapperService::AllocMem(const AllocInfo& info, sptr<NativeBuffer>& handl
         return HDF_FAILURE;
     }
 
-    handle->SetBufferHandle(buffer, true, [this](BufferHandle* freeBuffer) {
-        FreeMemVdi(freeBuffer);
+    handle->SetBufferHandle(buffer, true, [self = sptr<MapperService>(this)](BufferHandle* freeBuffer) {
+        self->FreeMemVdi(freeBuffer);
     });
     return HDF_SUCCESS;
 }
@@ -260,8 +264,8 @@ int32_t MapperService::ReAllocMem(const AllocInfo& info,
         return HDF_FAILURE;
     }
 
-    outBuffer->SetBufferHandle(outHandle, true, [this](BufferHandle* freeBuffer) {
-        FreeMemVdi(freeBuffer);
+    outBuffer->SetBufferHandle(outHandle, true, [self = sptr<MapperService>(this)](BufferHandle* freeBuffer) {
+        self->FreeMemVdi(freeBuffer);
     });
     return HDF_SUCCESS;
 }

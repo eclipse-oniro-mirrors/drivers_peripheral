@@ -70,6 +70,11 @@ private:
     int32_t SetDelay(int32_t sensorId, int64_t &samplingInterval, int64_t &reportInterval);
     void VoteEnable(int32_t sensorId, uint32_t serviceId, bool& enabled);
     void VoteInterval(int32_t sensorId, uint32_t serviceId, int64_t &samplingInterval, bool &enabled);
+    bool RemoveCallbackFromMap(int32_t groupId, const sptr<V2_0::ISensorCallback> &callbackObj);
+    std::vector<int32_t> CollectUnusedSensors(int serviceId);
+    void DisableSensorHandle(int32_t sensorId);
+    sptr<SensorCallbackVdi> CollectPendingUnregister(int32_t groupId,
+        const sptr<IRemoteObject> &callbackObject, std::vector<int32_t> &pendingDisables);
 };
 } // V2_1
 } // Sensor

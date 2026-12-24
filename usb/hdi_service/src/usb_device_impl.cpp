@@ -54,6 +54,8 @@ HdfDevEventlistener UsbDeviceImpl::listenerForLoadService_ = {nullptr};
 V1_2::UsbdLoadService UsbDeviceImpl::loadUsbService_ = {USB_SYSTEM_ABILITY_ID};
 V1_2::UsbdLoadService UsbDeviceImpl::loadHdfEdm_ = {HDF_EXTERNAL_DEVICE_MANAGER_SA_ID};
 UsbdSubscriber UsbDeviceImpl::subscribers_[MAX_SUBSCRIBER] = {{0}};
+std::shared_mutex UsbDeviceImpl::subscribersMutex_;
+std::mutex UsbDeviceImpl::subscriberOpMutex_;
 bool UsbDeviceImpl::isGadgetConnected_ = false;
 bool UsbDeviceImpl::isEdmExist_ = false;
 constexpr uint32_t HUB_PREFIX_LENGTH = 3;
@@ -142,49 +144,33 @@ int32_t UsbDeviceImpl::UsbdPnpLoaderEventReceived(void *priv, uint32_t id, HdfSB
 {
     HDF_LOGI("%{public}s: enter %{public}u", __func__, id);
     UsbdSubscriber *usbdSubscriber = static_cast<UsbdSubscriber *>(priv);
-    const sptr<IUsbdSubscriber> subscriber = usbdSubscriber->subscriber;
+    sptr<IUsbdSubscriber> subscriber = GetUsbdSubscriber(usbdSubscriber);
+    if (subscriber == nullptr) {
+        HDF_LOGE("%{public}s: subscriber is nullptr, %{public}d", __func__, __LINE__);
+        return HDF_FAILURE;
+    }
 
     int32_t ret = HDF_SUCCESS;
     if (id == USB_PNP_DRIVER_GADGET_ADD) {
         HITRACE_METER_NAME(HITRACE_TAG_HDF, "USB_PNP_DRIVER_GADGET_ADD");
         isGadgetConnected_ = true;
         USBDeviceInfo info = {ACT_UPDEVICE, 0, 0};
-        if (subscriber == nullptr) {
-            HDF_LOGE("%{public}s: subscriber is nullptr, %{public}d", __func__, __LINE__);
-            return HDF_FAILURE;
-        }
         ret = subscriber->DeviceEvent(info);
     } else if (id == USB_PNP_DRIVER_GADGET_REMOVE) {
         HITRACE_METER_NAME(HITRACE_TAG_HDF, "USB_PNP_DRIVER_GADGET_REMOVE");
         isGadgetConnected_ = false;
         USBDeviceInfo info = {ACT_DOWNDEVICE, 0, 0};
-        if (subscriber == nullptr) {
-            HDF_LOGE("%{public}s: subscriber is nullptr, %{public}d", __func__, __LINE__);
-            return HDF_FAILURE;
-        }
         V1_2::UsbdAccessory::GetInstance().HandleEvent(ACT_DOWNDEVICE);
         ret = subscriber->DeviceEvent(info);
     } else if (id == USB_ACCESSORY_START) {
-        if (subscriber == nullptr) {
-            HDF_LOGE("%{public}s: subscriber is nullptr, %{public}d", __func__, __LINE__);
-            return HDF_FAILURE;
-        }
         HITRACE_METER_NAME(HITRACE_TAG_HDF, "USB_ACCESSORY_START");
         USBDeviceInfo info = {ACT_ACCESSORYUP, 0, 0};
         ret = subscriber->DeviceEvent(info);
     } else if (id == USB_ACCESSORY_SEND) {
-        if (subscriber == nullptr) {
-            HDF_LOGE("%{public}s: subsciber is nullptr, %{public}d", __func__, __LINE__);
-            return HDF_FAILURE;
-        }
         HITRACE_METER_NAME(HITRACE_TAG_HDF, "USB_ACCESSORY_SEND");
         USBDeviceInfo info = {ACT_ACCESSORYSEND, 0, 0};
         ret = subscriber->DeviceEvent(info);
     } else if (id == USB_CUSTOM_CONTROL_REQUEST) {
-        if (subscriber == nullptr) {
-            HDF_LOGE("%{public}s: subsciber is nullptr, %{public}d", __func__, __LINE__);
-            return HDF_FAILURE;
-        }
         HITRACE_METER_NAME(HITRACE_TAG_HDF, "USB_CUSTOM_CONTROL_REQUEST");
         USBDeviceInfo info = {ACT_CUSTOMCONTROLREQUEST, 0, 0};
         ret = subscriber->DeviceEvent(info);
@@ -198,79 +184,166 @@ int32_t UsbDeviceImpl::UsbdPnpLoaderEventReceived(void *priv, uint32_t id, HdfSB
 
 void UsbDeviceImpl::UsbDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &object)
 {
+    std::lock_guard<std::mutex> opLock(UsbDeviceImpl::subscriberOpMutex_);
+    sptr<IRemoteObject::DeathRecipient> self;
     int32_t i;
-    for (i = 0; i < MAX_SUBSCRIBER; i++) {
-        if (UsbDeviceImpl::subscribers_[i].subscriber == deathSubscriber_) {
-            break;
+    {
+        std::unique_lock<std::shared_mutex> lock(UsbDeviceImpl::subscribersMutex_);
+        for (i = 0; i < MAX_SUBSCRIBER; i++) {
+            if (UsbDeviceImpl::subscribers_[i].subscriber == deathSubscriber_) {
+                break;
+            }
         }
+        if (i == MAX_SUBSCRIBER) {
+            HDF_LOGE("%{public}s: current subscriber not bind", __func__);
+            return;
+        }
+        // Hold a self reference so this object cannot be freed before the callback returns
+        self = sptr<IRemoteObject::DeathRecipient>(
+            static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
+        subscribers_[i].subscriber = nullptr;
+        subscribers_[i].remote = nullptr;
+        subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].impl = nullptr;
+        HDF_LOGI("%{public}s: remote died, unbind device subscriber, index: %{public}d.", __func__, i);
     }
-    if (i == MAX_SUBSCRIBER) {
-        HDF_LOGE("%{public}s: current subscriber not bind", __func__);
-        return;
-    }
-    UsbDeviceImpl::subscribers_[i].subscriber = nullptr;
-    subscribers_[i].remote = nullptr;
-    subscribers_[i].deathRecipient = nullptr;
-    HDF_LOGI("%{public}s: remote died, unbind device subscriber, index: %{public}d.", __func__, i);
-    if (DdkListenerMgrRemove(&UsbDeviceImpl::subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+    // usbPnpListener.callBack/priv must stay valid while the listener is still linked in
+    // the global list (same ordering requirement as Unbind): DdkListenerMgrNotifyAll
+    // invokes listener->callBack(listener->priv, ...) under listMutex, and with the
+    // subscriber field already cleared such callbacks bail out via the null check.
+    // DdkListenerMgrRemove waits for in-flight notify callbacks and unlinks the node,
+    // so only after it returns is it safe to clear callBack/priv.
+    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: remove listerer failed", __func__);
+    }
+    {
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
     }
 }
 
 int32_t UsbDeviceImpl::BindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &subscriber)
 {
-    int32_t i;
     if (subscriber == nullptr) {
         HDF_LOGE("%{public}s:subscriber is  null", __func__);
         return HDF_ERR_INVALID_PARAM;
     }
     const sptr<IRemoteObject> &remote = OHOS::HDI::hdi_objcast<IUsbdSubscriber>(subscriber);
-    for (i = 0; i < MAX_SUBSCRIBER; i++) {
-        if (subscribers_[i].remote == remote) {
-            break;
+    std::lock_guard<std::mutex> opLock(subscriberOpMutex_);
+    int32_t i;
+    {
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        i = FindSubscriberIndex(remote);
+        if (i < MAX_SUBSCRIBER) {
+            HDF_LOGI("%{public}s: current subscriber was bind", __func__);
+            return HDF_SUCCESS;
+        }
+        i = FindFreeSubscriberIndex();
+        if (i == MAX_SUBSCRIBER) {
+            HDF_LOGE("%{public}s: too many listeners", __func__);
+            return HDF_ERR_OUT_OF_RANGE;
+        }
+        int32_t ret = RegisterSubscriber(i, subscriber, remote);
+        if (ret != HDF_SUCCESS) {
+            return ret;
         }
     }
-    if (i < MAX_SUBSCRIBER) {
-        HDF_LOGI("%{public}s: current subscriber was bind", __func__);
-        return HDF_SUCCESS;
-    }
-    for (i = 0; i < MAX_SUBSCRIBER; i++) {
-        if (subscribers_[i].subscriber == nullptr) {
-            subscribers_[i].subscriber = subscriber;
-            subscribers_[i].impl = this;
-            subscribers_[i].usbPnpListener.callBack = UsbdPnpLoaderEventReceived;
-            subscribers_[i].usbPnpListener.priv = &subscribers_[i];
-            subscribers_[i].remote = remote;
-            auto *recipient = new UsbDeviceImpl::UsbDeathRecipient(subscriber);
-            if (recipient == nullptr) {
-                HDF_LOGE("%{public}s: new deathRecipient failed", __func__);
-                subscribers_[i].subscriber = nullptr;
-                return HDF_FAILURE;
-            }
-            subscribers_[i].deathRecipient = recipient;
-            bool result = subscribers_[i].remote->AddDeathRecipient(recipient);
-            if (!result) {
-                HDF_LOGE("%{public}s:AddUsbDeathRecipient failed", __func__);
-                delete recipient;
-                subscribers_[i].deathRecipient = nullptr;
-                subscribers_[i].subscriber = nullptr;
-                return HDF_FAILURE;
-            }
-
-            HDF_LOGI("%{public}s: index = %{public}d", __func__, i);
-            break;
-        }
-    }
-    if (i == MAX_SUBSCRIBER) {
-        HDF_LOGE("%{public}s: too many listeners", __func__);
-        return HDF_ERR_OUT_OF_RANGE;
-    }
-
+    // DdkListenerMgrAdd invokes UsbdPnpLoaderEventReceived -> GetUsbdSubscriber synchronously,
+    // so it must not be called while holding subscribersMutex_, or the same thread would
+    // deadlock on the second lock acquisition. The whole bind is serialized by
+    // subscriberOpMutex_, so Unbind/OnRemoteDied cannot clean up the slot being registered.
     if (DdkListenerMgrAdd(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: register listerer failed", __func__);
+        CleanupSubscriber(i, subscriber, remote);
         return HDF_FAILURE;
     }
     return HDF_SUCCESS;
+}
+
+sptr<IUsbdSubscriber> UsbDeviceImpl::GetUsbdSubscriber(UsbdSubscriber *usbdSubscriber)
+{
+    std::shared_lock<std::shared_mutex> lock(subscribersMutex_);
+    return usbdSubscriber->subscriber;
+}
+
+int32_t UsbDeviceImpl::FindSubscriberIndex(const sptr<IRemoteObject> &remote)
+{
+    for (int32_t i = 0; i < MAX_SUBSCRIBER; i++) {
+        if (subscribers_[i].remote == remote) {
+            return i;
+        }
+    }
+    return MAX_SUBSCRIBER;
+}
+
+int32_t UsbDeviceImpl::FindFreeSubscriberIndex()
+{
+    for (int32_t i = 0; i < MAX_SUBSCRIBER; i++) {
+        if (subscribers_[i].subscriber == nullptr) {
+            return i;
+        }
+    }
+    return MAX_SUBSCRIBER;
+}
+
+int32_t UsbDeviceImpl::RegisterSubscriber(int32_t i, const sptr<IUsbdSubscriber> &subscriber,
+    const sptr<IRemoteObject> &remote)
+{
+    subscribers_[i].subscriber = subscriber;
+    subscribers_[i].impl = this;
+    subscribers_[i].usbPnpListener.callBack = UsbdPnpLoaderEventReceived;
+    subscribers_[i].usbPnpListener.priv = &subscribers_[i];
+    subscribers_[i].remote = remote;
+    sptr<IRemoteObject::DeathRecipient> recipient(new (std::nothrow) UsbDeviceImpl::UsbDeathRecipient(subscriber));
+    if (recipient == nullptr) {
+        HDF_LOGE("%{public}s: new deathRecipient failed", __func__);
+        subscribers_[i].subscriber = nullptr;
+        subscribers_[i].impl = nullptr;
+        subscribers_[i].remote = nullptr;
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
+        return HDF_FAILURE;
+    }
+    // The slot keeps a raw pointer; the refcount is owned by recipient/AddDeathRecipient,
+    // and cleanup rebuilds an sptr from the raw pointer to take the ownership back.
+    subscribers_[i].deathRecipient = recipient.GetRefPtr();
+    bool result = subscribers_[i].remote->AddDeathRecipient(recipient);
+    if (!result) {
+        HDF_LOGE("%{public}s:AddUsbDeathRecipient failed", __func__);
+        subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].subscriber = nullptr;
+        subscribers_[i].impl = nullptr;
+        subscribers_[i].remote = nullptr;
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
+        return HDF_FAILURE;
+    }
+    HDF_LOGI("%{public}s: index = %{public}d", __func__, i);
+    return HDF_SUCCESS;
+}
+
+void UsbDeviceImpl::CleanupSubscriber(int32_t i, const sptr<IUsbdSubscriber> &subscriber,
+    const sptr<IRemoteObject> &remote)
+{
+    // DdkListenerMgrAdd may have inserted the listener into the global list before failing,
+    // so Remove is required here to clear the partial registration
+    (void)DdkListenerMgrRemove(&subscribers_[i].usbPnpListener);
+    std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+    if (subscribers_[i].subscriber != subscriber) {
+        return;
+    }
+    if (subscribers_[i].deathRecipient != nullptr) {
+        sptr<IRemoteObject::DeathRecipient> recipient(
+            static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
+        remote->RemoveDeathRecipient(recipient);
+        subscribers_[i].deathRecipient = nullptr;
+    }
+    subscribers_[i].subscriber = nullptr;
+    subscribers_[i].remote = nullptr;
+    subscribers_[i].impl = nullptr;
+    subscribers_[i].usbPnpListener.callBack = nullptr;
+    subscribers_[i].usbPnpListener.priv = nullptr;
 }
 
 int32_t UsbDeviceImpl::UnbindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &subscriber)
@@ -279,32 +352,52 @@ int32_t UsbDeviceImpl::UnbindUsbdDeviceSubscriber(const sptr<IUsbdSubscriber> &s
         HDF_LOGE("%{public}s:subscriber is  null", __func__);
         return HDF_ERR_INVALID_PARAM;
     }
-    int32_t i;
     const sptr<IRemoteObject> &remote = OHOS::HDI::hdi_objcast<IUsbdSubscriber>(subscriber);
-    for (i = 0; i < MAX_SUBSCRIBER; i++) {
-        if (subscribers_[i].remote == remote) {
-            break;
+    std::lock_guard<std::mutex> opLock(subscriberOpMutex_);
+    int32_t i;
+    {
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        i = FindSubscriberIndex(remote);
+        if (i == MAX_SUBSCRIBER) {
+            HDF_LOGE("%{public}s: current subscriber not bind", __func__);
+            return HDF_DEV_ERR_NO_DEVICE;
         }
+        // Rebuild an explicit sptr from the raw slot pointer to take the ownership back;
+        // an implicit temporary sptr would unbalance the refcount and cause use-after-free
+        sptr<IRemoteObject::DeathRecipient> recipient(
+            static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
+        bool result = remote->RemoveDeathRecipient(recipient);
+        if (!result) {
+            HDF_LOGE("%{public}s:RemoveUsbDeathRecipient failed", __func__);
+            return HDF_FAILURE;
+        }
+        subscribers_[i].subscriber = nullptr;
+        subscribers_[i].remote = nullptr;
+        subscribers_[i].deathRecipient = nullptr;
+        subscribers_[i].impl = nullptr;
+        HDF_LOGI("%{public}s: unbind device subscriber, index: %{public}d.", __func__, i);
     }
-    if (i == MAX_SUBSCRIBER) {
-        HDF_LOGE("%{public}s: current subscriber not bind", __func__);
-        return HDF_DEV_ERR_NO_DEVICE;
-    }
-    bool result = remote->RemoveDeathRecipient(static_cast<UsbDeathRecipient *>(subscribers_[i].deathRecipient));
-    if (!result) {
-        HDF_LOGE("%{public}s:RemoveUsbDeathRecipient failed", __func__);
-        return HDF_FAILURE;
-    }
-
-    subscribers_[i].subscriber = nullptr;
-    subscribers_[i].remote = nullptr;
-    subscribers_[i].deathRecipient = nullptr;
-    HDF_LOGI("%{public}s: unbind device subscriber, index: %{public}d.", __func__, i);
-    if (DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) != HDF_SUCCESS) {
+    // usbPnpListener.callBack/priv must stay valid while the listener is still linked in
+    // the global list: DdkListenerMgrNotifyAll invokes listener->callBack(listener->priv,
+    // ...) under listMutex, so clearing them before removal would crash a concurrent
+    // notify thread. With subscriber already cleared, such callbacks bail out via the
+    // null check in UsbdPnpLoaderEventReceived. DdkListenerMgrRemove waits for in-flight
+    // notify callbacks and unlinks the node, so only after it returns is it safe to
+    // clear callBack/priv.
+    // DdkListenerMgrRemove only fails when the node is not in the global list, in which
+    // case no notify thread can reach this listener any more and clearing the fields is
+    // safe; still clear callBack/priv to leave the slot fully cleaned up, then report
+    // the removal failure through the original return value contract.
+    bool listenerRemoved = DdkListenerMgrRemove(&subscribers_[i].usbPnpListener) == HDF_SUCCESS;
+    if (!listenerRemoved) {
         HDF_LOGE("%{public}s: remove listerer failed", __func__);
-        return HDF_FAILURE;
     }
-    return HDF_SUCCESS;
+    {
+        std::unique_lock<std::shared_mutex> lock(subscribersMutex_);
+        subscribers_[i].usbPnpListener.callBack = nullptr;
+        subscribers_[i].usbPnpListener.priv = nullptr;
+    }
+    return listenerRemoved ? HDF_SUCCESS : HDF_FAILURE;
 }
 
 int32_t UsbDeviceImpl::UsbdLoadServiceCallback(void *priv, uint32_t id, HdfSBuf *data)

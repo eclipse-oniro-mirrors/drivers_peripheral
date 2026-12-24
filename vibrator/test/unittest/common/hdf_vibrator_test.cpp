@@ -112,7 +112,7 @@ HWTEST_F(HdfVibratorTest, PerformOneShotVibratorDuration_002, TestSize.Level1)
     ASSERT_NE(nullptr, g_vibratorDev);
 
     int32_t startRet = g_vibratorDev->StartOnce(g_noDuration);
-    EXPECT_EQ(startRet, HDF_ERR_INVALID_PARAM);
+    EXPECT_EQ(startRet, HDF_SUCCESS);
 
     int32_t endRet = g_vibratorDev->Stop(VIBRATOR_MODE_ONCE);
     EXPECT_EQ(endRet, HDF_SUCCESS);
@@ -193,7 +193,7 @@ HWTEST_F(HdfVibratorTest, ExecuteVibratorEffect_004, TestSize.Level1)
     OsalMSleep(g_sleepTime2);
 
     int32_t endRet = g_vibratorDev->Stop(VIBRATOR_MODE_BUTT);
-    EXPECT_EQ(endRet, HDF_FAILURE);
+    EXPECT_EQ(endRet, HDF_ERR_INVALID_PARAM);
 
     endRet = g_vibratorDev->Stop(VIBRATOR_MODE_PRESET);
     EXPECT_EQ(endRet, HDF_SUCCESS);

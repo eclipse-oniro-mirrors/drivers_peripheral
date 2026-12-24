@@ -140,7 +140,10 @@ int32_t CollectorImpl::SendMessage(uint64_t scheduleId, int32_t srcRole, const s
             return;
         }
         std::string pinComplexityReg = "";
-        if (callback_->OnGetData(pinAlgoParam.algoParameter, pinAlgoParam.subType, pinAlgoParam.algoVersion,
+        std::vector<HdiPinAlgoParameter> algoParameters = {
+            { pinAlgoParam.algoVersion, pinAlgoParam.algoParameter }
+        };
+        if (callback_->OnGetData(algoParameters, pinAlgoParam.subType,
             pinAlgoParam.challenge, pinComplexityReg) != SUCCESS) {
             IAM_LOGE("Hdi callback OnGetData fail");
             CancelCurrentCollect();

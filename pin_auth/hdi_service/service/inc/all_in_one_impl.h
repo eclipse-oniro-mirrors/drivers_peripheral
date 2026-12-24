@@ -38,23 +38,20 @@ public:
     int32_t OnRegisterFinish(const std::vector<uint64_t> &templateIdList,
         const std::vector<uint8_t> &frameworkPublicKey, const std::vector<uint8_t> &extraInfo) override;
     int32_t Cancel(uint64_t scheduleId) override;
-    int32_t SendMessage(uint64_t scheduleId, int32_t srcRole, const std::vector<uint8_t>& msg) override;
-    int32_t SetData(uint64_t scheduleId, uint64_t authSubType, const std::vector<uint8_t> &data, uint32_t pinLength,
-        int32_t resultCode) override;
+    int32_t SendMessage(uint64_t scheduleId, int32_t srcRole, const std::vector<uint8_t> &msg) override;
+    int32_t SetData(uint64_t scheduleId, uint64_t authSubType, const std::vector<HdiPinData> &pinDatas,
+        uint32_t pinLength, int32_t resultCode) override;
     int32_t Enroll(uint64_t scheduleId, const std::vector<uint8_t> &extraInfo,
         const sptr<HdiIExecutorCallback> &callbackObj) override;
     int32_t Authenticate(uint64_t scheduleId, const std::vector<uint64_t>& templateIdList,
         const std::vector<uint8_t> &extraInfo, const sptr<HdiIExecutorCallback> &callbackObj) override;
-    int32_t Delete(uint64_t templateId) override;
+    int32_t Delete(uint64_t templateId, const std::vector<uint8_t> &extraInfo) override;
     int32_t GetProperty(const std::vector<uint64_t> &templateIdList, const std::vector<int32_t> &propertyTypes,
         HdiProperty &property) override;
     int32_t SendCommand(int32_t commandId, const std::vector<uint8_t> &extraInfo,
         const sptr<HdiIExecutorCallback> &callbackObj) override;
     int32_t Abandon(uint64_t scheduleId, uint64_t templateId, const std::vector<uint8_t> &extraInfo,
         const sptr<HdiIExecutorCallback> &callbackObj) override;
-    int32_t SetDataExt(uint64_t scheduleId, uint64_t authSubType, const std::vector<HdiPinData> &pinDatas,
-        uint32_t pinLength, int32_t resultCode) override;
-    int32_t DeleteExt(uint64_t templateId, const std::vector<uint8_t> &extraInfo) override;
 
 private:
     struct ScheduleInfo {
