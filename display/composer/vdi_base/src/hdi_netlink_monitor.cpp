@@ -121,7 +121,9 @@ void HdiNetLinkMonitor::MonitorThread()
             DISPLAY_LOGE("read uevent message fail");
             break;
         }
-        buf[len] = '\0';
+        if (len > 0 && len < sizeof(buf)) {
+            buf[len] = '\0';
+        }
         ParseUeventMessage(buf, len);
     }
 }

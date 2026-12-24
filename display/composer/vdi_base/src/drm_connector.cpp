@@ -359,6 +359,7 @@ bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrt
         drmModeDestroyPropertyBlob(drmFd, blob_id);
         return false;
     }
+    drmModeDestroyPropertyBlob(drmFd, blob_id);
     return true;
 }
 
