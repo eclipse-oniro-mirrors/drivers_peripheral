@@ -296,8 +296,11 @@ bool DrmConnector::HandleHotplug(IdMapPtr<DrmEncoder> &encoders,
     DISPLAY_LOGD("plug %{public}d", plugIn);
     int drmFd = mDrmFdPtr->GetFd();
     drmModeAtomicReq *pset = drmModeAtomicAlloc();
-    DISPLAY_CHK_RETURN((pset == nullptr), DISPLAY_NULL_PTR,
-        DISPLAY_LOGE("drm atomic alloc failed errno %{public}d", errno));
+    if (pset == nullptr) {
+        DISPLAY_LOGE("drm atomic alloc failed errno %{public}d", errno);
+        drmModeFreeConnector(c);
+        return false;
+    }
 
     drmModeConnectorPtr c = drmModeGetConnector(drmFd, mId);
     if (c == nullptr) {

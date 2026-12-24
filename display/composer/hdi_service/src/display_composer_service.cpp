@@ -1063,7 +1063,7 @@ int32_t DisplayComposerService::CommitTunnelLayer(uint32_t devId, uint64_t tunne
     CHECK_NULLPOINTER_RETURN_VALUE(vdiAdapter_, HDF_FAILURE);
     CHECK_NULLPOINTER_RETURN_VALUE(vdiAdapter_->CommitTunnelLayer, HDF_ERR_NOT_SUPPORT);
     int32_t ret = vdiAdapter_->CommitTunnelLayer(devId, tunnelId, outFence);
-    HdifdParcelable *parcelable = new (std::nothrow) HdifdParcelable(outFence);
+    sptr<HdifdParcelable> parcelable(new (std::nothrow) HdifdParcelable(outFence));
     CHECK_NULLPOINTER_RETURN_VALUE(parcelable, HDF_FAILURE);
     releaseFence = parcelable;
     DISPLAY_CHK_RETURN(ret == DISPLAY_NOT_SUPPORT, HDF_ERR_NOT_SUPPORT);
