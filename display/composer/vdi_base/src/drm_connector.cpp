@@ -335,6 +335,10 @@ bool DrmConnector::CommitHotplug(IdMapPtr<DrmEncoder> &encoders, IdMapPtr<DrmCrt
 
     DrmVsyncWorker::GetInstance().EnableVsync(plugIn);
     uint32_t blob_id = 0;
+    if (c->count_modes <= 0) {
+        DISPLAY_LOGE("connector has no modes");
+        return false;
+    }
     int  ret = drmModeCreatePropertyBlob(drmFd, &c->modes[0], sizeof(c->modes[0]), &blob_id);
     if (ret != 0) {
         DISPLAY_LOGE("create property blob failed %{public}d errno %{public}d", ret, errno);

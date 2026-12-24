@@ -71,6 +71,9 @@ void HdiSession::HandleHotplug(bool plugIn)
         }
     }
     for (const auto &device : devices) {
+        if (device == nullptr) {
+            continue;
+        }
         for (const auto &display : displays) {
             if (display == nullptr) {
                 continue;
