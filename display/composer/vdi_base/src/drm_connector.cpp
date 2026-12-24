@@ -146,7 +146,7 @@ int32_t DrmConnector::SetBrightness(uint32_t level)
         return DISPLAY_FAILURE;
     }
     ssize_t writeRet = write(brFd, buffer, bytes);
-    if (writeRet != bytes) {
+    if (writeRet < 0 || writeRet != bytes) {
         DISPLAY_LOGE("write brightness failed, errno: %{public}d", errno);
         return DISPLAY_FAILURE;
     }
