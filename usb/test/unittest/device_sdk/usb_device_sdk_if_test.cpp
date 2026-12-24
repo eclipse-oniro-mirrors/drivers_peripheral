@@ -189,7 +189,7 @@ HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfGetDevice002, TestSize.Level1)
 
 HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfGetDevice003, TestSize.Level1)
 {
-    struct UsbFnDevice *device = UsbFnGetDevice(nullptr);
+    const struct UsbFnDevice *device = UsbFnGetDevice(nullptr);
     EXPECT_EQ(nullptr, device);
 }
 
@@ -257,7 +257,7 @@ HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfGetInterface004, TestSize.Level1)
 
 HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfGetInterface005, TestSize.Level1)
 {
-    struct UsbFnInterface *fnInterface = UsbFnGetInterface(nullptr, 0);
+    const struct UsbFnInterface *fnInterface = UsbFnGetInterface(nullptr, 0);
     EXPECT_EQ(nullptr, fnInterface);
 }
 
@@ -793,6 +793,78 @@ HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfAllocRequest010, TestSize.Level1)
     EXPECT_NE(nullptr, g_acmDevice->dataIface.handle);
     req = UsbFnAllocRequest(g_acmDevice->dataIface.handle, 0xf, 0x801);
     EXPECT_TRUE(nullptr == req);
+}
+
+HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfAllocRequest011, TestSize.Level1)
+{
+    /* regression for GetReqType: req->type must follow pipe direction, never INVALID on data pipes */
+    int32_t ret;
+    struct UsbFnRequest *req = nullptr;
+    EXPECT_NE(nullptr, g_acmDevice);
+    EXPECT_NE(nullptr, g_acmDevice->dataIface.handle);
+    req = UsbFnAllocRequest(g_acmDevice->dataIface.handle, g_acmDevice->dataInPipe.id,
+        g_acmDevice->dataInPipe.maxPacketSize);
+    EXPECT_TRUE(nullptr != req);
+    if (req != nullptr) {
+        EXPECT_EQ(USB_REQUEST_TYPE_PIPE_WRITE, req->type);
+        ret = UsbFnFreeRequest(req);
+        EXPECT_TRUE(HDF_SUCCESS == ret);
+    }
+}
+
+HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfAllocRequest012, TestSize.Level1)
+{
+    /* regression for GetReqType: bulk-OUT pipe must yield a READ request */
+    int32_t ret;
+    struct UsbFnRequest *req = nullptr;
+    EXPECT_NE(nullptr, g_acmDevice);
+    EXPECT_NE(nullptr, g_acmDevice->dataIface.handle);
+    req = UsbFnAllocRequest(g_acmDevice->dataIface.handle, g_acmDevice->dataOutPipe.id,
+        g_acmDevice->dataOutPipe.maxPacketSize);
+    EXPECT_TRUE(nullptr != req);
+    if (req != nullptr) {
+        EXPECT_EQ(USB_REQUEST_TYPE_PIPE_READ, req->type);
+        ret = UsbFnFreeRequest(req);
+        EXPECT_TRUE(HDF_SUCCESS == ret);
+    }
+}
+
+HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfAllocRequest013, TestSize.Level1)
+{
+    /* regression for GetReqType: interrupt-IN (notify) pipe must yield a WRITE request */
+    int32_t ret;
+    struct UsbFnRequest *req = nullptr;
+    EXPECT_NE(nullptr, g_acmDevice);
+    EXPECT_NE(nullptr, g_acmDevice->ctrlIface.handle);
+    req = UsbFnAllocRequest(g_acmDevice->ctrlIface.handle, g_acmDevice->notifyPipe.id,
+        g_acmDevice->notifyPipe.maxPacketSize);
+    EXPECT_TRUE(nullptr != req);
+    if (req != nullptr) {
+        EXPECT_EQ(USB_REQUEST_TYPE_PIPE_WRITE, req->type);
+        ret = UsbFnFreeRequest(req);
+        EXPECT_TRUE(HDF_SUCCESS == ret);
+    }
+}
+
+HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfAllocRequest014, TestSize.Level1)
+{
+    /* stress: batch allocation like MTP read/write pools; all directions must stay consistent */
+    const int loop = 32;
+    struct UsbFnRequest *req = nullptr;
+    EXPECT_NE(nullptr, g_acmDevice);
+    EXPECT_NE(nullptr, g_acmDevice->dataIface.handle);
+    for (int i = 0; i < loop; ++i) {
+        req = UsbFnAllocRequest(g_acmDevice->dataIface.handle, g_acmDevice->dataInPipe.id,
+            g_acmDevice->dataInPipe.maxPacketSize);
+        ASSERT_TRUE(nullptr != req);
+        EXPECT_EQ(USB_REQUEST_TYPE_PIPE_WRITE, req->type);
+        ASSERT_EQ(HDF_SUCCESS, UsbFnFreeRequest(req));
+        req = UsbFnAllocRequest(g_acmDevice->dataIface.handle, g_acmDevice->dataOutPipe.id,
+            g_acmDevice->dataOutPipe.maxPacketSize);
+        ASSERT_TRUE(nullptr != req);
+        EXPECT_EQ(USB_REQUEST_TYPE_PIPE_READ, req->type);
+        ASSERT_EQ(HDF_SUCCESS, UsbFnFreeRequest(req));
+    }
 }
 
 HWTEST_F(UsbDeviceSdkIfTest, CheckDeviceSdkIfFreeRequest001, TestSize.Level1)
