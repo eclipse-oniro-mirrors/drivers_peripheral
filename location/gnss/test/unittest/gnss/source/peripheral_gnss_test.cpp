@@ -56,7 +56,6 @@ void PeripheralGnssTest::SetUp()
 void PeripheralGnssTest::TearDown()
 {
     gnssInstance_ = nullptr;
-    LocationVendorInterface::DestroyInstance();
 }
 
 HWTEST_F(PeripheralGnssTest, SetGnssConfigParaTest001, TestSize.Level1)
