@@ -15,15 +15,22 @@ import("./camera.gni")
 
 if (defined(ohos_lite)) {
   group("camera_hal") {
-    deps = [
-      "hdi_service/v1_0:camera_host_service_1.0",
-      "vdi_base/common/adapter/platform/v4l2/src/driver_adapter:peripheral_camera_v4l2_adapter",
-      "vdi_base/common/buffer_manager:peripheral_camera_buffer_manager",
-      "vdi_base/common/device_manager:peripheral_camera_device_manager",
-      "vdi_base/common/metadata_manager:peripheral_camera_metadata_manager",
-      "vdi_base/common/pipeline_core:peripheral_camera_pipeline_core",
-      "vdi_base/common/utils:peripheral_camera_utils",
-    ]
+    # Default lite product: only the lite HDI adapter is built. The rich
+    # vdi_base / hdi_service set below needs parts that small products do
+    # not carry (graphic_surface and friends are standard only); it stays
+    # behind an opt in switch for the products that provide them.
+    deps = [ "lite:camera_lite_entry" ]
+    if (drivers_peripheral_camera_feature_lite_full_stack) {
+      deps += [
+        "hdi_service/v1_0:camera_host_service_1.0",
+        "vdi_base/common/adapter/platform/v4l2/src/driver_adapter:peripheral_camera_v4l2_adapter",
+        "vdi_base/common/buffer_manager:peripheral_camera_buffer_manager",
+        "vdi_base/common/device_manager:peripheral_camera_device_manager",
+        "vdi_base/common/metadata_manager:peripheral_camera_metadata_manager",
+        "vdi_base/common/pipeline_core:peripheral_camera_pipeline_core",
+        "vdi_base/common/utils:peripheral_camera_utils",
+      ]
+    }
   }
   group("camera_hal_unittest") {
     deps = []

@@ -28,8 +28,13 @@ camera_common_path = "//drivers/peripheral/camera/test/common/"
 
 use_hitrace = true
 
+# The lite branch initializes defines inside the condition: the gni scope is
+# isolated from the importing scope, so an unconditional "defines = []" here
+# would clobber the accumulated board defines (e.g. "SUPPORT_V4L2" of the
+# rk3568 device.gni) when the gni variables are copied back, failing the
+# import on the standard products.
 if (defined(ohos_lite)) {
-  defines += [ "CAMERA_BUILT_ON_OHOS_LITE" ]
+  defines = [ "CAMERA_BUILT_ON_OHOS_LITE" ]
 }
 
 declare_args() {
@@ -42,6 +47,14 @@ if (drivers_peripheral_camera_v4l2_emulator) {
 
 declare_args() {
   drivers_peripheral_camera_feature_usb = false
+}
+
+declare_args() {
+  # Opt in switch of the rich camera stack (hdi_service / vdi_base) on the
+  # lite products: it needs parts (graphic_surface and friends) that the
+  # standard only components provide. Default off: the lite products build
+  # the lite HDI adapter only.
+  drivers_peripheral_camera_feature_lite_full_stack = false
 }
 
 declare_args() {

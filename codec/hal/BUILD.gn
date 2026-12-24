@@ -20,9 +20,17 @@ config("headers_config") {
   ]
 }
 
-ohos_shared_library("libcodec_vdi_headers") {
-  branch_protector_ret = "pac_ret"
-  public_configs = [ ":headers_config" ]
+if (defined(ohos_lite)) {
+  # Lite product: a headers only library produces no .z.so on the lite
+  # toolchain; the inner_kits entry must still resolve.
+  group("libcodec_vdi_headers") {
+    public_configs = [ ":headers_config" ]
+  }
+} else {
+  ohos_shared_library("libcodec_vdi_headers") {
+    branch_protector_ret = "pac_ret"
+    public_configs = [ ":headers_config" ]
+  }
 }
 
 group("codec_hdi_omx") {

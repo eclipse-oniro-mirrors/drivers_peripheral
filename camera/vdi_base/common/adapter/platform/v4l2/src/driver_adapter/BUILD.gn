@@ -60,71 +60,78 @@ config("v4l2_config") {
   }
 }
 
-ohos_shared_library("peripheral_camera_v4l2_adapter") {
-  branch_protector_ret = "pac_ret"
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
+if (defined(ohos_lite)) {
+  # Lite product: the inner_kits entry must resolve; the rich stack
+  # (graphic_surface / ipc / c_utils and friends) is standard only.
+  group("peripheral_camera_v4l2_adapter") {
   }
-  if (!is_emulator) {
-    defines = []
-  }
-  if (drivers_peripheral_camera_feature_usb) {
-    defines += [ "CAMERA_BUILT_ON_USB" ]
-  }
-  if (drivers_peripheral_camera_feature_board_config) {
-    sources = [
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_buffer.cpp",
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_control.cpp",
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_dev.cpp",
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_fileformat.cpp",
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_stream.cpp",
-      "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_uvc.cpp",
-    ]
-  } else {
-    sources = [
-      "$camera_path/dump/src/camera_dump.cpp",
-      "src/v4l2_buffer.cpp",
-      "src/v4l2_control.cpp",
-      "src/v4l2_dev.cpp",
-      "src/v4l2_fileformat.cpp",
-      "src/v4l2_stream.cpp",
-      "src/v4l2_uvc.cpp",
-    ]
-  }
+} else {
+  ohos_shared_library("peripheral_camera_v4l2_adapter") {
+    branch_protector_ret = "pac_ret"
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    if (!is_emulator) {
+      defines = []
+    }
+    if (drivers_peripheral_camera_feature_usb) {
+      defines += [ "CAMERA_BUILT_ON_USB" ]
+    }
+    if (drivers_peripheral_camera_feature_board_config) {
+      sources = [
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_buffer.cpp",
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_control.cpp",
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_dev.cpp",
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_fileformat.cpp",
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_stream.cpp",
+        "//device/board/${product_company}/${product_name}/camera/vdi_impl/v4l2/driver_adapter/src/v4l2_uvc.cpp",
+      ]
+    } else {
+      sources = [
+        "$camera_path/dump/src/camera_dump.cpp",
+        "src/v4l2_buffer.cpp",
+        "src/v4l2_control.cpp",
+        "src/v4l2_dev.cpp",
+        "src/v4l2_fileformat.cpp",
+        "src/v4l2_stream.cpp",
+        "src/v4l2_uvc.cpp",
+      ]
+    }
 
-  include_dirs = [
-    "$camera_path/include",
-    "$camera_path/dump/include",
-    "$camera_path/../interfaces",
-    "$camera_path/utils/event",
-  ]
-  deps = [ "$camera_path/utils:peripheral_camera_utils" ]
-  if (is_standard_system) {
-    external_deps = [
-      "c_utils:utils",
-      "graphic_surface:surface",
-      "hdf_core:libhdf_host",
-      "hdf_core:libhdf_utils",
-      "hilog:libhilog",
-      "ipc:ipc_single",
+    include_dirs = [
+      "$camera_path/include",
+      "$camera_path/dump/include",
+      "$camera_path/../interfaces",
+      "$camera_path/utils/event",
     ]
-  } else {
-    external_deps = [ "hilog:libhilog" ]
-  }
-  external_deps += [
-    "drivers_interface_camera:libbuffer_producer_sequenceable_1.0",
-    "drivers_interface_camera:metadata",
-    "bounds_checking_function:libsec_shared",
-    "graphic_surface:buffer_handle",
-    "drivers_interface_camera:libbuffer_handle_sequenceable_1.0",
-  ]
-  public_configs = [ ":v4l2_config" ]
-  install_images = [ chipset_base_dir ]
-  subsystem_name = "hdf"
-  part_name = "drivers_peripheral_camera"
-  if (!use_clang_coverage) {
-    version_script = "libperipheral_camera_v4l2_adapter.versionscript"
+    deps = [ "$camera_path/utils:peripheral_camera_utils" ]
+    if (is_standard_system) {
+      external_deps = [
+        "c_utils:utils",
+        "graphic_surface:surface",
+        "hdf_core:libhdf_host",
+        "hdf_core:libhdf_utils",
+        "hilog:libhilog",
+        "ipc:ipc_single",
+      ]
+    } else {
+      external_deps = [ "hilog:libhilog" ]
+    }
+    external_deps += [
+      "bounds_checking_function:libsec_shared",
+      "drivers_interface_camera:libbuffer_handle_sequenceable_1.0",
+      "drivers_interface_camera:libbuffer_producer_sequenceable_1.0",
+      "drivers_interface_camera:metadata",
+      "graphic_surface:buffer_handle",
+    ]
+    public_configs = [ ":v4l2_config" ]
+    install_images = [ chipset_base_dir ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_camera"
+    if (!use_clang_coverage) {
+      version_script = "libperipheral_camera_v4l2_adapter.versionscript"
+    }
   }
 }

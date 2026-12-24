@@ -15,10 +15,18 @@ import("//build/ohos.gni")
 import("./codec.gni")
 
 group("hdf_media_codec") {
-  deps = [
-    "hal:codec_hdi_omx",
-    "hal/idl_service:codec_idl_omx_service",
-    "image:codec_image_service",
-    "zcodec:zcodec_idl_service",
-  ]
+  deps = []
+
+  if (is_lite_system) {
+    # Lite (mini/small) system: only the lite HDI adapter is built; the OMX
+    # based targets below are standard-system only.
+    deps += [ "lite:codec_lite_entry" ]
+  } else {
+    deps += [
+      "hal:codec_hdi_omx",
+      "hal/idl_service:codec_idl_omx_service",
+      "image:codec_image_service",
+      "zcodec:zcodec_idl_service",
+    ]
+  }
 }

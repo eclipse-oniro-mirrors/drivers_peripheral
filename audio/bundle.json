@@ -50,7 +50,8 @@
                 "hicollie",
                 "alsa-lib",
                 "hisysevent",
-                "ipc"
+                "ipc",
+                "hilog_lite"
             ],
             "third_party": []
         },

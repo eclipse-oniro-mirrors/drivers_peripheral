@@ -15,12 +15,18 @@ import("../codec.gni")
 
 group("hdf_test_media_codec") {
   testonly = true
-  deps = [
-    "benchmarktest:hdf_codec_idl_benchmark_test",
-    "demo:hdf_demo_codec",
-    "fuzztest/hdi_fuzzer:hdf_codec_idl_fuzz_test",
-    "fuzztest/image_fuzzer:hdf_image_fuzz_test",
-    "fuzztest/zcodec_fuzzer:zcodec_hdi_fuzzer",
-    "unittest:hdf_unittest_codec",
-  ]
+  deps = []
+  if (defined(ohos_lite)) {
+    # Lite product: the codec test set needs standard only parts
+    # (graphic_surface, ipc, hilog) and is not carried on lite.
+  } else {
+    deps += [
+      "benchmarktest:hdf_codec_idl_benchmark_test",
+      "demo:hdf_demo_codec",
+      "fuzztest/hdi_fuzzer:hdf_codec_idl_fuzz_test",
+      "fuzztest/image_fuzzer:hdf_image_fuzz_test",
+      "fuzztest/zcodec_fuzzer:zcodec_hdi_fuzzer",
+      "unittest:hdf_unittest_codec",
+    ]
+  }
 }
