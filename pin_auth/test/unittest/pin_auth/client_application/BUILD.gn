@@ -1,0 +1,101 @@
+# Copyright (c) 2025 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("PinAuthCaUtTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_pin_auth/drivers_peripheral_pin_auth"
+
+  include_dirs = [
+    "inc",
+    "../../../../hdi_service/client_application/inc",
+    "../../../../hdi_service/common/inc",
+    "../../../../hdi_service/main/inc",
+    "../../../../hdi_service/adaptor/inc",
+    "../../../../hdi_service/database/inc",
+    "../../../../hdi_service/service/inc",
+    "../../../../common/logs",
+    "../../../../common/utils",
+  ]
+
+  sources = [
+    "src/pinauth_ca_test.cpp",
+    "src/data_parcel_test.cpp",
+    "../../../../hdi_service/client_application/src/pinauth_ca.cpp",
+    "../../../../hdi_service/client_application/src/data_parcel.c",
+  ]
+
+  defines = [ "PIN_AUTH_TEE_ENABLE" ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_pin_auth"
+}
+
+ohos_unittest("PinAuthNodeUtTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_pin_auth/drivers_peripheral_pin_auth"
+
+  include_dirs = [
+    "inc",
+    "../../../../hdi_service/client_application/inc",
+    "../../../../hdi_service/common/inc",
+    "../../../../common/logs",
+    "../../../../common/utils",
+  ]
+
+  sources = [
+    "src/mock_teec.cpp",
+    "src/client_application_node_test.cpp",
+    "../../../../hdi_service/client_application/src/client_application_node.cpp",
+  ]
+
+  defines = [ "PIN_AUTH_TEE_ENABLE" ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "tee_client:libteec",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_pin_auth"
+}

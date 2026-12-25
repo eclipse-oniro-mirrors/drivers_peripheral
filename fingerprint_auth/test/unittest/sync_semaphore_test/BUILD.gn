@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("FingerprintAuthSyncSemaphoreTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_fingerprint_auth/drivers_peripheral_fingerprint_auth"
+
+  include_dirs = [
+    "../../../utils/semaphore/include",
+    "../../../common/include",
+    "../../../common/logs",
+  ]
+
+  sources = [
+    "../../../utils/semaphore/src/sync_semaphore.cpp",
+    "sync_semaphore_test.cpp",
+  ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_fingerprint_auth"
+}

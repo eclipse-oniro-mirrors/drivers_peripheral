@@ -16,7 +16,11 @@ import("//build/test.gni")
 
 group("driver_pinauth_unittest") {
   testonly = true
-  deps = [ "unittest/pin_auth:PinAuthHdiUtTest" ]
+  deps = [
+    "unittest/pin_auth:PinAuthHdiUtTest",
+    "unittest/pin_auth/client_application:PinAuthCaUtTest",
+    "unittest/pin_auth/client_application:PinAuthNodeUtTest",
+  ]
 }
 
 group("driver_pinauth_fuzztest") {

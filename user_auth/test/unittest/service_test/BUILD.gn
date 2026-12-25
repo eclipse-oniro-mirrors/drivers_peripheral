@@ -42,11 +42,12 @@ ohos_unittest("UserAuthHdiTest") {
   ]
 
   sources = [
+    "../../../hdi_service/service/user_auth_interface_service.cpp",
     "src/signature_operation.cpp",
     "src/user_auth_interface_service_test.cpp",
   ]
 
-  deps = [ "../../../hdi_service:libuser_auth_interface_service_4.1" ]
+  deps = [ "../../../hdi_service:user_auth_interface_service_set" ]
 
   remove_configs = [ "//build/config/compiler:no_exceptions" ]
 

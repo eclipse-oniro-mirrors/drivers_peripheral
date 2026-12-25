@@ -13,7 +13,9 @@
       "name": "drivers_peripheral_fingerprint_auth",
       "subsystem": "hdf",
       "adapted_system_type": ["standard"],
-      "features": ["drivers_peripheral_fingerprint_auth_enabled"],
+      "features": [
+          "drivers_peripheral_fingerprint_auth_enabled"
+      ],
       "rom": "1000KB",
       "ram": "1000KB",
       "deps": {
@@ -22,9 +24,9 @@
           "hdf_core",
           "hilog",
           "c_utils",
-          "drivers_interface_fingerprint_auth"
-        ],
-        "third_party": [
+          "tee_client",
+          "drivers_interface_fingerprint_auth",
+          "bounds_checking_function"
         ]
       },
       "build": {
@@ -32,7 +34,8 @@
           "//drivers/peripheral/fingerprint_auth:fingerprint_auth_entry"
         ],
         "test": [
-          "//drivers/peripheral/fingerprint_auth/test/fuzztest/fingerprint_auth:hdf_fingerprint_auth_fuzztest"
+          "//drivers/peripheral/fingerprint_auth/test/fuzztest/fingerprint_auth:hdf_fingerprint_auth_fuzztest",
+          "//drivers/peripheral/fingerprint_auth/test/unittest:hdf_fingerprint_auth_unittest"
         ],
         "inner_kits": [
         ]

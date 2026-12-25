@@ -13,66 +13,126 @@
 
 import("//build/ohos.gni")
 
-ohos_shared_library("libpin_auth_interface_service_4.0") {
-  sanitize = {
-    integer_overflow = true
-    ubsan = true
-    boundary_sanitize = true
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
+declare_args() {
+  drivers_peripheral_pin_auth_enable_tee = false
+}
+
+if (drivers_peripheral_pin_auth_enable_tee) {
+  # TEE 实现：PIN 的比对/存储走 TA，REE 侧只保留 CA 与适配层（无 database）
+  ohos_shared_library("libpin_auth_interface_service_4.0") {
+    sanitize = {
+      integer_overflow = true
+      ubsan = true
+      boundary_sanitize = true
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    include_dirs = [
+      "adaptor/inc",
+      "client_application/inc",
+      "common/inc",
+      "main/inc",
+      "service/inc",
+      "../common/logs",
+      "../common/utils",
+    ]
+
+    defines = [ "PIN_AUTH_TEE_ENABLE" ]
+
+    sources = [
+      "adaptor/src/adaptor_memory.c",
+      "adaptor/src/adaptor_time.c",
+      "adaptor/src/buffer.c",
+      "client_application/src/client_application_node.cpp",
+      "client_application/src/data_parcel.c",
+      "client_application/src/pinauth_ca.cpp",
+      "common/src/attribute.c",
+      "common/src/c_array.c",
+      "main/src/pin_auth.cpp",
+      "service/src/all_in_one_impl.cpp",
+      "service/src/collector_impl.cpp",
+      "service/src/executor_impl_common.cpp",
+      "service/src/pin_auth_interface_service.cpp",
+      "service/src/verifier_impl.cpp",
+    ]
+
+    external_deps = [
+      "c_utils:utils",
+      "drivers_interface_pin_auth:libpin_auth_stub_4.0",
+      "hilog:libhilog",
+      "init:libbegetutil",
+      "ipc:ipc_single",
+      "tee_client:libteec",
+    ]
+
+    install_images = [ chipset_base_dir ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_pin_auth"
   }
-  branch_protector_ret = "pac_ret"
-  include_dirs = [
-    "service/inc",
-    "adaptor/inc",
-    "common/inc",
-    "database/inc",
-    "main/inc",
-    "../common/logs",
-    "../common/utils",
-  ]
-  sources = [
-    "adaptor/src/adaptor_algorithm.c",
-    "adaptor/src/adaptor_file.c",
-    "adaptor/src/adaptor_memory.c",
-    "adaptor/src/adaptor_time.c",
-    "adaptor/src/buffer.c",
-    "adaptor/src/file_operator.c",
-    "common/src/attribute.c",
-    "common/src/c_array.c",
-    "database/src/pin_db.c",
-    "database/src/pin_db_ops.c",
-    "database/src/pin_db_ops_base.c",
-    "database/src/pin_db_ops_v0.c",
-    "database/src/pin_db_ops_v1.c",
-    "main/src/all_in_one_func.c",
-    "main/src/collector_func.c",
-    "main/src/executor_func_common.c",
-    "main/src/pin_auth.cpp",
-    "main/src/verifier_func.c",
-    "service/src/all_in_one_impl.cpp",
-    "service/src/collector_impl.cpp",
-    "service/src/executor_impl_common.cpp",
-    "service/src/pin_auth_interface_service.cpp",
-    "service/src/verifier_impl.cpp",
-  ]
+} else {
+  ohos_shared_library("libpin_auth_interface_service_4.0") {
+    sanitize = {
+      integer_overflow = true
+      ubsan = true
+      boundary_sanitize = true
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+    include_dirs = [
+      "service/inc",
+      "adaptor/inc",
+      "common/inc",
+      "database/inc",
+      "main/inc",
+      "../common/logs",
+      "../common/utils",
+    ]
+    sources = [
+      "adaptor/src/adaptor_algorithm.c",
+      "adaptor/src/adaptor_file.c",
+      "adaptor/src/adaptor_memory.c",
+      "adaptor/src/adaptor_time.c",
+      "adaptor/src/buffer.c",
+      "adaptor/src/file_operator.c",
+      "common/src/attribute.c",
+      "common/src/c_array.c",
+      "database/src/pin_db.c",
+      "database/src/pin_db_ops.c",
+      "database/src/pin_db_ops_base.c",
+      "database/src/pin_db_ops_v0.c",
+      "database/src/pin_db_ops_v1.c",
+      "main/src/all_in_one_func.c",
+      "main/src/collector_func.c",
+      "main/src/executor_func_common.c",
+      "main/src/pin_auth.cpp",
+      "main/src/verifier_func.c",
+      "service/src/all_in_one_impl.cpp",
+      "service/src/collector_impl.cpp",
+      "service/src/executor_impl_common.cpp",
+      "service/src/pin_auth_interface_service.cpp",
+      "service/src/verifier_impl.cpp",
+    ]
 
-  external_deps = [
-    "bounds_checking_function:libsec_shared",
-    "c_utils:utils",
-    "drivers_interface_pin_auth:libpin_auth_stub_4.0",
-    "hdf_core:libhdf_utils",
-    "hilog:libhilog",
-    "init:libbegetutil",
-    "ipc:ipc_single",
-    "openssl:libcrypto_shared",
-  ]
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "c_utils:utils",
+      "drivers_interface_pin_auth:libpin_auth_stub_4.0",
+      "hdf_core:libhdf_utils",
+      "hilog:libhilog",
+      "init:libbegetutil",
+      "ipc:ipc_single",
+      "openssl:libcrypto_shared",
+    ]
 
-  install_images = [ chipset_base_dir ]
-  remove_configs = [ "//build/config/compiler:no_exceptions" ]
-  subsystem_name = "hdf"
-  part_name = "drivers_peripheral_pin_auth"
+    install_images = [ chipset_base_dir ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_pin_auth"
+  }
 }
 
 ohos_shared_library("libpin_auth_driver") {
@@ -90,10 +150,15 @@ ohos_shared_library("libpin_auth_driver") {
     "main/inc",
     "adaptor/inc",
     "common/inc",
-    "database/inc",
     "../common/logs",
     "../common/utils",
   ]
+  if (drivers_peripheral_pin_auth_enable_tee) {
+    defines = [ "PIN_AUTH_TEE_ENABLE" ]
+    include_dirs += [ "client_application/inc" ]
+  } else {
+    include_dirs += [ "database/inc" ]
+  }
   sources = [ "service/src/pin_auth_interface_driver.cpp" ]
   deps = [ "../hdi_service:libpin_auth_interface_service_4.0" ]
 

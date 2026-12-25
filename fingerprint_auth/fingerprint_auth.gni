@@ -1,0 +1,70 @@
+# Copyright (c) 2025-2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+declare_args() {
+  drivers_peripheral_fingerprint_auth_enable_dynamic_load = false
+  # Whether to enable the TEE-based implementation of fingerprint_auth.
+  # Auto-detected: true if tee_tee_os_kernel part exists, otherwise false (pure REE mock).
+  # Products can override this in their product config if needed.
+  # P7885: force TEE fingerprint implementation (TOS + TA installed).
+  fingerprint_auth_tee_enable = true
+  fingerprint_algo = "mock"
+  fingerprint_auth_host_data_dir = "/data/service/el1/public/fingerprintauth"
+  fp_enable_debug = false
+  fingerprint_auth_host_debug_dir = "/data/test/fingerprintauth_debug"
+  fp_enable_template_data_encrypt = true
+
+  # Sensor selection (multi-type/multi-bus mock by default).
+  # fingerprint_sensor_vendor: metadata only (logging/config reporting).
+  #   Products set this to identify the sensor vendor in use.
+  # fingerprint_sensor_type: capacitive / optical / module
+  # fingerprint_sensor_bus: uart / usb / spi / i2c
+  # REE side: PluginManager auto-discovers plugins via fixed path + glob scan.
+  # TA side: compile-time static linking via fingerprint_sensor_vendor_target.
+  fingerprint_sensor_vendor = "fpc1020"
+  fingerprint_sensor_type = "capacitive"
+  fingerprint_sensor_bus = "uart"
+
+  # Mock sensor target paths. Products may override these with their vendor targets.
+  # TA side: source_set target providing sensor adapter + factory.
+  #   e.g. ".../plugins/<type>:<type>_sensor_ta_sources"
+  fingerprint_sensor_vendor_target = "//drivers/peripheral/fingerprint_auth/adapter/fingerprint_sensor/plugins/capacitive:capacitive_sensor_ta_sources"
+  # REE side: shared_library target for the sensor plugin.
+  #   e.g. ".../plugins/<type>:fp_sensor_plugin_<type>"
+  fingerprint_sensor_plugin_target = "//drivers/peripheral/fingerprint_auth/adapter/fingerprint_sensor/plugins/fpc1020:fingerprint_auth_sensor_fpc1020"
+  # Algorithm vendor source_set target (REE side algo adapter).
+  fingerprint_algo_vendor_target = ""
+
+  # fingerprint_sensor_runtime_probe is deprecated; REE always probes at runtime.
+  fingerprint_sensor_runtime_probe = false
+  # Candidate list used only when runtime_probe = true.
+  fingerprint_sensor_candidates = []
+
+  # Execution site: ree / tee / module
+  # fingerprint_capture_site: image capture site (ree=REE sensor, tee=TEE sensor, module=module)
+  # fingerprint_algo_site: algorithm site (ree=REE algo, tee=TEE algo, module=module algo)
+  # F1:           ree+tee  — REE capture + TEE algo
+  # F3 (test):    ree+ree  — REE capture + REE algo (no TEE algorithm dependency)
+  # F2 (default): tee+tee  — TEE capture + TEE algo (image never leaves TEE)
+  # F4:           module+module — independent security module
+  # F5:           tee+module — TEE capture + module algo
+  fingerprint_capture_site = "ree"
+  fingerprint_algo_site = "tee"
+
+  # Independent security module configuration (F4/F5).
+  # Effective when capture_site=module or algo_site=module.
+  # fingerprint_module_vendor: module vendor name; empty → mock
+  # fingerprint_module_auth_required: whether module results must be signature-verified
+  fingerprint_module_vendor = ""
+  fingerprint_module_auth_required = true
+}

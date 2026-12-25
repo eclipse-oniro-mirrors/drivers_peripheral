@@ -1,0 +1,57 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("FingerprintAuthHdiServiceTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_fingerprint_auth/drivers_peripheral_fingerprint_auth"
+
+  include_dirs = [
+    "inc",
+    "../../../hdi_service/include",
+    "../../../common/include",
+    "../../../common/logs",
+  ]
+
+  sources = [
+    "src/all_in_one_executor_impl_test.cpp",
+    "src/fingerprint_auth_interface_service_test.cpp",
+  ]
+
+  deps = [ "../../../hdi_service:libfingerprint_auth_interface_service_2.0" ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_fingerprint_auth:libfingerprint_auth_stub_2.0",
+    "googletest:gmock",
+    "hdf_core:libhdi",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_fingerprint_auth"
+}

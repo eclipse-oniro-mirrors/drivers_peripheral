@@ -39,6 +39,13 @@ extern "C" IFaceAuthInterface *FaceAuthInterfaceImplGetInstance(void)
 
 FaceAuthInterfaceService::FaceAuthInterfaceService()
 {
+#ifdef FACE_AUTH_TEE_ENABLE
+    if (auto ret = IFrameworkCa::GetInstance()->Init(); ret != RESULT_SUCCESS) {
+        IAM_LOGE("init face auth framework ca failed, ret = %" LOG_PUBLIC "d", ret);
+        return;
+    }
+#endif
+
     auto executor = new (std::nothrow) AllInOneExecutorImpl();
     if (executor == nullptr) {
         IAM_LOGE("executor is nullptr");
@@ -47,9 +54,36 @@ FaceAuthInterfaceService::FaceAuthInterfaceService()
     executorList_.push_back(sptr<IAllInOneExecutor>(executor));
 }
 
+FaceAuthInterfaceService::~FaceAuthInterfaceService()
+{
+#ifdef FACE_AUTH_TEE_ENABLE
+    if (auto ret = IFrameworkCa::GetInstance()->Destroy(); ret != RESULT_SUCCESS) {
+        IAM_LOGE("init face auth framework ca failed, ret = %" LOG_PUBLIC "d", ret);
+    }
+#endif
+}
+
 int32_t FaceAuthInterfaceService::GetExecutorList(std::vector<sptr<IAllInOneExecutor>> &executorList)
 {
     IAM_LOGI("interface mock start");
+#ifdef FACE_AUTH_TEE_ENABLE
+    if (executorList_.empty()) {
+        // The TEE may not be ready when the service is constructed at boot, retry here so
+        // the executor can still be registered after the framework TA becomes available.
+        auto ret = IFrameworkCa::GetInstance()->Init();
+        if (ret != RESULT_SUCCESS && ret != RESULT_ALREADY_INIT) {
+            IAM_LOGE("retry init face auth framework ca failed, ret = %" LOG_PUBLIC "d", ret);
+            return HDF_FAILURE;
+        }
+        auto executor = new (std::nothrow) AllInOneExecutorImpl();
+        if (executor == nullptr) {
+            IAM_LOGE("executor is nullptr");
+            return HDF_FAILURE;
+        }
+        executorList_.push_back(sptr<IAllInOneExecutor>(executor));
+        IAM_LOGI("create face executor after framework ca ready");
+    }
+#endif
     for (auto executor : executorList_) {
         executorList.push_back(executor);
     }
@@ -59,15 +93,21 @@ int32_t FaceAuthInterfaceService::GetExecutorList(std::vector<sptr<IAllInOneExec
 
 int32_t FaceAuthInterfaceService::SetBufferProducer(const sptr<BufferProducerSequenceable> &bufferProducer)
 {
-    IAM_LOGI("interface mock start set buffer producer %{public}s",
-        UserIam::Common::GetPointerNullStateString(bufferProducer.GetRefPtr()).c_str());
+    IAM_LOGI("SetBufferProducer start");
+#ifdef FACE_AUTH_TEE_ENABLE
+    auto ret = IFrameworkCa::GetInstance()->SetBufferProducer(bufferProducer);
+    if (ret != RESULT_SUCCESS) {
+        IAM_LOGE("set buffer producer failed");
+        return ResultCodeToHdfStatus(ret);
+    }
+#endif
+    IAM_LOGI("set buffer producer success");
     return HDF_SUCCESS;
 }
 
 int32_t FaceAuthInterfaceService::SetCameraController(const sptr<ICameraControllerCallback>& cameraController)
 {
-    IAM_LOGI("interface mock start set camera controller %{public}s",
-        UserIam::Common::GetPointerNullStateString(cameraController.GetRefPtr()).c_str());
+    IAM_LOGI("interface mock start set camera controller");
     return HDF_SUCCESS;
 }
 

@@ -15,7 +15,8 @@
     "adapted_system_type": ["standard"],
     "features": [
       "drivers_peripheral_user_auth_enabled",
-      "drivers_peripheral_user_auth_enable_dynamic_load"
+      "drivers_peripheral_user_auth_enable_dynamic_load",
+      "drivers_peripheral_user_auth_enable_tee"
     ],
     "rom": "1000KB",
     "ram": "1000KB",
@@ -27,7 +28,8 @@
         "c_utils",
         "hilog",
         "drivers_interface_user_auth",
-        "openssl"
+        "openssl",
+        "tee_client"
       ]
     },
     "build": {

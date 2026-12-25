@@ -21,6 +21,12 @@ if (defined(ohos_lite)) {
   }
 } else {
   group("fingerprint_auth_entry") {
-    deps = [ "./hdi_service:hdf_fingerprint_auth_service" ]
+    deps = [
+      "./hdi_service:hdf_fingerprint_auth_service",
+      # framework dlopen's the algorithm lib at runtime; build + install it and
+      # the REE sensor adapter/plugin as part of the component.
+      "./algorithm:fingerprint_auth_algorithm",
+      "./adapter/fingerprint_sensor:fingerprint_sensor_all",
+    ]
   }
 }

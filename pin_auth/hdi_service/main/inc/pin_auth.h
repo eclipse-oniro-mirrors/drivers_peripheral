@@ -20,7 +20,11 @@
 #include <mutex>
 #include <vector>
 #include "nocopyable.h"
+#ifndef PIN_AUTH_TEE_ENABLE
 #include "all_in_one_func.h"
+#else
+#include "pinauth_ca.h"
+#endif
 
 namespace OHOS {
 namespace UserIam {

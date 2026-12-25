@@ -13,6 +13,28 @@
 
 import("//build/ohos.gni")
 
+declare_args() {
+  drivers_peripheral_face_auth_tee_enable = true
+}
+
+if (drivers_peripheral_face_auth_tee_enable) {
+  ohos_prebuilt_etc("face_auth_host_para") {
+    source = "param/face_auth_host.para"
+    relative_install_dir = "param"
+    install_images = [ chipset_base_dir ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_face_auth"
+  }
+
+  ohos_prebuilt_etc("face_auth_host_para_dac") {
+    source = "param/face_auth_host.para.dac"
+    relative_install_dir = "param"
+    install_images = [ chipset_base_dir ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_face_auth"
+  }
+}
+
 ohos_shared_library("libface_auth_interface_service_3.0") {
   sanitize = {
     integer_overflow = true
@@ -28,11 +50,24 @@ ohos_shared_library("libface_auth_interface_service_3.0") {
     "../common/logs",
     "../common/utils",
   ]
-  sources = [
-    "src/all_in_one_executor_impl.cpp",
-    "src/face_auth_interface_service.cpp",
-  ]
 
+if (drivers_peripheral_face_auth_tee_enable) {
+    defines = [ "FACE_AUTH_TEE_ENABLE" ]
+    sources = [
+        "src/all_in_one_executor_impl_tee.cpp",
+        "src/face_auth_interface_service.cpp",
+    ]
+    deps = [
+        ":face_auth_host_para",
+        ":face_auth_host_para_dac",
+        "//drivers/peripheral/face_auth/tee_executor/framework:face_auth_executor_framework_ca"
+    ]
+} else {
+    sources = [
+        "src/all_in_one_executor_impl.cpp",
+        "src/face_auth_interface_service.cpp",
+    ]
+}
   external_deps = [
     "c_utils:utils",
     "drivers_interface_camera:libbuffer_producer_sequenceable_1.0",
@@ -64,6 +99,10 @@ ohos_shared_library("libface_auth_driver") {
     "include",
     "../common/logs",
   ]
+
+if (drivers_peripheral_face_auth_tee_enable) {
+    defines = [ "FACE_AUTH_TEE_ENABLE" ]
+}
   sources = [ "src/face_auth_interface_driver.cpp" ]
 
   external_deps = [

@@ -27,26 +27,11 @@
 namespace OHOS {
 namespace HDI {
 namespace FaceAuth {
-namespace {
-constexpr uint16_t SENSOR_ID = 123;
-constexpr uint32_t EXECUTOR_TYPE = 123;
-constexpr size_t PUBLIC_KEY_LEN = 32;
-constexpr uint32_t FACE_CAPABILITY_LEVEL = 3;
-} // namespace
 
 AllInOneExecutorImpl::AllInOneExecutorImpl()
+    : executorInfo_  { }
 {
-    executorInfo_ = {
-        .sensorId = SENSOR_ID,
-        .executorMatcher = EXECUTOR_TYPE,
-        .maxTemplateAcl = FACE_CAPABILITY_LEVEL,
-        .executorRole = ExecutorRole::ALL_IN_ONE,
-        .authType = AuthType::FACE,
-        .esl = ExecutorSecureLevel::ESL2,
-        .publicKey = std::vector<uint8_t>(PUBLIC_KEY_LEN, 0),
-        .extraInfo = {},
-        // esl and maxTemplateAcl are for example only. Should be implemented in trusted environment.
-    };
+    IAM_LOGI("AllInOneExecutorImpl constructed, executorInfo_ initialized with default values");
 }
 
 int32_t AllInOneExecutorImpl::GetExecutorInfo(ExecutorInfo &executorInfo)

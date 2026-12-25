@@ -1,0 +1,62 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+
+# REE side: shared library plugin loaded by PluginManager via dlopen.
+# Installed as /vendor/lib64/libfp_sensor_plugin.z.so (fixed path used by
+# plugin_manager.cpp). Same slot as the former mock capacitive plugin.
+ohos_shared_library("fingerprint_auth_sensor_fpc1020") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  output_name = "fp_sensor_plugin"
+
+  include_dirs = [
+    "//drivers/peripheral/fingerprint_auth/adapter/fingerprint_sensor/include",
+    "hardware/include",
+    "//drivers/peripheral/fingerprint_auth/common/include",
+  ]
+
+  sources = [
+    "src/fpc1020_plugin.c",
+    # Hardware communication layer (compiled directly, no separate .so)
+    "hardware/src/fpc_command.c",
+    "hardware/src/fpc_communication.c",
+    "hardware/src/fpc_serial_control.c",
+    "hardware/src/fpc_uart.c",
+  ]
+
+  deps = [
+    "//drivers/peripheral/fingerprint_auth/common:common_source_set",
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "c_utils:utils",
+    "ipc:ipc_single",
+  ]
+
+  install_images = [ vendor_base_dir ]
+  part_name = "drivers_peripheral_fingerprint_auth"
+  subsystem_name = "hdf"
+}

@@ -1,0 +1,111 @@
+# Copyright (c) 2026 Hunan OpenValley Digital Industry Development Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/test.gni")
+
+ohos_unittest("FaceAuthHdiServiceTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_face_auth/drivers_peripheral_face_auth"
+
+  include_dirs = [
+    "../../../hdi_service/include",
+    "../../../common/include",
+    "../../../common/logs",
+  ]
+
+  sources = [
+    "src/all_in_one_executor_impl_test.cpp",
+    "src/face_auth_interface_service_test.cpp",
+  ]
+
+  deps = [ "../../../hdi_service:libface_auth_interface_service_3.0" ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_camera:libbuffer_producer_sequenceable_1.0",
+    "drivers_interface_face_auth:libface_auth_stub_3.0",
+    "graphic_surface:surface",
+    "googletest:gmock",
+    "hdf_core:libhdi",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_face_auth"
+}
+
+# TEE variant of AllInOneExecutorImpl for face_auth.
+# Compiles all_in_one_executor_impl_tee.cpp with FACE_AUTH_TEE_ENABLE defined
+# so that the frameworkCa_ member and CallError are compiled in. Links against
+# the real framework_ca shared library which provides IFrameworkCa::GetInstance().
+ohos_unittest("FaceAuthHdiServiceTeeTest") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  module_out_path = "drivers_peripheral_face_auth/drivers_peripheral_face_auth"
+
+  include_dirs = [
+    "../../../hdi_service/include",
+    "../../../tee_executor/framework/include",
+    "../../../common/include",
+    "../../../common/logs",
+    "../../../common/utils",
+  ]
+
+  defines = [ "FACE_AUTH_TEE_ENABLE" ]
+
+  sources = [
+    "src/all_in_one_executor_impl_tee_test.cpp",
+    "../../../hdi_service/src/all_in_one_executor_impl_tee.cpp",
+  ]
+
+  deps = [
+    "../../../tee_executor/framework:face_auth_executor_framework_ca",
+  ]
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_camera:libbuffer_producer_sequenceable_1.0",
+    "drivers_interface_face_auth:libface_auth_stub_3.0",
+    "graphic_surface:surface",
+    "googletest:gmock",
+    "hdf_core:libhdi",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_face_auth"
+}
