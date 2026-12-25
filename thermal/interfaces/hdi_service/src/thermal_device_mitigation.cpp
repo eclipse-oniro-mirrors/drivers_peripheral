@@ -43,6 +43,7 @@ const std::string SIM_BATTERY_CURRENT_PATH = "/data/service/el0/thermal/cooling/
 const std::string BATTERY_VOLTAGE_PATH = "/data/service/el0/thermal/cooling/battery/voltage";
 const std::string ACTUAL_BATTERY_CURRENT_PATH = "/sys/class/power_supply/battery/input_current_limited";
 const int32_t NUM_ZERO = 0;
+const int32_t FAN_PERCENT_BASE = 100;
 }
 int32_t ThermalDeviceMitigation::WriteSysfsFd(int32_t fd, std::string buf, size_t bytesSize)
 {
@@ -140,6 +141,48 @@ int32_t ThermalDeviceMitigation::ChargerRequest(uint32_t current)
         return HDF_FAILURE;
     }
     return HDF_SUCCESS;
+}
+
+int32_t ThermalDeviceMitigation::FanRequest(int32_t duty)
+{
+    std::string path;
+    int32_t max = 0;
+    // Single group selected by the simulation flag (same pattern as IsolateCpu). A sim write must
+    // never mask an actual node failure, and an uncalibrated board (empty actual path) must surface
+    // NOT_SUPPORT so the service closes the feature (AR-33) instead of "succeeding" on the sim node.
+    if (ThermalHdfConfig::GetInstance().GetFanPwmNodePath(flag_, path, max) != HDF_SUCCESS) {
+        return HDF_ERR_NOT_SUPPORT;
+    }
+    const int32_t raw = static_cast<int32_t>(static_cast<int64_t>(duty) * max / FAN_PERCENT_BASE);
+    return ExecuteFanRequest(raw, path);
+}
+
+int32_t ThermalDeviceMitigation::ExecuteFanRequest(int32_t raw, const std::string &path)
+{
+    int32_t ret = HDF_FAILURE;
+    char valueBuf[MAX_PATH] = {0};
+    char nodeBuf[MAX_BUF_PATH] = {0};
+    if (access(path.c_str(), 0) != NUM_ZERO) {
+        return ret;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    ret = snprintf_s(nodeBuf, MAX_BUF_PATH, sizeof(nodeBuf) - 1, "%s", path.c_str());
+    if (ret < EOK) {
+        return ret;
+    }
+    ret = snprintf_s(valueBuf, MAX_PATH, sizeof(valueBuf) - 1, "%d%s", raw, "\n");
+    if (ret < EOK) {
+        return ret;
+    }
+    if (WriteSysfsFile(nodeBuf, valueBuf, strlen(valueBuf)) > NUM_ZERO) {
+        THERMAL_HILOGI(COMP_HDI, "Set fan raw duty to %{public}d", raw);
+        ret = HDF_SUCCESS;
+    } else {
+        THERMAL_HILOGE(COMP_HDI, "failed to set fan duty");
+        ret = HDF_FAILURE;
+    }
+    return ret;
 }
 
 int32_t ThermalDeviceMitigation::GpuRequest(uint32_t freq)

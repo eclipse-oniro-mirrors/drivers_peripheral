@@ -39,6 +39,7 @@ const int32_t ARG_1 = 1;
 const int32_t ARG_2 = 2;
 const int32_t ARG_3 = 3;
 const int32_t ARG_4 = 4;
+const int32_t ARG_5 = 5;
 const int32_t NUM_ZERO = 0;
 const std::string THERMAL_DIR = "/data/service/el0/thermal/sensor/";
 const std::string THERMAL_NODE_DIR = "/data/service/el0/thermal/sensor/%s";
@@ -184,11 +185,12 @@ int32_t ThermalSimulationNode::AddFanSensorNode()
 int32_t ThermalSimulationNode::AddMitigationDevice()
 {
     int32_t ret;
-    std::string sensor[] = {"cpu", "charger", "gpu", "battery"};
-    std::vector<std::string> vSensor(sensor, sensor + ARG_4);
+    std::string sensor[] = {"cpu", "charger", "gpu", "battery", "fan"};
+    std::vector<std::string> vSensor(sensor, sensor + ARG_5);
     std::string cpu = "freq";
     std::string charger = "current";
     std::string gpu = "freq";
+    std::string fan = "pwm";
     std::string battery[] = {"current", "voltage"};
     std::vector<std::string> vFile;
     char nodeBuf[MAX_PATH] = {0};
@@ -229,6 +231,13 @@ int32_t ThermalSimulationNode::AddMitigationDevice()
         CreateNodeFile(static_cast<std::string>(fileBuf));
         WriteFile(fileBuf, sTemp, sTemp.length());
     }
+    ret = snprintf_s(fileBuf, MAX_PATH, sizeof(fileBuf) - ARG_1, MITIGATION_NODE_FILE.c_str(), vFile[ARG_4].c_str(),
+        fan.c_str());
+    if (ret < EOK) {
+        return HDF_FAILURE;
+    }
+    CreateNodeFile(static_cast<std::string>(fileBuf));
+    WriteFile(fileBuf, sTemp, sTemp.length());
     return HDF_SUCCESS;
 }
 

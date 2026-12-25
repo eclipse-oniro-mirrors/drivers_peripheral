@@ -27,6 +27,7 @@
 #include "base_info_config.h"
 #include "sensor_info_config.h"
 #include "isolate_info_config.h"
+#include "fan_info_config.h"
 
 namespace OHOS {
 namespace HDI {
@@ -88,6 +89,11 @@ public:
     void ParseIsolateNode(xmlNodePtr node);
     void ParseIsolateSubNode(xmlNodePtr node, IsolateNodeInfo& tn);
     int32_t GetIsolateCpuNodePath(bool isSim, const std::string &type, std::string &path);
+
+    using FanInfoMap = std::map<std::string, std::shared_ptr<FanInfoConfig>>;
+    void ParseFanNode(xmlNodePtr node);
+    void ParseFanSubNode(xmlNodePtr node, FanNodeInfo& tn);
+    int32_t GetFanPwmNodePath(bool isSim, std::string &path, int32_t &max);
 private:
     std::shared_ptr<BaseInfoConfig> baseConfig_;
     PollingMap pollingMap_;
@@ -95,6 +101,7 @@ private:
     XmlTraceConfig traceConfig_;
     std::vector<DfxTraceInfo> traceInfo_;
     IsolateInfoMap isolateInfoMap_;
+    FanInfoMap fanInfoMap_;
 };
 } // V1_1
 } // Thermal

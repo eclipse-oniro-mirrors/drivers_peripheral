@@ -68,4 +68,13 @@
             <thermal_node type="soc" path="/data/service/el0/thermal/sensor/soc/isolate"/>
         </group>
     </isolate>
+
+    <fan>
+        <group name="actual">
+            <pwm_node path="" max="255"/>
+        </group>
+        <group name="sim">
+            <pwm_node path="/data/service/el0/thermal/cooling/fan/pwm" max="255"/>
+        </group>
+    </fan>
 </thermal>

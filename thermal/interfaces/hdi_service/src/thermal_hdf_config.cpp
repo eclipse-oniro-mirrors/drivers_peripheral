@@ -87,6 +87,8 @@ int32_t ThermalHdfConfig::ParseThermalHdiXMLConfig(const std::string& path)
             ParseTracingNode(node);
         } else if (!xmlStrcmp(node->name, BAD_CAST"isolate")) {
             ParseIsolateNode(node);
+        } else if (!xmlStrcmp(node->name, BAD_CAST"fan")) {
+            ParseFanNode(node);
         }
     }
     return HDF_SUCCESS;
@@ -331,6 +333,72 @@ int32_t ThermalHdfConfig::GetIsolateCpuNodePath(bool isSim, const std::string &t
 
     THERMAL_HILOGE(COMP_HDI, "failed to get type %{public}s path", type.c_str());
     return HDF_FAILURE;
+}
+
+void ThermalHdfConfig::ParseFanNode(xmlNodePtr node)
+{
+    THERMAL_HILOGD(COMP_HDI, "in");
+    auto cur = node->xmlChildrenNode;
+    while (cur != nullptr) {
+        std::shared_ptr<FanInfoConfig> fanInfo = std::make_shared<FanInfoConfig>();
+        std::string groupDefaultName("actual");
+        std::string groupName = GetXmlNodeName(cur, groupDefaultName);
+        fanInfo->SetGroupName(groupName);
+        THERMAL_HILOGD(COMP_HDI, "ParseFanNode groupName: %{public}s", groupName.c_str());
+
+        FanNodeInfo tn;
+        for (auto subNode = cur->children; subNode; subNode = subNode->next) {
+            if (!xmlStrcmp(subNode->name, BAD_CAST"pwm_node")) {
+                ParseFanSubNode(subNode, tn);
+            }
+        }
+        fanInfo->SetFanNodeInfo(tn);
+        fanInfoMap_.insert(std::make_pair(groupName, fanInfo));
+        cur = cur->next;
+    }
+}
+
+void ThermalHdfConfig::ParseFanSubNode(xmlNodePtr node, FanNodeInfo& tn)
+{
+    xmlChar* xmlPath = xmlGetProp(node, BAD_CAST"path");
+    if (xmlPath != nullptr) {
+        tn.path = std::string(reinterpret_cast<char*>(xmlPath));
+        THERMAL_HILOGD(COMP_HDI, "path: %{public}s", tn.path.c_str());
+        xmlFree(xmlPath);
+    }
+
+    xmlChar* xmlMax = xmlGetProp(node, BAD_CAST"max");
+    if (xmlMax != nullptr) {
+        std::string strMax = reinterpret_cast<char*>(xmlMax);
+        StrToInt(TrimStr(strMax), tn.max);
+        // Full-scale sanity clamp (the old service-side Sanitize bounded this to 65535): keeps the
+        // duty * max conversion well inside int32 even for a misconfigured profile.
+        constexpr int32_t FAN_PWM_MAX_LIMIT = 65535;
+        if (tn.max > FAN_PWM_MAX_LIMIT) {
+            tn.max = FAN_PWM_MAX_LIMIT;
+        }
+        THERMAL_HILOGD(COMP_HDI, "max: %{public}d", tn.max);
+        xmlFree(xmlMax);
+    }
+}
+
+int32_t ThermalHdfConfig::GetFanPwmNodePath(bool isSim, std::string &path, int32_t &max)
+{
+    std::string groupName = isSim ? "sim" : "actual";
+    auto mapIter = fanInfoMap_.find(groupName);
+    if (mapIter == fanInfoMap_.end()) {
+        THERMAL_HILOGE(COMP_HDI, "failed to get fan group %{public}s config", groupName.c_str());
+        return HDF_ERR_NOT_SUPPORT;
+    }
+
+    FanNodeInfo nodeInfo = mapIter->second->GetFanNodeInfo();
+    if (nodeInfo.path.empty() || nodeInfo.max <= 0) {
+        THERMAL_HILOGE(COMP_HDI, "fan group %{public}s has no valid pwm node", groupName.c_str());
+        return HDF_ERR_NOT_SUPPORT;
+    }
+    path = nodeInfo.path;
+    max = nodeInfo.max;
+    return HDF_SUCCESS;
 }
 } // V1_1
 } // Thermal
