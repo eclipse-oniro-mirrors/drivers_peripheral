@@ -16,8 +16,6 @@
 #include "display_composer_service.h"
 
 #include <mutex>
-#include <new>
-#include <unistd.h>
 #include <dlfcn.h>
 #include <hdf_base.h>
 #include <parameters.h>
@@ -664,13 +662,8 @@ int32_t DisplayComposerService::GetDisplayReleaseFence(
     int32_t ret = vdiAdapter_->GetDisplayReleaseFence(devId, layers, outFences);
     for (uint i = 0; i < outFences.size(); i++) {
         int32_t dupFd = outFences[i];
-        sptr<HdifdParcelable> hdifd(new (std::nothrow) HdifdParcelable(dupFd));
-        if (hdifd == nullptr) {
-            if (dupFd >= 0) {
-                close(dupFd);
-            }
-            return HDF_FAILURE;
-        }
+        sptr<HdifdParcelable> hdifd(new HdifdParcelable(dupFd));
+        CHECK_NULLPOINTER_RETURN_VALUE(hdifd, HDF_FAILURE);
         fences.push_back(hdifd);
     }
     return ret;
@@ -1063,14 +1056,7 @@ int32_t DisplayComposerService::CommitTunnelLayer(uint32_t devId, uint64_t tunne
     CHECK_NULLPOINTER_RETURN_VALUE(vdiAdapter_, HDF_FAILURE);
     CHECK_NULLPOINTER_RETURN_VALUE(vdiAdapter_->CommitTunnelLayer, HDF_ERR_NOT_SUPPORT);
     int32_t ret = vdiAdapter_->CommitTunnelLayer(devId, tunnelId, outFence);
-    sptr<HdifdParcelable> parcelable(new (std::nothrow) HdifdParcelable(outFence));
-    if (parcelable == nullptr) {
-        if (outFence >= 0) {
-            close(outFence);
-        }
-        return HDF_FAILURE;
-    }
-    releaseFence = parcelable;
+    releaseFence = new HdifdParcelable(outFence);
     DISPLAY_CHK_RETURN(ret == DISPLAY_NOT_SUPPORT, HDF_ERR_NOT_SUPPORT);
     DISPLAY_CHK_RETURN(ret != HDF_SUCCESS && ret != HDF_ERR_NOT_SUPPORT, HDF_FAILURE,
         DISPLAY_LOGE("%{public}s fail", __func__));
