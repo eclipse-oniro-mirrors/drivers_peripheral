@@ -15,7 +15,11 @@ import("../camera.gni")
 
 group("camera_hal_test") {
   testonly = true
-  if (drivers_peripheral_camera_feature_usb == true) {
+  if (defined(ohos_lite)) {
+    # Lite product: the camera test set needs standard only parts
+    # (graphic_surface, ipc, hilog) and is not carried on lite.
+    deps = []
+  } else if (drivers_peripheral_camera_feature_usb == true) {
     deps = [
       "$test_path/ut/usb_camera:camera_usb_test_ut",
       "$test_path/ut/usb_camera/mjpeg_decoder:mjpeg_decoder_test",
@@ -37,8 +41,10 @@ group("camera_hal_test") {
       "$test_path/fuzztest/getallvendortags_fuzzer:fuzztest",
     ]
   }
-  deps += [
-    "$test_path/ut/utils:camera_utils_ut",
-    "$test_path/ut/security:camera_security_ut",
-  ]
+  if (!defined(ohos_lite)) {
+    deps += [
+      "$test_path/ut/security:camera_security_ut",
+      "$test_path/ut/utils:camera_utils_ut",
+    ]
+  }
 }

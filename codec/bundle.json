@@ -36,7 +36,8 @@
         "hilog",
         "ipc",
         "memory_utils",
-        "openmax"
+        "openmax",
+        "hilog_lite"
       ],
       "third_party": []
     },

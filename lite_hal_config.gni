@@ -1,0 +1,99 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# SoC-side lite HAL implementation selection for the lite HDI adapters
+# (audio/camera/codec under drivers/peripheral/<module>/lite).
+#
+# Selection rule:
+#   - lite_<module>_hal_impl_dir != "" → compile the SoC implementation from that
+#     directory into the module library (real chip implementation).
+#   - lite_<module>_hal_impl_dir == "" → compile the default no-op stub from
+#     drivers/peripheral/<module>/lite/src/<module>_hal_default.c (all functions
+#     return HDF_ERR_NOT_SUPPORT; the module library still builds and loads,
+#     upper layer gets a clean "not supported" error instead of a dlopen crash).
+#
+# A chip platform overrides the args through the product configuration
+# (vendor/<company>/<product>/config.json, "features" entries), for example:
+#
+#   "features": [
+#     "lite_audio_hal_impl_dir = \"//device/soc/rockchip/xxx/lite/audio\"",
+#     "lite_camera_hal_impl_dir = \"//device/soc/rockchip/xxx/lite/camera\"",
+#     "lite_codec_hal_impl_dir = \"//device/soc/rockchip/xxx/lite/codec\""
+#   ]
+#
+# The ported implementation must keep the standard file layout documented in each
+# ADAPTATION_GUIDE.md of the default implementation:
+#   audio:  audio_play_hal.c, audio_notify_hal.c, audio_common_record_hal.c,
+#           audio_assist_hal.c, audio_call_hal.c, audio_transcode_hal.c
+#   camera: camera_host_hal.c, camera_device_hal.c, camera_stream_hal.c
+#   codec:  venc_hal.c, venc_buffer_hal.c, vdec_hal.c, vdec_buffer_hal.c
+#           (+ include/ for the chip-side vdec_service_api.h)
+
+declare_args() {
+  # Empty = no SoC implementation configured; the default no-op stub is used.
+  # Each SoC platform overrides these through the product configuration
+  # (vendor/<company>/<product>/config.json, "features" entries).
+  lite_audio_hal_impl_dir = ""
+  lite_camera_hal_impl_dir = ""
+  lite_codec_hal_impl_dir = ""
+}
+
+# ---- audio --------------------------------------------------------------
+
+if (lite_audio_hal_impl_dir != "") {
+  lite_audio_hal_impl_sources = [
+    "$lite_audio_hal_impl_dir/audio_play_hal.c",
+    "$lite_audio_hal_impl_dir/audio_notify_hal.c",
+    "$lite_audio_hal_impl_dir/audio_common_record_hal.c",
+    "$lite_audio_hal_impl_dir/audio_assist_hal.c",
+    "$lite_audio_hal_impl_dir/audio_call_hal.c",
+    "$lite_audio_hal_impl_dir/audio_transcode_hal.c",
+  ]
+  lite_audio_hal_impl_include_dirs = []
+} else {
+  # No SoC configured: use the default no-op stub (always builds).
+  lite_audio_hal_impl_sources = [ "src/audio_hal_default.c" ]
+  lite_audio_hal_impl_include_dirs = []
+}
+
+# ---- camera -------------------------------------------------------------
+
+if (lite_camera_hal_impl_dir != "") {
+  lite_camera_hal_impl_sources = [
+    "$lite_camera_hal_impl_dir/camera_host_hal.c",
+    "$lite_camera_hal_impl_dir/camera_device_hal.c",
+    "$lite_camera_hal_impl_dir/camera_stream_hal.c",
+  ]
+  lite_camera_hal_impl_include_dirs = []
+} else {
+  lite_camera_hal_impl_sources = [ "src/camera_hal_default.c" ]
+  lite_camera_hal_impl_include_dirs = []
+}
+
+# ---- codec --------------------------------------------------------------
+
+if (lite_codec_hal_impl_dir != "") {
+  lite_codec_hal_impl_sources = [
+    "$lite_codec_hal_impl_dir/venc_hal.c",
+    "$lite_codec_hal_impl_dir/venc_buffer_hal.c",
+    "$lite_codec_hal_impl_dir/vdec_hal.c",
+    "$lite_codec_hal_impl_dir/vdec_buffer_hal.c",
+  ]
+  lite_codec_hal_impl_include_dirs = [ "$lite_codec_hal_impl_dir/include" ]
+} else {
+  # No SoC configured: use the default no-op stub. The codec default needs the
+  # original HAL headers for the function signatures, so hal/include is on the
+  # path; vdec_service_api.h comes from the internal framework version.
+  lite_codec_hal_impl_sources = [ "src/codec_hal_default.c" ]
+  lite_codec_hal_impl_include_dirs = [ "include" ]
+}

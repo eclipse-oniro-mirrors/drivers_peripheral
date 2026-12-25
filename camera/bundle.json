@@ -43,7 +43,8 @@
         "libjpeg-turbo",
         "ffmpeg",
         "googletest",
-        "hicollie"
+        "hicollie",
+        "hilog_lite"
       ],
       "third_party": []
     },

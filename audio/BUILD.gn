@@ -18,6 +18,9 @@ group("hdi_audio") {
   deps = []
 
   if (defined(ohos_lite)) {
+    # Lite (mini/small) system: only the lite HDI adapter is built; the C++
+    # HDI service targets below are standard-system only.
+    deps += [ "lite:audio_lite_entry" ]
   } else {
     deps += [
       "audio_dfx:libaudio_dfx_static",
