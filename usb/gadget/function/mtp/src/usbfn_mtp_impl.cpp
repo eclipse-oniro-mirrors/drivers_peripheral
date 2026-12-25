@@ -258,7 +258,7 @@ void UsbfnMtpImpl::UsbFnRequestWriteComplete(uint8_t pipe, struct UsbFnRequest *
     int32_t ret = UsbMtpPortTxReqCheck(mtpPort, req);
     if (ret != HDF_SUCCESS) {
         HDF_LOGW("%{public}s: tx check failed(%{%{public}d/%{public}d}): %{public}d, state=%{public}hhu", __func__,
-            mtpPort->readStarted, mtpPort->readAllocated, ret, mtpPort->mtpDev->mtpState);
+            mtpPort->readStarted.load(), mtpPort->readAllocated, ret, mtpPort->mtpDev->mtpState);
     }
     pthread_rwlock_unlock(&mtpRunrwLock_);
 }
@@ -315,7 +315,7 @@ int32_t UsbfnMtpImpl::UsbMtpPortTxReqCheck(struct UsbMtpPort *mtpPort, struct Us
                 ((req->actual == 0 && mtpDev->needZLP == ZLP_TRY) || mtpDev->needZLP == ZLP_NO_NEED)) {
                 HDF_LOGD("%{public}s: async tx done: req(%{public}d/%{public}d)%{public}u/%{public}u, send "
                     "%{public}" PRIu64 "/%{public}" PRIu64 "/%{public}" PRIu64 ", ZLP=%{public}hhu", __func__,
-                    mtpPort->writeStarted, mtpPort->writeAllocated, req->actual, req->length,
+                    mtpPort->writeStarted.load(), mtpPort->writeAllocated, req->actual, req->length,
                     mtpDev->asyncSendFileExpect, mtpDev->asyncSendFileActual, mtpDev->xferFileLength, mtpDev->needZLP);
                 sem_post(&asyncReq_);
                 return HDF_SUCCESS;
@@ -579,10 +579,10 @@ int32_t UsbfnMtpImpl::UsbMtpPortCancelPlusFreeIo(struct UsbMtpPort *mtpPort, boo
         HDF_LOGE("%{public}s: mtpPort is null", __func__);
         return HDF_ERR_INVALID_PARAM;
     }
-    HDF_LOGI("%{public}s: cancel and free read req: %{public}d/%{public}d", __func__, mtpPort->readStarted,
+    HDF_LOGI("%{public}s: cancel and free read req: %{public}d/%{public}d", __func__, mtpPort->readStarted.load(),
         mtpPort->readAllocated);
     (void)UsbMtpPortCancelAndFreeReq(&mtpPort->readQueue, &mtpPort->readPool, mtpPort->readAllocated, freeReq);
-    HDF_LOGI("%{public}s: cancel and free write req: %{public}d/%{public}d", __func__, mtpPort->writeStarted,
+    HDF_LOGI("%{public}s: cancel and free write req: %{public}d/%{public}d", __func__, mtpPort->writeStarted.load(),
         mtpPort->writeAllocated);
     (void)UsbMtpPortCancelAndFreeReq(&mtpPort->writeQueue, &mtpPort->writePool, mtpPort->writeAllocated, freeReq);
 
@@ -698,7 +698,7 @@ int32_t UsbfnMtpImpl::UsbMtpDeviceClassRequest(
                     HDF_LOGD("%{public}s:cancel write", __func__);
                 }
             }
-            HDF_LOGD("%{public}s:async post, readStart:%{public}d", __func__, mtpDev->mtpPort->readStarted);
+            HDF_LOGD("%{public}s:async post, readStart:%{public}d", __func__, mtpDev->mtpPort->readStarted.load());
             sem_post(&asyncReq_);
         }
     } else if (setup->request == USB_MTP_REQ_GET_DEVICE_STATUS && setup->index == 0 && setup->value == 0) {
@@ -1134,7 +1134,7 @@ bool UsbfnMtpImpl::WaitRequestCancel(int32_t maxWaitReadyTime)
         time += WAIT_READY_TIME;
         if (time >= maxWaitReadyTime) {
             HDF_LOGW("%{public}s: wait request cancel timeout, readStarted=%{public}d, writeStarted=%{public}d",
-                __func__, mtpPort_->readStarted, mtpPort_->writeStarted);
+                __func__, mtpPort_->readStarted.load(), mtpPort_->writeStarted.load());
             return false;
         }
     }
@@ -1659,7 +1659,7 @@ int32_t UsbfnMtpImpl::UsbMtpPortRxCheckReq(struct UsbMtpPort *mtpPort, struct Us
             mtpDev->asyncXferFile = ASYNC_XFER_FILE_DONE;
         }
         HDF_LOGD("%{public}s: last packet: req(%{public}d/%{public}d)%{public}u/%{public}u, recv %{public}" PRIu64
-            "/%{public}" PRIu64 "/%{public}" PRIu64 ",need zlp:%{public}d", __func__, mtpPort->readStarted,
+            "/%{public}" PRIu64 "/%{public}" PRIu64 ",need zlp:%{public}d", __func__, mtpPort->readStarted.load(),
             mtpPort->readAllocated, req->actual, req->length, mtpDev->asyncRecvFileExpect, mtpDev->asyncRecvFileActual,
             mtpDev->xferFileLength, mtpDev->needZLP);
     }
@@ -1671,7 +1671,7 @@ int32_t UsbfnMtpImpl::UsbMtpPortProcessAsyncRxDone(struct UsbMtpPort *mtpPort)
     HITRACE_METER_NAME(HITRACE_TAG_HDF, MTP_FUNCTION);
     struct UsbMtpDevice *mtpDev = mtpPort->mtpDev;
     HDF_LOGD("%{public}s: recv done, ignore other packet(%{public}d/%{public}d):%{public}" PRIu64 "/%{public}" PRIu64
-        "/%{public}" PRIu64 "", __func__, mtpPort->readStarted, mtpPort->readAllocated, mtpDev->asyncRecvFileExpect,
+        "/%{public}" PRIu64 "", __func__, mtpPort->readStarted.load(), mtpPort->readAllocated, mtpDev->asyncRecvFileExpect,
         mtpDev->asyncRecvFileActual, mtpDev->xferFileLength);
     if (mtpPort->readStarted == 0) {
         sem_post(&asyncReq_);
@@ -1815,7 +1815,7 @@ int32_t UsbfnMtpImpl::UsbMtpPortStartRxAsync(struct UsbMtpPort *mtpPort)
     int32_t ret = HDF_SUCCESS;
     while (!DListIsEmpty(pool)) {
         if (mtpPort->readStarted >= mtpPort->readAllocated) {
-            HDF_LOGW("%{public}s no idle read req(BULK-OUT): %{public}d/%{public}d", __func__, mtpPort->readStarted,
+            HDF_LOGW("%{public}s no idle read req(BULK-OUT): %{public}d/%{public}d", __func__, mtpPort->readStarted.load(),
                 mtpPort->readAllocated);
             ret = HDF_ERR_DEVICE_BUSY;
             break;
@@ -1832,7 +1832,7 @@ int32_t UsbfnMtpImpl::UsbMtpPortStartRxAsync(struct UsbMtpPort *mtpPort)
         if ((mtpDev->xferFileLength != MTP_MAX_FILE_SIZE && mtpDev->asyncRecvFileExpect >= mtpDev->xferFileLength) ||
             mtpDev->asyncXferFile == ASYNC_XFER_FILE_DONE) {
             HDF_LOGD("%{public}s: no need rx req[%{public}d/%{public}d]:%{public}" PRIu64 "/%{public}" PRIu64
-                "/%{public}" PRIu64 ", xfer=%{public}hhu", __func__, mtpPort->readStarted, mtpPort->readAllocated,
+                "/%{public}" PRIu64 ", xfer=%{public}hhu", __func__, mtpPort->readStarted.load(), mtpPort->readAllocated,
                 mtpDev->asyncRecvFileExpect, mtpDev->asyncRecvFileActual, mtpDev->xferFileLength,
                 mtpDev->asyncXferFile);
             return ret;
