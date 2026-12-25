@@ -80,23 +80,25 @@ RetCode HdfDeviceManager::CreateManager()
     CAMERA_LOGD("HdfDeviceManager::CreateManager enter");
     std::lock_guard<std::mutex> lock(mtx_);
 
-    // Create SensorManager for each camera
-    for (const auto& cameraId : cameraIdList_) {
-        auto sensorManager = std::make_shared<HdfSensorManager>(cameraDev_);
-        if (sensorManager == nullptr) {
-            CAMERA_LOGE("Failed to create HdfSensorManager for camera %d", cameraId);
-            return RC_ERROR;
-        }
-        sensorManager->SetCameraId(cameraId);
-        RetCode ret = sensorManager->Init();
-        if (ret != RC_OK) {
-            CAMERA_LOGE("HdfSensorManager::Init failed camera %d", cameraId);
-            return RC_ERROR;
-        }
-        managerList_.push_back(sensorManager);
+    if (cameraIdList_.empty()) {
+        CAMERA_LOGW("No camera configured for HdfSensorManager");
+        return RC_OK;
     }
 
-    CAMERA_LOGD("HdfDeviceManager::CreateManager success");
+    // One sensor manager owns all cameras, matching the ManagerId lookup semantics
+    auto sensorManager = std::make_shared<HdfSensorManager>(cameraDev_, cameraIdList_);
+    if (sensorManager == nullptr) {
+        CAMERA_LOGE("Failed to create HdfSensorManager");
+        return RC_ERROR;
+    }
+    RetCode ret = sensorManager->Init();
+    if (ret != RC_OK) {
+        CAMERA_LOGE("HdfSensorManager::Init failed");
+        return RC_ERROR;
+    }
+    managerList_.push_back(sensorManager);
+
+    CAMERA_LOGD("HdfDeviceManager::CreateManager success, camera count:%zu", cameraIdList_.size());
     return RC_OK;
 }
 
@@ -118,11 +120,30 @@ std::shared_ptr<IManager> HdfDeviceManager::GetManager(ManagerId managerId)
 {
     std::lock_guard<std::mutex> lock(mtx_);
 
-    if (managerId == DM_M_SENSOR && !managerList_.empty()) {
-        return managerList_[0]; // Return first sensor manager
+    for (const auto& manager : managerList_) {
+        if (manager != nullptr && manager->GetManagerId() == managerId) {
+            return manager;
+        }
     }
 
     CAMERA_LOGW("Manager not found for managerId: %d", managerId);
+    return nullptr;
+}
+
+std::shared_ptr<IManager> HdfDeviceManager::GetManager(CameraId cameraId, ManagerId managerId)
+{
+    std::lock_guard<std::mutex> lock(mtx_);
+
+    for (auto& manager : managerList_) {
+        if (manager == nullptr || manager->GetManagerId() != managerId) {
+            continue;
+        }
+        auto sensorManager = std::static_pointer_cast<HdfSensorManager>(manager);
+        if (sensorManager != nullptr && sensorManager->HasCamera(cameraId)) {
+            return manager;
+        }
+    }
+    CAMERA_LOGW("Manager not found for cameraId: %d managerId: %d", cameraId, managerId);
     return nullptr;
 }
 
@@ -130,11 +151,14 @@ std::shared_ptr<ISensor> HdfDeviceManager::GetSensor(CameraId cameraId)
 {
     std::lock_guard<std::mutex> lock(mtx_);
 
-    // Find sensor manager for the specified camera
     for (auto& manager : managerList_) {
         auto sensorManager = std::static_pointer_cast<HdfSensorManager>(manager);
-        if (sensorManager && sensorManager->GetCameraId() == cameraId) {
-            return sensorManager->GetSensor();
+        if (sensorManager == nullptr || !sensorManager->HasCamera(cameraId)) {
+            continue;
+        }
+        auto sensor = sensorManager->GetSensor(cameraId);
+        if (sensor != nullptr) {
+            return sensor;
         }
     }
 
@@ -147,11 +171,19 @@ std::shared_ptr<IController> HdfDeviceManager::GetController(
 {
     std::lock_guard<std::mutex> lock(mtx_);
 
-    // Find corresponding manager and get controller
+    if (managerId != DM_M_SENSOR) {
+        CAMERA_LOGW("Controller not found for camera:%d manager:%d controller:%d",
+                    cameraId, managerId, controllerId);
+        return nullptr;
+    }
     for (auto& manager : managerList_) {
         auto sensorManager = std::static_pointer_cast<HdfSensorManager>(manager);
-        if (sensorManager && sensorManager->GetCameraId() == cameraId) {
-            return sensorManager->GetController(controllerId);
+        if (sensorManager == nullptr || !sensorManager->HasCamera(cameraId)) {
+            continue;
+        }
+        auto controller = sensorManager->GetCameraController(cameraId, controllerId);
+        if (controller != nullptr) {
+            return controller;
         }
     }
 
@@ -273,6 +305,9 @@ void HdfDeviceManager::SetMemoryType(uint8_t &memType)
 
 RetCode HdfDeviceManager::CreateController(CameraId cameraId, std::shared_ptr<IManager> manager, ManagerId managerId)
 {
+    (void)cameraId;
+    (void)manager;
+    (void)managerId;
     // Controller creation is handled by individual managers
     return RC_OK;
 }

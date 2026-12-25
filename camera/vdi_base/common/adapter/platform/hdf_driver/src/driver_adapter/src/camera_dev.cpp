@@ -346,16 +346,24 @@ void CameraDev::LoopBuffers(const std::string &cameraId, int type)
         return;
     }
 
+    constexpr int32_t maxRetryCount = 3;
+    int32_t retryCount = 0;
     while (streamNumber_.load(std::memory_order_acquire) > 0) {
         ret = myBuffers_->CameraStreamDequeue(feature);
-        if (ret != RC_OK) {
-            if (streamNumber_.load(std::memory_order_acquire) == 0) {
-                break;
-            }
-            CAMERA_LOGW("CameraStreamDequeue failed, retrying\n");
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (ret == RC_OK) {
+            retryCount = 0;
             continue;
         }
+        if (streamNumber_.load(std::memory_order_acquire) == 0) {
+            break;
+        }
+        ++retryCount;
+        if (retryCount >= maxRetryCount) {
+            CAMERA_LOGE("CameraStreamDequeue failed %{public}d times, exit LoopBuffers\n", retryCount);
+            break;
+        }
+        CAMERA_LOGW("CameraStreamDequeue failed, retry %{public}d/%{public}d\n", retryCount, maxRetryCount);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     CAMERA_LOGD("LoopBuffers exit\n");
 }
@@ -741,11 +749,10 @@ RetCode CameraDev::EnumDevices(const std::string &cameraId, int type, struct Dev
 
 RetCode CameraDev::SetCallback(BufCallback cb)
 {
-    if (cb == nullptr) {
-        CAMERA_LOGE("error: SetCallback is null");
-        return RC_ERROR;
-    }
     if (myBuffers_ == nullptr) {
+        if (cb == nullptr) {
+            return RC_OK;
+        }
         myBuffers_ = std::make_shared<CameraBuffer>(memoryType_);
         if (myBuffers_ == nullptr) {
             CAMERA_LOGE("error: myBuffers_ make_shared is nullptr\n");

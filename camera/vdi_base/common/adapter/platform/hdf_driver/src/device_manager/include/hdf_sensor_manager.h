@@ -16,8 +16,10 @@
 #ifndef HOS_CAMERA_HDF_SENSOR_MANAGER_H
 #define HOS_CAMERA_HDF_SENSOR_MANAGER_H
 
+#include <map>
 #include <memory>
 #include <mutex>
+#include <vector>
 #include "imanager.h"
 #include "isensor.h"
 #include "icontroller.h"
@@ -32,29 +34,28 @@ class HdfSensorController;
 
 class HdfSensorManager : public IManager {
 public:
-    explicit HdfSensorManager(std::shared_ptr<CameraDev> cameraDev);
+    HdfSensorManager(std::shared_ptr<CameraDev> cameraDev, const std::vector<CameraId>& cameraIds);
     virtual ~HdfSensorManager();
 
     RetCode Init();
-    std::shared_ptr<ISensor> GetSensor() const;
+    std::shared_ptr<ISensor> GetSensor(CameraId cameraId) const;
+    std::shared_ptr<IController> GetCameraController(CameraId cameraId, ControllerId controllerId) const;
+    bool HasCamera(CameraId cameraId) const;
     std::shared_ptr<IController> GetController(ControllerId controllerId) override;
     ManagerId GetManagerId() { return DM_M_SENSOR; }
 
     // IManager pure virtual implementation
     void Configure(std::shared_ptr<CameraMetadata> meta) override;
 
-    void SetCameraId(CameraId cameraId) { cameraId_ = cameraId; }
-    CameraId GetCameraId() const { return cameraId_; }
-
 private:
-    RetCode CreateSensor();
-    RetCode CreateController();
+    RetCode CreateSensor(CameraId cameraId);
+    RetCode CreateSensorController(CameraId cameraId);
 
     std::shared_ptr<CameraDev> cameraDev_;
-    std::shared_ptr<HdfSensor> sensor_;
-    std::shared_ptr<HdfSensorController> controller_;
-    CameraId cameraId_;
-    std::mutex mtx_;
+    std::vector<CameraId> cameraIds_;
+    std::map<CameraId, std::shared_ptr<HdfSensor>> sensors_;
+    std::map<CameraId, std::shared_ptr<HdfSensorController>> controllers_;
+    mutable std::mutex mtx_;
 };
 
 class HdfSensor : public ISensor {
@@ -65,10 +66,8 @@ public:
     // ISensor pure virtual: void Init(CameraMetadata&) - no-op for virtual camera
     void Init(CameraMetadata& camera_meta_data) override { (void)camera_meta_data; }
 
-    // HDF-specific init/power methods (not overrides of ISensor)
+    // HDF-specific init method
     RetCode Init();
-    RetCode PowerUp();
-    RetCode PowerDown();
 
 private:
     std::shared_ptr<CameraDev> cameraDev_;
@@ -78,7 +77,7 @@ private:
 class HdfSensorController : public IController {
 public:
     explicit HdfSensorController(std::shared_ptr<CameraDev> cameraDev, CameraId cameraId);
-    virtual ~HdfSensorController() = default;
+    virtual ~HdfSensorController();
 
     RetCode Init() override;
     RetCode Configure(std::shared_ptr<CameraMetadata> meta) override;
@@ -93,10 +92,6 @@ public:
         (void)meta;
         return RC_OK;
     }
-
-    // HDF-specific power methods (not overrides of IController)
-    RetCode PowerUp();
-    RetCode PowerDown();
 
     RetCode Start(int buffCont, DeviceFormat& format);
     RetCode Stop();
@@ -115,6 +110,7 @@ private:
     bool streamOn_ = false;
     int buffCont_ = 0;
     int pendingEnqueue_ = 0;
+    std::mutex callbackMutex_;
     NodeBufferCb nodeBufferCb_ = nullptr;
 };
 

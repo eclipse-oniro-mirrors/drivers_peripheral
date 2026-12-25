@@ -55,6 +55,7 @@ public:
     void Configure(std::shared_ptr<CameraMetadata> meta) override;
 
     // Additional HDF-specific methods
+    std::shared_ptr<IManager> GetManager(CameraId cameraId, ManagerId managerId);
     void SetMetaDataCallBack(const MetaDataCb cb, CameraId cameraId = CAMERA_MAX);
     void SetAbilityMetaDataTag(std::vector<int32_t> abilityMetaDataTag);
     void SetMemoryType(uint8_t &memType);

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -31,7 +31,7 @@ const MetadataTag HDF_MAP_CAMERA_ID[] = {
 };
 
 HdfSourceNode::HdfSourceNode(const std::string& name, const std::string& type, const std::string& cameraId)
-    : SourceNode(name, type, cameraId), NodeBase(name, type, cameraId)
+    : NodeBase(name, type, cameraId), SourceNode(name, type, cameraId)
 {
     CAMERA_LOGI("%s enter, type(%s)", name_.c_str(), type_.c_str());
     constexpr int itemCapacitySize = 30;
@@ -41,7 +41,7 @@ HdfSourceNode::HdfSourceNode(const std::string& name, const std::string& type, c
         CAMERA_LOGE("get device manager failed.");
         return;
     }
-  if (GetDeviceController() == RC_ERROR) {
+    if (GetDeviceController() == RC_ERROR) {
         CAMERA_LOGE("GetDeviceController failed.");
         return;
     }
@@ -51,15 +51,31 @@ HdfSourceNode::HdfSourceNode(const std::string& name, const std::string& type, c
 HdfSourceNode::~HdfSourceNode()
 {
     CAMERA_LOGV("%s, hdf source node dtor.", __FUNCTION__);
+    DeactivateMetadataCallback();
+    if (sensorController_ != nullptr) {
+        sensorController_->SetNodeCallBack(nullptr);
+    }
 }
 
 RetCode HdfSourceNode::GetDeviceController()
 {
-    CameraId cameraId = CAMERA_FIRST;
-    for (auto metaTag : HDF_MAP_CAMERA_ID) {
+    if (deviceManager_ == nullptr) {
+        CAMERA_LOGE("deviceManager_ is null");
+        return RC_ERROR;
+    }
+    CameraId cameraId = CAMERA_MAX;
+    bool found = false;
+    for (const auto &metaTag : HDF_MAP_CAMERA_ID) {
         if (metaTag.cameraIdStr == cameraId_) {
             cameraId = metaTag.cameraIdNum;
+            found = true;
+            break;
         }
+    }
+    if (!found) {
+        CAMERA_LOGE("unsupported cameraId: %{public}s", cameraId_.c_str());
+        sensorController_ = nullptr;
+        return RC_ERROR;
     }
     sensorController_ = std::static_pointer_cast<HdfSensorController>(
         deviceManager_->GetController(cameraId, DM_M_SENSOR, DM_C_SENSOR));
@@ -134,11 +150,55 @@ RetCode HdfSourceNode::Stop(const int32_t streamId)
     return SourceNode::Stop(streamId);
 }
 
+void HdfSourceNode::DeactivateMetadataCallback()
+{
+    std::shared_ptr<MetadataCallbackState> state = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(metadataCallbackMutex_);
+        state = metadataCallbackState_;
+        metadataCallbackState_ = nullptr;
+    }
+    if (state != nullptr) {
+        std::lock_guard<std::mutex> stateLock(state->mutex);
+        state->active = false;
+    }
+}
+
 RetCode HdfSourceNode::SetCallback()
 {
+    DeactivateMetadataCallback();
+
+    auto state = std::make_shared<MetadataCallbackState>();
+    {
+        std::lock_guard<std::mutex> lock(metadataCallbackMutex_);
+        metadataCallbackState_ = state;
+    }
+    std::weak_ptr<NodeBase> weakSelf = weak_from_this();
+    std::weak_ptr<HdfSensorController> weakController = sensorController_;
     MetadataController& metaDataController = MetadataController::GetInstance();
-    metaDataController.AddNodeCallback([this](const std::shared_ptr<CameraMetadata>& metadata) {
-        OnMetadataChanged(metadata);
+    metaDataController.AddNodeCallback([weakSelf, weakController, state](
+        const std::shared_ptr<CameraMetadata>& metadata) {
+        auto self = weakSelf.lock();
+        if (self == nullptr) {
+            return;
+        }
+        std::lock_guard<std::mutex> lock(state->mutex);
+        if (!state->active) {
+            return;
+        }
+        if (metadata == nullptr) {
+            CAMERA_LOGE("meta is nullptr");
+            return;
+        }
+        auto controller = weakController.lock();
+        if (controller == nullptr) {
+            CAMERA_LOGE("HdfSourceNode sensorController_ is null");
+            return;
+        }
+        constexpr int32_t deviceStreamId = 0;
+        if (HdfSourceNode::GetStreamId(metadata) == deviceStreamId) {
+            controller->Configure(metadata);
+        }
     });
     return RC_OK;
 }
@@ -159,29 +219,13 @@ int32_t HdfSourceNode::GetStreamId(const CaptureMeta& meta)
     return streamId;
 }
 
-void HdfSourceNode::OnMetadataChanged(const std::shared_ptr<CameraMetadata>& metadata)
-{
-    if (metadata == nullptr) {
-        CAMERA_LOGE("meta is nullptr");
-        return;
-    }
-    constexpr int32_t deviceStreamId = 0;
-    if (sensorController_ != nullptr) {
-        if (GetStreamId(metadata) == deviceStreamId) {
-            sensorController_->Configure(metadata);
-        }
-    } else {
-        CAMERA_LOGE("HdfSourceNode sensorController_ is null");
-    }
-}
-
 void HdfSourceNode::SetBufferCallback()
 {
     if (sensorController_ == nullptr) {
         CAMERA_LOGE("sensorController_ is null");
         return;
     }
-    sensorController_->SetNodeCallBack([&](std::shared_ptr<FrameSpec> frameSpec) {
+    sensorController_->SetNodeCallBack([this](std::shared_ptr<FrameSpec> frameSpec) {
         OnPackBuffer(frameSpec);
     });
 }
