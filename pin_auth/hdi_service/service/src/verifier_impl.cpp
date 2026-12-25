@@ -60,12 +60,10 @@ int32_t VerifierImpl::GetExecutorInfo(HdiExecutorInfo &executorInfo)
     return HDF_SUCCESS;
 }
 
-int32_t VerifierImpl::OnRegisterFinish(const std::vector<uint64_t> &templateIdList,
-    const std::vector<uint8_t> &frameworkPublicKey, const std::vector<uint8_t> &extraInfo)
+int32_t VerifierImpl::OnRegisterFinish([[maybe_unused]] const std::vector<uint64_t> &templateIdList,
+    const std::vector<uint8_t> &frameworkPublicKey, [[maybe_unused]] const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGI("start");
-    static_cast<void>(templateIdList);
-    static_cast<void>(extraInfo);
     if (pinHdi_ == nullptr) {
         IAM_LOGE("pinHdi_ is nullptr");
         return HDF_FAILURE;
@@ -195,10 +193,9 @@ int32_t VerifierImpl::Authenticate(uint64_t scheduleId, const std::vector<uint64
     return HDF_SUCCESS;
 }
 
-int32_t VerifierImpl::NotifyCollectorReady(uint64_t scheduleId)
+int32_t VerifierImpl::NotifyCollectorReady([[maybe_unused]] uint64_t scheduleId)
 {
     IAM_LOGI("start %{public}x", (uint16_t)scheduleId);
-    static_cast<void>(scheduleId);
     return HDF_SUCCESS;
 }
 
