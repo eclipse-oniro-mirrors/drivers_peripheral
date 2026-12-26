@@ -1671,8 +1671,8 @@ int32_t UsbfnMtpImpl::UsbMtpPortProcessAsyncRxDone(struct UsbMtpPort *mtpPort)
     HITRACE_METER_NAME(HITRACE_TAG_HDF, MTP_FUNCTION);
     struct UsbMtpDevice *mtpDev = mtpPort->mtpDev;
     HDF_LOGD("%{public}s: recv done, ignore other packet(%{public}d/%{public}d):%{public}" PRIu64 "/%{public}" PRIu64
-        "/%{public}" PRIu64 "", __func__, mtpPort->readStarted.load(), mtpPort->readAllocated, mtpDev->asyncRecvFileExpect,
-        mtpDev->asyncRecvFileActual, mtpDev->xferFileLength);
+        "/%{public}" PRIu64 "", __func__, mtpPort->readStarted.load(), mtpPort->readAllocated,
+        mtpDev->asyncRecvFileExpect, mtpDev->asyncRecvFileActual, mtpDev->xferFileLength);
     if (mtpPort->readStarted == 0) {
         sem_post(&asyncReq_);
     } else if (mtpDev->xferFileLength == MTP_MAX_FILE_SIZE) {
@@ -1815,8 +1815,8 @@ int32_t UsbfnMtpImpl::UsbMtpPortStartRxAsync(struct UsbMtpPort *mtpPort)
     int32_t ret = HDF_SUCCESS;
     while (!DListIsEmpty(pool)) {
         if (mtpPort->readStarted >= mtpPort->readAllocated) {
-            HDF_LOGW("%{public}s no idle read req(BULK-OUT): %{public}d/%{public}d", __func__, mtpPort->readStarted.load(),
-                mtpPort->readAllocated);
+            HDF_LOGW("%{public}s no idle read req(BULK-OUT): %{public}d/%{public}d", __func__,
+                mtpPort->readStarted.load(), mtpPort->readAllocated);
             ret = HDF_ERR_DEVICE_BUSY;
             break;
         }
@@ -1832,9 +1832,9 @@ int32_t UsbfnMtpImpl::UsbMtpPortStartRxAsync(struct UsbMtpPort *mtpPort)
         if ((mtpDev->xferFileLength != MTP_MAX_FILE_SIZE && mtpDev->asyncRecvFileExpect >= mtpDev->xferFileLength) ||
             mtpDev->asyncXferFile == ASYNC_XFER_FILE_DONE) {
             HDF_LOGD("%{public}s: no need rx req[%{public}d/%{public}d]:%{public}" PRIu64 "/%{public}" PRIu64
-                "/%{public}" PRIu64 ", xfer=%{public}hhu", __func__, mtpPort->readStarted.load(), mtpPort->readAllocated,
-                mtpDev->asyncRecvFileExpect, mtpDev->asyncRecvFileActual, mtpDev->xferFileLength,
-                mtpDev->asyncXferFile);
+                "/%{public}" PRIu64 ", xfer=%{public}hhu", __func__, mtpPort->readStarted.load(),
+                mtpPort->readAllocated, mtpDev->asyncRecvFileExpect, mtpDev->asyncRecvFileActual,
+                 mtpDev->xferFileLength, mtpDev->asyncXferFile);
             return ret;
         }
         ret = UsbMtpPortStartSubmitRxReq(mtpPort, false);
