@@ -104,13 +104,13 @@ struct UsbMtpPort {
     struct DListHead readPool;  /* ready/idle read(bulk-out) req */
     struct DListHead readQueue; /* working async read(bulk-out) req */
     struct UsbFnRequest *standbyReq;
-    int32_t readStarted;
-    std::atomic<int32_t> readAllocated;
+    std::atomic<int32_t> readStarted;
+    int32_t readAllocated;
     struct DataFifo readFifo;
     struct DListHead writePool;  /* ready/idle write(bulk-in) req */
     struct DListHead writeQueue; /* working async write(bulk-in) req */
-    int32_t writeStarted;
-    std::atomic<int32_t> writeAllocated;
+    std::atomic<int32_t> writeStarted;
+    int32_t writeAllocated;
     struct DataFifo writeFifo;
     bool writeBusy;
     bool suspended;
