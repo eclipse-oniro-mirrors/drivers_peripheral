@@ -89,6 +89,9 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioCategory001, TestSize.Level0)
     EXPECT_EQ(AUDIO_TTS, (AudioCategory)(11));
     EXPECT_EQ(AUDIO_D2D, (AudioCategory)(12));
     EXPECT_EQ(AUDIO_ULTRA_LOW_LAT, (AudioCategory)(13));
+    EXPECT_EQ(AUDIO_IMMERSIVE_CALL, (AudioCategory)(14));
+    EXPECT_EQ(AUDIO_CAST, (AudioCategory)(15));
+    EXPECT_EQ(AUDIO_CAST_VOIP, (AudioCategory)(16));
 }
 
 HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioFormat001, TestSize.Level0)
@@ -294,6 +297,7 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioInputType001, TestSize.Level0)
     EXPECT_EQ(AUDIO_INPUT_INTERPHONE_TYPE, (AudioInputType)(1 << 16));
     EXPECT_EQ(AUDIO_INPUT_ONBOARD_MIC_TYPE, (AudioInputType)(1 << 17));
     EXPECT_EQ(AUDIO_INPUT_VOICE_MESSAGE_TYPE, (AudioInputType)(1 << 18));
+    EXPECT_EQ(AUDIO_INPUT_IMMERSIVE_CALL_TYPE, (AudioInputType)(1 << 19));
 }
 
 HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioCallbackType001, TestSize.Level0)
