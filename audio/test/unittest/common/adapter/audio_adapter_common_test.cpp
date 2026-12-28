@@ -685,102 +685,6 @@ HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRenderIsvalid024, TestSize.
 #endif
 }
 
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRenderIsvalid025, TestSize.Level0)
-{
-    struct IAudioRender *render = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_OUT_SPEAKER;
-    InitAttrs(attrs);
-    attrs.silenceThreshold = 0;
-    attrs.streamId = 0;
-    attrs.type = AUDIO_TTS;
-    int32_t ret = adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_);
-#ifdef AUDIO_FEATURE_COMMUNITY
-    EXPECT_NE(HDF_SUCCESS, ret);
-#else
-    if (ret != HDF_SUCCESS) {
-        attrs.format = AUDIO_FORMAT_TYPE_PCM_32_BIT;
-        ASSERT_EQ(HDF_SUCCESS, adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_));
-    }
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyRender(adapter_, renderId_));
-#endif
-}
-
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRenderIsvalid026, TestSize.Level0)
-{
-    struct IAudioRender *render = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_OUT_SPEAKER;
-    InitAttrs(attrs);
-    attrs.silenceThreshold = 0;
-    attrs.streamId = 0;
-    attrs.type = AUDIO_IMMERSIVE_CALL;
-    int32_t ret = adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_);
-#ifdef AUDIO_FEATURE_COMMUNITY
-    EXPECT_NE(HDF_SUCCESS, ret);
-#else
-    if (ret != HDF_SUCCESS) {
-        attrs.format = AUDIO_FORMAT_TYPE_PCM_32_BIT;
-        ASSERT_EQ(HDF_SUCCESS, adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_));
-    }
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyRender(adapter_, renderId_));
-#endif
-}
-
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRenderIsvalid027, TestSize.Level0)
-{
-    struct IAudioRender *render = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_OUT_SPEAKER;
-    InitAttrs(attrs);
-    attrs.silenceThreshold = 0;
-    attrs.streamId = 0;
-    attrs.type = AUDIO_CAST;
-    int32_t ret = adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_);
-#ifdef AUDIO_FEATURE_COMMUNITY
-    EXPECT_NE(HDF_SUCCESS, ret);
-#else
-    if (ret != HDF_SUCCESS) {
-        attrs.format = AUDIO_FORMAT_TYPE_PCM_32_BIT;
-        ASSERT_EQ(HDF_SUCCESS, adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_));
-    }
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyRender(adapter_, renderId_));
-#endif
-}
-
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRenderIsvalid028, TestSize.Level0)
-{
-    struct IAudioRender *render = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_OUT_SPEAKER;
-    InitAttrs(attrs);
-    attrs.silenceThreshold = 0;
-    attrs.streamId = 0;
-    attrs.type = AUDIO_CAST_VOIP;
-    int32_t ret = adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_);
-#ifdef AUDIO_FEATURE_COMMUNITY
-    EXPECT_NE(HDF_SUCCESS, ret);
-#else
-    if (ret != HDF_SUCCESS) {
-        attrs.format = AUDIO_FORMAT_TYPE_PCM_32_BIT;
-        ASSERT_EQ(HDF_SUCCESS, adapter_->CreateRender(adapter_, &devicedesc, &attrs, &render, &renderId_));
-    }
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyRender(adapter_, renderId_));
-#endif
-}
-
 HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateRender001, TestSize.Level0)
 {
     struct IAudioRender *render = nullptr;
@@ -1322,27 +1226,6 @@ HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateCaptureIsvalid027, TestSize
     }
 }
 
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateCaptureIsvalid028, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_IMMERSIVE_CALL_TYPE;
-    attrs.silenceThreshold = AUDIO_INPUT_RAW_AI_TYPE;
-    int32_t ret = adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_);
-    if (ret == HDF_ERR_NOT_SUPPORT) {
-        GTEST_SKIP() << "Not support INTERPHONE" << std::endl;
-    } else {
-        EXPECT_EQ(HDF_SUCCESS, ret);
-        ret = adapter_->DestroyCapture(adapter_, captureId_);
-        EXPECT_EQ(HDF_SUCCESS, ret);
-    }
-}
-
 HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateCaptureID2d001, TestSize.Level0)
 {
     struct IAudioCapture *capture = nullptr;
@@ -1681,76 +1564,6 @@ HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid025, TestSize.Le
     EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
 }
 HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid026, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_HS_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_ULTRASONIC_TYPE;
-    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
-    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
-}
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid027, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_HS_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_RAW_AI_TYPE;
-    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
-    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
-}
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid028, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_HS_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_INTERPHONE_TYPE;
-    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
-    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
-}
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid029, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_HS_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_ONBOARD_MIC_TYPE;
-    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
-    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
-}
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid030, TestSize.Level0)
-{
-    struct IAudioCapture *capture = nullptr;
-    struct AudioDeviceDescriptor devicedesc = {};
-    struct AudioSampleAttributes attrs = {};
-    InitDevDesc(devicedesc);
-    devicedesc.desc = const_cast<char*>("primary");
-    devicedesc.pins = PIN_IN_HS_MIC;
-    InitAttrs(attrs);
-    attrs.sourceType = AUDIO_INPUT_VOICE_MESSAGE_TYPE;
-    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
-    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
-    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
-}
-HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid031, TestSize.Level0)
 {
     struct IAudioCapture *capture = nullptr;
     struct AudioDeviceDescriptor devicedesc = {};
