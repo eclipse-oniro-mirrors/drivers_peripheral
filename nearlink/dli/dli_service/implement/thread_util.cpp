@@ -46,6 +46,7 @@ struct ThreadUtil::impl {
     std::shared_ptr<TaskQueue> CreateTaskQueue();
 
     std::shared_ptr<TaskQueue> taskQueue;
+    ffrt::mutex mutex_{};
 };
 
 ThreadUtil::impl::impl()
@@ -74,6 +75,7 @@ int ThreadUtil::impl::TaskQueue::GetQueueId(void)
 
 void ThreadUtil::PostTask(const ThreadUtilFunc &func)
 {
+    std::lock_guard<ffrt::mutex> lock(pimpl->mutex_);
     std::shared_ptr<impl::TaskQueue> taskQueue = pimpl->taskQueue;
     if (taskQueue != nullptr) {
         taskQueue->PostTask(func);
