@@ -18,7 +18,8 @@
     "features": [
       "drivers_peripheral_battery_feature_config_policy",
       "drivers_peripheral_battery_feature_c_utils",
-      "drivers_peripheral_battery_feature_hicollie"
+      "drivers_peripheral_battery_feature_hicollie",
+      "drivers_peripheral_battery_hdf_backend"
     ],
     "deps": {
       "components": [

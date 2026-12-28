@@ -55,6 +55,7 @@ void HdiInterfaceTest::TearDown(void)
 {
 }
 
+#ifndef BATTERY_USE_HDF_BACKEND
 static std::string CreateFile(std::string path, std::string content)
 {
     std::ofstream stream(path.c_str());
@@ -66,8 +67,57 @@ static std::string CreateFile(std::string path, std::string content)
     stream.close();
     return path;
 }
+#endif
 
 namespace {
+#ifdef BATTERY_USE_HDF_BACKEND
+HWTEST_F (HdiInterfaceTest, DecodeWiredChargeType, TestSize.Level0)
+{
+    BatterySnapshot snapshot {};
+    snapshot.validMask = BATTERY_PLUG;
+    ChargeType type = CHARGE_TYPE_NONE;
+    for (auto plug : {HDF_BATTERY_PLUG_USB, HDF_BATTERY_PLUG_AC}) {
+        snapshot.plugged = plug;
+        EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_SUCCESS);
+        EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+    }
+    snapshot.plugged = HDF_BATTERY_PLUG_NONE;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_SUCCESS);
+    EXPECT_EQ(type, CHARGE_TYPE_NONE);
+}
+
+HWTEST_F (HdiInterfaceTest, RejectUnavailableChargeType, TestSize.Level0)
+{
+    BatterySnapshot snapshot {};
+    ChargeType type = CHARGE_TYPE_WIRED_NORMAL;
+    snapshot.devices[BATTERY_CHARGER].state = BATTERY_DEVICE_STALE;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_ERR_TIMEOUT);
+    EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+    snapshot.validMask = BATTERY_PLUG;
+    snapshot.plugged = HDF_BATTERY_PLUG_WIRELESS;
+    EXPECT_EQ(Hdf::HdfBatteryBackend::DecodeChargeType(snapshot, type), HDF_ERR_NOT_SUPPORT);
+    EXPECT_EQ(type, CHARGE_TYPE_WIRED_NORMAL);
+}
+
+HWTEST_F (HdiInterfaceTest, QueryUnsupportedBatteryScenes, TestSize.Level0)
+{
+    ASSERT_NE(g_batteryInterface, nullptr);
+    bool supported = false;
+    EXPECT_EQ(g_batteryInterface->IsBatteryConfigSupported("wireless", supported), HDF_ERR_NOT_SUPPORT);
+    EXPECT_EQ(g_batteryInterface->IsBatteryConfigSupported("unknown", supported), HDF_ERR_NOT_SUPPORT);
+}
+
+// Keep target-side tests non-destructive. Valid requests reach a real charger
+// on HDF products and are exercised with the simulated backend on the host.
+HWTEST_F (HdiInterfaceTest, RejectInvalidChargingLimits, TestSize.Level0)
+{
+    ASSERT_NE(g_batteryInterface, nullptr);
+    EXPECT_EQ(g_batteryInterface->SetChargingLimit({}), HDF_ERR_INVALID_PARAM);
+    EXPECT_EQ(g_batteryInterface->SetChargingLimit({{TYPE_CURRENT, "buck", -1}}), HDF_ERR_INVALID_PARAM);
+    EXPECT_EQ(g_batteryInterface->SetChargingLimit({{TYPE_VOLTAGE, "sc", 4501}}), HDF_ERR_INVALID_PARAM);
+    EXPECT_EQ(g_batteryInterface->SetChargingLimit({{TYPE_CURRENT, "unsupported", 300}}), HDF_ERR_NOT_SUPPORT);
+}
+#else
 /**
  * @tc.name: HdiInterfaceTest001
  * @tc.desc: Test limit charging current
@@ -143,6 +193,7 @@ HWTEST_F (HdiInterfaceTest, HdiInterfaceTest002, TestSize.Level0)
     EXPECT_EQ(true, voltageLimitStr == writeVoltageInfo);
     BATTERY_HILOGI(LABEL_TEST, "HdiInterfaceTest002 function end!");
 }
+#endif
 
 /**
  * @tc.name: HdiInterfaceTest003
@@ -159,6 +210,7 @@ HWTEST_F (HdiInterfaceTest, HdiInterfaceTest003, TestSize.Level0)
     BATTERY_HILOGI(LABEL_TEST, "HdiInterfaceTest003 function end!");
 }
 
+#ifndef BATTERY_USE_HDF_BACKEND
 /**
  * @tc.name: HdiInterfaceTest004
  * @tc.desc: Test BatteryInterface nullptr
@@ -230,4 +282,5 @@ HWTEST_F (HdiInterfaceTest, HdiInterfaceTest005, TestSize.Level0)
     }
     BATTERY_HILOGI(LABEL_TEST, "HdiInterfaceTest005 function end!");
 }
+#endif
 }

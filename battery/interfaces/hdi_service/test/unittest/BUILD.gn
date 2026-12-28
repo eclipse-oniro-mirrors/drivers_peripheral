@@ -73,6 +73,9 @@ ohos_unittest("test_hdisrv") {
 ohos_unittest("hdi_unittest_battery") {
   module_out_path = module_output_path
   sources = [ "src/hdi_interface_test.cpp" ]
+  if (drivers_peripheral_battery_hdf_backend) {
+    sources += [ "src/hdf_battery_data_adapter_test.cpp" ]
+  }
 
   configs = [ ":module_private_config" ]
 
