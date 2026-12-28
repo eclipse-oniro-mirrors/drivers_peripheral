@@ -1492,4 +1492,118 @@ HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureRegCallbackException001, TestSize.Le
     int32_t ret = capture_->RegCallback(nullptr, audioCallback);
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, ret);
 }
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureStopRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(capture_->Start, nullptr);
+    ASSERT_NE(capture_->Stop, nullptr);
+
+    int32_t ret = capture_->Start(capture_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
+    
+    ret = capture_->Stop(capture_);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT);
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureStartStopRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(capture_->Start, nullptr);
+    ASSERT_NE(capture_->Stop, nullptr);
+
+    for (int32_t i = 0; i < 10; i++) {
+        int32_t ret = capture_->Start(capture_);
+        if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+        }
+        EXPECT_EQ(HDF_SUCCESS, ret);
+        EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
+    }
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCapturePauseResumeRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(capture_->Start, nullptr);
+    ASSERT_NE(capture_->Pause, nullptr);
+    ASSERT_NE(capture_->Resume, nullptr);
+
+    int32_t ret = capture_->Start(capture_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    for (int32_t i = 0; i < 10; i++) {
+        ret = capture_->Pause(capture_);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+        ret = capture_->Resume(capture_);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    }
+    EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureMultiFrame001, TestSize.Level1)
+{
+    uint32_t frameLen = (uint64_t)GetCaptureBufferSize();
+    uint64_t requestBytes = frameLen;
+
+    int32_t ret = capture_->Start(capture_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    int8_t *frame = (int8_t *)calloc(1, frameLen);
+    EXPECT_NE(nullptr, frame);
+    for (int32_t i = 0; i < 10; i++) {
+    uint32_t len = frameLen;
+    requestBytes = frameLen;
+    ret = capture_->CaptureFrame(capture_, frame, &len, &requestBytes);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    }
+    EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
+    free(frame)
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureFrameNull001, TestSize.Level1)
+{
+    uint32_t frameLen = (uint64_t)GetCaptureBufferSize();
+    uint64_t requestBytes = frameLen;
+
+    int32_t ret = capture_->Start(capture_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    EXPECT_NE(HDF_SUCCESS, capture_->CaptureFrame(capture_, frame, &len, &requestBytes));
+    EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureSetGetMuteRoundTrip001, TestSize.Level1)
+{
+    int32_t ret = capture_->SetMute(capture_, true);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "SetMute not support" << std::endl;
+    }
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_INVALID_PARAM);
+
+    bool mute = false;
+    ret = capture_->GetMute(capture_, &mute);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    if (ret == HDF_SUCCESS) {
+        EXPECT_TRUE(mute);
+    }
+    int32_t ret = capture_->SetMute(capture_, false);
+}
+
+HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureSetGetVolumeRoundTrip001, TestSize.Level1)
+{
+    int32_t ret = capture_->SetVolume(capture_, HALF_OF_MAX_VOLUME);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+
+    float volume = 0;
+    ret = capture_->SetVolume(capture_, &volume);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    if (ret == HDF_SUCCESS) {
+        EXPECT_GE(volume, 0);
+        EXPECT_LE(volume, 1);
+    }
+}
 } // end of name space
