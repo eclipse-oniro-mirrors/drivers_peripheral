@@ -1554,10 +1554,10 @@ HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureMultiFrame001, TestSize.Level1)
     int8_t *frame = (int8_t *)calloc(1, frameLen);
     EXPECT_NE(nullptr, frame);
     for (int32_t i = 0; i < 10; i++) {
-    uint32_t len = frameLen;
-    requestBytes = frameLen;
-    ret = capture_->CaptureFrame(capture_, frame, &len, &requestBytes);
-    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+        uint32_t len = frameLen;
+        requestBytes = frameLen;
+        ret = capture_->CaptureFrame(capture_, frame, &len, &requestBytes);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
     }
     EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
     free(frame)
@@ -1590,7 +1590,7 @@ HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureSetGetMuteRoundTrip001, TestSize.Lev
     if (ret == HDF_SUCCESS) {
         EXPECT_TRUE(mute);
     }
-    int32_t ret = capture_->SetMute(capture_, false);
+    capture_->SetMute(capture_, false);
 }
 
 HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureSetGetVolumeRoundTrip001, TestSize.Level1)

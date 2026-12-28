@@ -947,6 +947,12 @@ HWTEST_F(AudioUtRenderTest, RenderGetGainNull001, TestSize.Level1)
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetGain(nullptr, &gain));
 }
 
+HWTEST_F(AudioUtRenderTest, RenderGetGainNull002, TestSize.Level1)
+{
+    float gain;
+    EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetGain(render_, nullptr));
+}
+
 HWTEST_F(AudioUtRenderTest, RenderGetGainIsValid001, TestSize.Level0)
 {
     float gain;
@@ -1004,6 +1010,12 @@ HWTEST_F(AudioUtRenderTest, RenderGetMuteNull001, TestSize.Level1)
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetMute(nullptr, &isMute));
 }
 
+HWTEST_F(AudioUtRenderTest, RenderGetMuteNull002, TestSize.Level1)
+{
+    bool isMute = false;
+    EXPECT_EQ(HDF_ERR_INVALID_PARAM, render_->GetMute(render_, nullptr));
+}
+
 HWTEST_F(AudioUtRenderTest, RenderGetMuteIsValid001, TestSize.Level0)
 {
     bool isMute = false;
@@ -1032,6 +1044,12 @@ HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull001, TestSize.Level1)
 {
     float val = 0.0;
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetVolume(nullptr, &val));
+}
+
+HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull002, TestSize.Level1)
+{
+    float val = 0.0;
+    EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetVolume(render_, nullptr));
 }
 
 HWTEST_F(AudioUtRenderTest, RenderGetVolumeIsValid001, TestSize.Level1)
@@ -1801,5 +1819,91 @@ HWTEST_F(AudioUtRenderTest, RenderSetBufferSizeNull001, TestSize.Level1)
     uint32_t size = AUDIO_RENDER_BUF_TEST;
     int32_t ret = render_->SetBufferSize(nullptr, size);
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, ret);
+}
+
+HWTEST_F(AudioUtCaptureTest, RenderStopRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(render_->Start, nullptr);
+    ASSERT_NE(render_->Stop, nullptr);
+
+    int32_t ret = render_->Start(render_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
+    
+    ret = render_->Stop(render_);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT);
+}
+
+HWTEST_F(AudioUtCaptureTest, RenderStartStopRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(render_->Start, nullptr);
+    ASSERT_NE(render_->Stop, nullptr);
+
+    for (int32_t i = 0; i < 10; i++) {
+        int32_t ret = render_->Start(render_);
+        if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+        }
+        EXPECT_EQ(HDF_SUCCESS, ret);
+        EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
+    }
+}
+
+HWTEST_F(AudioUtCaptureTest, RenderPauseResumeRepeat001, TestSize.Level1)
+{
+    ASSERT_NE(render_->Start, nullptr);
+    ASSERT_NE(render_->Pause, nullptr);
+    ASSERT_NE(render_->Resume, nullptr);
+
+    int32_t ret = render_->Start(render_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    for (int32_t i = 0; i < 10; i++) {
+        ret = render_->Pause(render_);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+        ret = render_->Resume(render_);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    }
+    EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
+}
+
+HWTEST_F(AudioUtCaptureTest, RenderMultiFrame001, TestSize.Level1)
+{
+    uint32_t frameLen = (uint64_t)GetCaptureBufferSize();
+    uint64_t requestBytes = frameLen;
+
+    int32_t ret = render_->Start(render_);
+    if (ret != HDF_SUCCESS) {
+        GTEST_SKIP() << "Start not support" << std::endl;
+    }
+    int8_t *frame = (int8_t *)calloc(1, frameLen);
+    EXPECT_NE(nullptr, frame);
+    for (int32_t i = 0; i < 10; i++) {
+        requestBytes = frameLen;
+        ret = render_->CaptureFrame(render_, frame, frameLen, &requestBytes);
+        EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    }
+    EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
+    free(frame)
+}
+
+HWTEST_F(AudioUtCaptureTest, RenderSetGetMuteRoundTrip001, TestSize.Level1)
+{
+    int32_t ret = render_->SetMute(render_, true);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "SetMute not support" << std::endl;
+    }
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_INVALID_PARAM);
+
+    bool mute = false;
+    ret = render_->GetMute(render_, &mute);
+    EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
+    if (ret == HDF_SUCCESS) {
+        EXPECT_TRUE(mute);
+    }
+    render_->SetMute(render_, false);
 }
 } // end of namespace
