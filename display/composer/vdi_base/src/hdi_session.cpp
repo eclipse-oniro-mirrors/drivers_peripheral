@@ -38,17 +38,20 @@ HdiSession &HdiSession::GetInstance()
 void HdiSession::Init()
 {
     DISPLAY_LOGD();
-    mHdiDevices = HdiDeviceInterface::DiscoveryDevice();
-    DISPLAY_LOGD("devices size %{public}zd", mHdiDevices.size());
-    mHdiDisplays.clear();
-    for (auto device : mHdiDevices) {
-        auto displays = device->DiscoveryDisplay();
-        /* Register the connectors instead of display device.
-         * There are several connectors in one display device
-         * in rockchip platform.
-         */
-        for (auto display : displays) {
-            mHdiDisplays[display.first] = display.second;
+    {
+        std::lock_guard<std::mutex> lock(mDisplayMutex);
+        mHdiDevices = HdiDeviceInterface::DiscoveryDevice();
+        DISPLAY_LOGD("devices size %{public}zd", mHdiDevices.size());
+        mHdiDisplays.clear();
+        for (auto device : mHdiDevices) {
+            auto displays = device->DiscoveryDisplay();
+            /* Register the connectors instead of display device.
+             * There are several connectors in one display device
+             * in rockchip platform.
+             */
+            for (auto display : displays) {
+                mHdiDisplays[display.first] = display.second;
+            }
         }
     }
     mNetLinkMonitor = std::make_shared<HdiNetLinkMonitor>();
@@ -57,9 +60,24 @@ void HdiSession::Init()
 
 void HdiSession::HandleHotplug(bool plugIn)
 {
-    for (auto device : mHdiDevices) {
-        for (auto displayMap : mHdiDisplays) {
-            auto display = displayMap.second;
+    std::vector<std::shared_ptr<HdiDeviceInterface>> devices;
+    std::vector<std::shared_ptr<HdiDisplay>> displays;
+    {
+        std::lock_guard<std::mutex> lock(mDisplayMutex);
+        devices = mHdiDevices;
+        displays.reserve(mHdiDisplays.size());
+        for (const auto &displayMap : mHdiDisplays) {
+            displays.push_back(displayMap.second);
+        }
+    }
+    for (const auto &device : devices) {
+        if (device == nullptr) {
+            continue;
+        }
+        for (const auto &display : displays) {
+            if (display == nullptr) {
+                continue;
+            }
             auto isSuccess = device->HandleHotplug(display->GetId(), plugIn);
             if (isSuccess == true) {
                 DoHotPlugCallback(display->GetId(), plugIn);
@@ -75,9 +93,16 @@ int32_t HdiSession::RegHotPlugCallback(HotPlugCallback callback, void *data)
         std::lock_guard<std::mutex> lock(mHotPlugCbMutex);
         mHotPlugCallBacks.emplace(callback, data);
     }
-    for (auto displayMap : mHdiDisplays) {
-        auto display = displayMap.second;
-        if (display->IsConnected()) {
+    std::vector<std::shared_ptr<HdiDisplay>> displays;
+    {
+        std::lock_guard<std::mutex> lock(mDisplayMutex);
+        displays.reserve(mHdiDisplays.size());
+        for (const auto &displayMap : mHdiDisplays) {
+            displays.push_back(displayMap.second);
+        }
+    }
+    for (const auto &display : displays) {
+        if (display != nullptr && display->IsConnected()) {
             DoHotPlugCallback(display->GetId(), true);
         }
     }

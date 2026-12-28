@@ -82,11 +82,16 @@ void CopyEventData(struct SensorEvents *event)
         HDF_LOGE("%{public}s: event==NULL || event->data==NULL !", __func__);
         return;
     }
-
-    for (uint32_t i = 0; i < event->dataLen; i++) {
-        g_dumpDate.data[i] = event->data[i];
+    if (event->dataLen < 0) {
+        return;
     }
-    g_dumpDate.dataLen = event->dataLen;
+    uint32_t copyLen = event->dataLen > DATA_LENGTH ? DATA_LENGTH : event->dataLen;
+    errno_t copyRet = memcpy_s(g_dumpDate.data, DATA_LENGTH, event->data, copyLen);
+    if (copyRet != EOK) {
+        HDF_LOGE("%{public}s: memcpy_s failed, ret:%{public}d", __func__, copyRet);
+        return;
+    }
+    g_dumpDate.dataLen = copyLen;
     g_dumpDate.sensorId = event->sensorId;
     g_dumpDate.version = event->version;
     g_dumpDate.timestamp = event->timestamp;

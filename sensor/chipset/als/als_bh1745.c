@@ -88,6 +88,10 @@ static int32_t DynamicRangCovert(struct SensorCfgData *CfgData, uint32_t *rgbcDa
         (rgbcData[ALS_G] * BH1745_MULTIPLE_100 > BH1745_TIME_MAX)) && (temp >= BH1745_TIME_320MSEC)) {
         g_timeChangeStatus = SENSOR_TIME_DECREASE;
         index = GetRegGroupIndexByTime(temp, g_timeMap, timeItemNum);
+        if (index <= 0) {
+            HDF_LOGE("%{public}s: Index out of range", __func__);
+            return HDF_FAILURE;
+        }
         index--;
 
         ret = WriteSensorRegCfgArray(&CfgData->busCfg, timeGroupNode, index, sizeof(regValue));

@@ -15,6 +15,7 @@
 
 #include "hdi_layer.h"
 #include <cerrno>
+#include <mutex>
 #include <fstream>
 #include <libsync.h>
 #include <securec.h>
@@ -70,6 +71,8 @@ HdiLayerBuffer &HdiLayerBuffer::operator = (const BufferHandle &right)
 
 uint32_t HdiLayer::GetIdleId()
 {
+    static std::mutex idleIdMutex;
+    std::lock_guard<std::mutex> lock(idleIdMutex);
     const uint32_t oldIdleId = mIdleId;
     uint32_t id = INVALIDE_LAYER_ID;
     // ensure the mIdleId not INVALIDE_LAYER_ID
@@ -246,8 +249,10 @@ void HdiLayer::SetPixel(const BufferHandle &handle, int x, int y, uint32_t color
     DISPLAY_CHK_RETURN_NOT_VALUE((y < 0 || y >= handle.height),
         DISPLAY_LOGE("CheckPixel invalid parameter y:%{public}d height:%{public}d", y, handle.height));
     int32_t position = y * handle.width + x;
-    if ((position * pixelBytes) > handle.size) {
+    if ((position < 0) || ((static_cast<uint64_t>(position) * pixelBytes + pixelBytes) >
+        static_cast<uint64_t>(handle.size))) {
         DISPLAY_LOGE("the pixel postion outside\n");
+        return;
     }
     uint32_t *pixel = reinterpret_cast<uint32_t *>(handle.virAddr) + position;
     *pixel = color;

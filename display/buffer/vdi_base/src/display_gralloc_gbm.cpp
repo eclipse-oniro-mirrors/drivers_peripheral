@@ -371,6 +371,8 @@ void *GbmMmap(BufferHandle *buffer)
     virAddr = mmap(nullptr, buffer->size, PROT_READ | PROT_WRITE, MAP_SHARED, buffer->fd, 0);
     if (virAddr == reinterpret_cast<void *>(MAP_FAILED)) {
         DISPLAY_LOGE("mmap failed errno %{public}s, fd : %{public}d", strerror(errno), buffer->fd);
+        buffer->virAddr = nullptr;
+        return nullptr;
     }
     buffer->virAddr = virAddr;
     return virAddr;

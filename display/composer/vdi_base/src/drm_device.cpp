@@ -109,6 +109,11 @@ int32_t DrmDevice::GetProperty(uint32_t objId, uint32_t objType, const std::stri
     bool found = false;
     for (uint32_t i = 0; i < props->count_props; i++) {
         drmModePropertyPtr p = drmModeGetProperty(GetDrmFd(), props->props[i]);
+        if (p == nullptr) {
+            DISPLAY_LOGE("drmModeGetProperty return nullptr");
+            drmModeFreeObjectProperties(props);
+            return DISPLAY_FAILURE;
+        }
         if (strcmp(p->name, name.c_str()) == 0) {
             found = true;
             prop.propId = p->prop_id;
@@ -348,7 +353,10 @@ std::unordered_map<uint32_t, std::shared_ptr<HdiDisplay>> DrmDevice::DiscoveryDi
         // create the display
         std::shared_ptr<HdiDisplay> display = std::make_shared<DrmDisplay>(connector, crtc, mInstance);
         DISPLAY_LOGD();
-        display->Init();
+        if (display->Init() != DISPLAY_SUCCESS) {
+            DISPLAY_LOGE("display init failed");
+            continue;
+        }
         dispId = display->GetId();
         connectorId = connector->GetId();
         mDisplays.emplace(dispId, std::move(display));
