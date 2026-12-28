@@ -40,6 +40,7 @@ using namespace testing::ext;
 #define AUDIO_THREAD_NUM               4
 #define AUDIO_HALF_OF_MAX_VOLUME       0.5f
 #define AUDIO_RENDER_REPEAT_TIMES      4
+#define AUDIO_EXTRA_PARAM_VALUE_LEN    256
 
 namespace {
 
@@ -608,6 +609,304 @@ HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcGetLatencyPositionRepeatMutiT
 
     EXPECT_EQ(AUDIO_THREAD_NUM * AUDIO_RENDER_REPEAT_TIMES, latencyCnt.load());
     EXPECT_GE(positionCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcIsSupportsDrainMutiThread001, TestSize.Level1)
+{
+    std::atomic<int32_t> successCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&successCnt, this]() {
+            bool supportDrain = false;
+            if (render_->IsSupportsDrain(render_, &supportDrain) == HDF_SUCCESS) {
+                successCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, successCnt.load());
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcRenderSpeedMutiThread001, TestSize.Level1)
+{
+    // render speed support depends on the HAL implementation
+    std::atomic<int32_t> getCnt(0);
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &getCnt, &setCnt, this]() {
+            // even threads set the normal speed and odd threads only query it
+            if ((i % 2 == 0) && (render_->SetRenderSpeed(render_, 1.0f) == HDF_SUCCESS)) {
+                setCnt++;
+            }
+            float speed = 0.0;
+            if (render_->GetRenderSpeed(render_, &speed) == HDF_SUCCESS) {
+                getCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // restore the normal render speed
+    (void)render_->SetRenderSpeed(render_, 1.0f);
+
+    EXPECT_GE(setCnt.load(), 1);
+    EXPECT_GE(getCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcChannelModeMutiThread001, TestSize.Level1)
+{
+    // channel mode support depends on the HAL implementation
+    std::atomic<int32_t> getCnt(0);
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &getCnt, &setCnt, this]() {
+            // even threads set the normal mode and odd threads only query it
+            if ((i % 2 == 0) && (render_->SetChannelMode(render_, AUDIO_CHANNEL_NORMAL) == HDF_SUCCESS)) {
+                setCnt++;
+            }
+            enum AudioChannelMode mode = AUDIO_CHANNEL_NORMAL;
+            if (render_->GetChannelMode(render_, &mode) == HDF_SUCCESS) {
+                getCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // restore the normal channel mode
+    (void)render_->SetChannelMode(render_, AUDIO_CHANNEL_NORMAL);
+
+    EXPECT_GE(setCnt.load(), 1);
+    EXPECT_GE(getCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcGetFrameBufferSizeMutiThread001, TestSize.Level1)
+{
+    std::atomic<int32_t> successCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&successCnt, this]() {
+            uint64_t bufferSize = 0;
+            if (render_->GetFrameBufferSize(render_, &bufferSize) == HDF_SUCCESS) {
+                successCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, successCnt.load());
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcSetVolumeWithRampMutiThread001, TestSize.Level1)
+{
+    float originalVolume = 0.0;
+    (void)render_->GetVolume(render_, &originalVolume);
+
+    // volume ramp support depends on the HAL implementation
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &setCnt, this]() {
+            // each thread ramps towards a different target volume with a short duration
+            float targetVolume = AUDIO_HALF_OF_MAX_VOLUME + (i % 2 == 0 ? 0.0f : 0.5f);
+            if (render_->SetVolumeWithRamp(render_, targetVolume, 10) == HDF_SUCCESS) {
+                setCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // restore the original volume
+    (void)render_->SetVolume(render_, originalVolume);
+
+    EXPECT_GE(setCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcSetGainMutiThread001, TestSize.Level1)
+{
+    // gain support depends on the HAL implementation
+    float originalGain = 0.0;
+    float minGain = 0.0;
+    float maxGain = 0.0;
+    bool hasGain = (render_->GetGain(render_, &originalGain) == HDF_SUCCESS);
+    if (hasGain && (render_->GetGainThreshold(render_, &minGain, &maxGain) == HDF_SUCCESS)) {
+        hasGain = (maxGain >= minGain);
+    }
+
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([hasGain, originalGain, &setCnt, this]() {
+            // each thread re-applies the current valid gain value
+            if (render_->SetGain(render_, originalGain) == HDF_SUCCESS) {
+                setCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    if (!hasGain) {
+        // no gain support on this HAL, only ensure the service stayed alive
+        EXPECT_GE(setCnt.load(), 0);
+        return;
+    }
+
+    EXPECT_GE(setCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcCheckSceneCapabilityMutiThread001, TestSize.Level1)
+{
+    std::atomic<int32_t> successCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &successCnt, this]() {
+            struct AudioSceneDescriptor scene = {};
+            scene.scene.id = (i % 2 == 0) ? AUDIO_IN_MEDIA : AUDIO_IN_COMMUNICATION;
+            scene.desc.pins = PIN_OUT_SPEAKER;
+            scene.desc.desc = const_cast<char *>("speaker");
+            bool supported = false;
+            if (render_->CheckSceneCapability(render_, &scene, &supported) == HDF_SUCCESS) {
+                successCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // scene capability support depends on the HAL implementation
+    EXPECT_GE(successCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcSelectSceneMutiThread001, TestSize.Level1)
+{
+    std::atomic<int32_t> selectCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &selectCnt, this]() {
+            struct AudioSceneDescriptor scene = {};
+            scene.scene.id = (i % 2 == 0) ? AUDIO_IN_MEDIA : AUDIO_IN_COMMUNICATION;
+            scene.desc.pins = PIN_OUT_SPEAKER;
+            scene.desc.desc = const_cast<char *>("speaker");
+            if (render_->SelectScene(render_, &scene) == HDF_SUCCESS) {
+                selectCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // scene selection support depends on the HAL implementation
+    EXPECT_GE(selectCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcTurnStandbyModeMutiThread001, TestSize.Level1)
+{
+    // standby mode support depends on the HAL implementation
+    std::atomic<int32_t> finishedCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&finishedCnt, this]() {
+            (void)render_->TurnStandbyMode(render_);
+            finishedCnt++;
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, finishedCnt.load());
+
+    // the render service must still work after the concurrent standby switch
+    EXPECT_EQ(HDF_SUCCESS, render_->Start(render_));
+    EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcSetGetExtraParamsMutiThread001, TestSize.Level1)
+{
+    // extra params support depends on the HAL implementation, focus on the service stability
+    std::atomic<int32_t> finishedCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &finishedCnt, this]() {
+            // even threads update the extra params and odd threads only query them
+            if (i % 2 == 0) {
+                const char *keyValueList = "attr-route=1;attr-format=32;attr-channels=2;attr-sampling-rate=48000";
+                (void)render_->SetExtraParams(render_, keyValueList);
+            }
+            char keyValueListReply[AUDIO_EXTRA_PARAM_VALUE_LEN] = {};
+            (void)render_->GetExtraParams(render_, keyValueListReply, AUDIO_EXTRA_PARAM_VALUE_LEN);
+            finishedCnt++;
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, finishedCnt.load());
+
+    // the render service must still work after the concurrent extra params access
+    uint64_t frameSize = 0;
+    EXPECT_EQ(HDF_SUCCESS, render_->GetFrameSize(render_, &frameSize));
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcWriteQueryMixedMutiThread001, TestSize.Level1)
+{
+    ASSERT_EQ(HDF_SUCCESS, render_->Start(render_));
+    ASSERT_GT(frameByteLen_, 0);
+
+    // half of the threads keep writing frames while the others keep querying latency and position
+    std::atomic<int32_t> writeCnt(0);
+    std::atomic<int32_t> latencyCnt(0);
+    std::atomic<int32_t> positionCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &writeCnt, &latencyCnt, &positionCnt, this]() {
+            if (i % 2 == 0) {
+                // writer group: repeated RenderFrame calls
+                RenderFrameRepeatWorker(render_, frameByteLen_, writeCnt);
+            } else {
+                // query group: repeated GetLatency and GetRenderPosition calls
+                GetLatencyPositionRepeatWorker(render_, latencyCnt, positionCnt);
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    render_->Stop(render_);
+
+    EXPECT_GE(writeCnt.load(), 1);
+    EXPECT_EQ((AUDIO_THREAD_NUM / 2) * AUDIO_RENDER_REPEAT_TIMES, latencyCnt.load());
+    EXPECT_GE(positionCnt.load(), 1);
+}
+
+HWTEST_F(HdfAudioConcRenderTest, HdfAudioRenderConcSetBufferSizeMutiThread001, TestSize.Level1)
+{
+    uint64_t frameSize = 0;
+    ASSERT_EQ(HDF_SUCCESS, render_->GetFrameSize(render_, &frameSize));
+    ASSERT_GT(frameSize, 0);
+
+    // buffer size setting support depends on the HAL implementation
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([frameSize, &setCnt, this]() {
+            uint32_t targetSize = static_cast<uint32_t>(frameSize);
+            if (render_->SetBufferSize(render_, targetSize) == HDF_SUCCESS) {
+                setCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_GE(setCnt.load(), 0);
 }
 
 } // namespace

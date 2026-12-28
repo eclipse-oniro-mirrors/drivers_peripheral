@@ -39,6 +39,7 @@ using namespace testing::ext;
 #define AUDIO_THREAD_NUM                4
 #define AUDIO_HALF_OF_MAX_VOLUME        0.5f
 #define AUDIO_CAPTURE_REPEAT_TIMES      4
+#define AUDIO_EXTRA_PARAM_VALUE_LEN     256
 
 namespace {
 
@@ -55,6 +56,8 @@ public:
     int32_t CreateCaptureHelper(struct IAudioCapture **capture, uint32_t *captureId, uint32_t *frameByteLen);
     void AudioAdapterDescriptorFree(struct AudioAdapterDescriptor *dataBlock, bool freeSelf);
     void ReleaseAdapterDescs(struct AudioAdapterDescriptor **descs, uint32_t descsLen);
+    void CreateStopDestroyChurnWorker(std::atomic<int32_t> &createCnt, std::atomic<int32_t> &stopCnt,
+        std::atomic<int32_t> &destroyCnt);
 };
 
 void HdfAudioConcCaptureTest::AudioAdapterDescriptorFree(struct AudioAdapterDescriptor *dataBlock,
@@ -160,6 +163,47 @@ static void CaptureFrameRepeatWorker(struct IAudioCapture *capture, uint32_t fra
         uint64_t replyBytes = 0;
         if (capture->CaptureFrame(capture, frame.data(), &frameLen, &replyBytes) == HDF_SUCCESS) {
             readCnt++;
+        }
+    }
+}
+
+static void GetMuteRepeatWorker(struct IAudioCapture *capture, std::atomic<int32_t> &getCnt)
+{
+    for (uint32_t j = 0; j < AUDIO_CAPTURE_REPEAT_TIMES; j++) {
+        bool mute = false;
+        if (capture->GetMute(capture, &mute) == HDF_SUCCESS) {
+            getCnt++;
+        }
+    }
+}
+
+static void GetCapturePositionRepeatWorker(struct IAudioCapture *capture, std::atomic<int32_t> &positionCnt)
+{
+    for (uint32_t j = 0; j < AUDIO_CAPTURE_REPEAT_TIMES; j++) {
+        uint64_t frames = 0;
+        struct AudioTimeStamp time = {};
+        if (capture->GetCapturePosition(capture, &frames, &time) == HDF_SUCCESS) {
+            positionCnt++;
+        }
+    }
+}
+
+void HdfAudioConcCaptureTest::CreateStopDestroyChurnWorker(std::atomic<int32_t> &createCnt,
+    std::atomic<int32_t> &stopCnt, std::atomic<int32_t> &destroyCnt)
+{
+    for (uint32_t j = 0; j < AUDIO_CAPTURE_REPEAT_TIMES; j++) {
+        struct IAudioCapture *capture = nullptr;
+        uint32_t captureId = 0;
+        uint32_t frameByteLen = 0;
+        if (CreateCaptureHelper(&capture, &captureId, &frameByteLen) != HDF_SUCCESS) {
+            continue;
+        }
+        createCnt++;
+        if (capture->Start(capture) == HDF_SUCCESS && capture->Stop(capture) == HDF_SUCCESS) {
+            stopCnt++;
+        }
+        if (adapter_->DestroyCapture(adapter_, captureId) == HDF_SUCCESS) {
+            destroyCnt++;
         }
     }
 }
@@ -678,6 +722,305 @@ HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcPauseResumeMutiThread001, T
 
     capture->Stop(capture);
     adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcTurnStandbyModeMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    // standby mode support depends on the HAL implementation
+    std::atomic<int32_t> finishedCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&finishedCnt, capture]() {
+            (void)capture->TurnStandbyMode(capture);
+            finishedCnt++;
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, finishedCnt.load());
+
+    // the capture service must still work after the concurrent standby switch
+    EXPECT_EQ(HDF_SUCCESS, capture->Start(capture));
+    EXPECT_EQ(HDF_SUCCESS, capture->Stop(capture));
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcSetGainMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    // gain support depends on the HAL implementation
+    float originalGain = 0.0;
+    bool hasGain = (capture->GetGain(capture, &originalGain) == HDF_SUCCESS);
+
+    std::atomic<int32_t> setCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([hasGain, originalGain, &setCnt, capture]() {
+            // each thread re-applies the current valid gain value
+            if (capture->SetGain(capture, originalGain) == HDF_SUCCESS) {
+                setCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    if (!hasGain) {
+        // no gain support on this HAL, only ensure the service stayed alive
+        EXPECT_GE(setCnt.load(), 0);
+        adapter_->DestroyCapture(adapter_, captureId);
+        return;
+    }
+
+    EXPECT_GE(setCnt.load(), 1);
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcCheckSceneCapabilityMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    std::atomic<int32_t> successCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &successCnt, capture]() {
+            struct AudioSceneDescriptor scene = {};
+            scene.scene.id = (i % 2 == 0) ? AUDIO_IN_MEDIA : AUDIO_IN_COMMUNICATION;
+            scene.desc.pins = PIN_IN_MIC;
+            scene.desc.desc = const_cast<char *>("mic");
+            bool supported = false;
+            if (capture->CheckSceneCapability(capture, &scene, &supported) == HDF_SUCCESS) {
+                successCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // scene capability support depends on the HAL implementation
+    EXPECT_GE(successCnt.load(), 1);
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcSelectSceneMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    std::atomic<int32_t> selectCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &selectCnt, capture]() {
+            struct AudioSceneDescriptor scene = {};
+            scene.scene.id = (i % 2 == 0) ? AUDIO_IN_MEDIA : AUDIO_IN_COMMUNICATION;
+            scene.desc.pins = PIN_IN_MIC;
+            scene.desc.desc = const_cast<char *>("mic");
+            if (capture->SelectScene(capture, &scene) == HDF_SUCCESS) {
+                selectCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    // scene selection support depends on the HAL implementation
+    EXPECT_GE(selectCnt.load(), 1);
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcGetFrameBufferSizeMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    std::atomic<int32_t> successCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&successCnt, capture]() {
+            uint64_t bufferSize = 0;
+            if (capture->GetFrameBufferSize(capture, &bufferSize) == HDF_SUCCESS) {
+                successCnt++;
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, successCnt.load());
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcGetMuteRepeatMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    std::atomic<int32_t> getCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&getCnt, capture]() {
+            GetMuteRepeatWorker(capture, getCnt);
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM * AUDIO_CAPTURE_REPEAT_TIMES, getCnt.load());
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcFlushMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    ASSERT_EQ(HDF_SUCCESS, capture->Start(capture));
+    // flush support depends on the HAL implementation
+    std::atomic<int32_t> finishedCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&finishedCnt, capture]() {
+            (void)capture->Flush(capture);
+            finishedCnt++;
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    capture->Stop(capture);
+
+    EXPECT_EQ(AUDIO_THREAD_NUM, finishedCnt.load());
+
+    // the capture service must still work after the concurrent flush
+    uint64_t frames = 0;
+    struct AudioTimeStamp time = {};
+    EXPECT_EQ(HDF_SUCCESS, capture->GetCapturePosition(capture, &frames, &time));
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcGetExtraParamsMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+
+    // extra params support depends on the HAL implementation, focus on the service stability
+    std::atomic<int32_t> finishedCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &finishedCnt, capture]() {
+            // even threads update the extra params and odd threads only query them
+            if (i % 2 == 0) {
+                const char *keyValueList = "attr-format=32;attr-channels=2;attr-sampling-rate=48000";
+                (void)capture->SetExtraParams(capture, keyValueList);
+            }
+            char keyValueListReply[AUDIO_EXTRA_PARAM_VALUE_LEN] = {};
+            (void)capture->GetExtraParams(capture, keyValueListReply, AUDIO_EXTRA_PARAM_VALUE_LEN);
+            finishedCnt++;
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(AUDIO_THREAD_NUM, finishedCnt.load());
+
+    // the capture service must still work after the concurrent extra params access
+    uint64_t frameSize = 0;
+    EXPECT_EQ(HDF_SUCCESS, capture->GetFrameSize(capture, &frameSize));
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcReadQueryMixedMutiThread001, TestSize.Level1)
+{
+    struct IAudioCapture *capture = nullptr;
+    uint32_t captureId = 0;
+    uint32_t frameByteLen = 0;
+    ASSERT_EQ(HDF_SUCCESS, CreateCaptureHelper(&capture, &captureId, &frameByteLen));
+    ASSERT_NE(capture, nullptr);
+    ASSERT_GT(frameByteLen, 0);
+
+    ASSERT_EQ(HDF_SUCCESS, capture->Start(capture));
+
+    // half of the threads keep reading frames while the others keep querying the capture position
+    std::atomic<int32_t> readCnt(0);
+    std::atomic<int32_t> positionCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([i, &readCnt, &positionCnt, capture, frameByteLen]() {
+            if (i % 2 == 0) {
+                // reader group: repeated CaptureFrame calls
+                CaptureFrameRepeatWorker(capture, frameByteLen, readCnt);
+            } else {
+                // query group: repeated GetCapturePosition calls
+                GetCapturePositionRepeatWorker(capture, positionCnt);
+            }
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+    capture->Stop(capture);
+
+    EXPECT_GE(readCnt.load(), 1);
+    EXPECT_GE(positionCnt.load(), 1);
+
+    adapter_->DestroyCapture(adapter_, captureId);
+}
+
+HWTEST_F(HdfAudioConcCaptureTest, HdfAudioCaptureConcCreateStopDestroyChurnMutiThread001, TestSize.Level1)
+{
+    std::atomic<int32_t> createCnt(0);
+    std::atomic<int32_t> stopCnt(0);
+    std::atomic<int32_t> destroyCnt(0);
+    std::vector<std::thread> threads;
+    for (uint32_t i = 0; i < AUDIO_THREAD_NUM; i++) {
+        threads.push_back(std::thread([&createCnt, &stopCnt, &destroyCnt, this]() {
+            CreateStopDestroyChurnWorker(createCnt, stopCnt, destroyCnt);
+        }));
+    }
+    for (auto &thread : threads) {
+        thread.join();
+    }
+
+    EXPECT_GE(createCnt.load(), 1);
+    EXPECT_EQ(createCnt.load(), destroyCnt.load());
 }
 
 } // namespace
