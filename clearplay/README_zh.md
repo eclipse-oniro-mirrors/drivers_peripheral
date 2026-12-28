@@ -5,6 +5,8 @@
 OpenHarmony ClearPlay驱动对上实现媒体版权保护（DRM）的HDI（Hardware Device Interface）接口，
 为DRM框架提供DRM版权保护的具体实现；作为DRM插件适配样例，指导用户适配其他产商的DRM插件。 
 
+ClearPlay样例按现状保留，仅供DRM插件适配参考。后续版本适配及问题修复由使用方根据实际需要自行处理。
+
 ## 目录
 
 - ClearPlay模块目录表如下：
