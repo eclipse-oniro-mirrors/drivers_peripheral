@@ -16,6 +16,7 @@
 #ifndef OHOS_HDI_USB_GADGET_MTP_V1_0_USBFNMTPIMPL_H
 #define OHOS_HDI_USB_GADGET_MTP_V1_0_USBFNMTPIMPL_H
 
+#include <atomic>
 #include <semaphore.h>
 #include <mutex>
 #include <semaphore.h>
@@ -103,12 +104,12 @@ struct UsbMtpPort {
     struct DListHead readPool;  /* ready/idle read(bulk-out) req */
     struct DListHead readQueue; /* working async read(bulk-out) req */
     struct UsbFnRequest *standbyReq;
-    int32_t readStarted;
+    std::atomic<int32_t> readStarted;
     int32_t readAllocated;
     struct DataFifo readFifo;
     struct DListHead writePool;  /* ready/idle write(bulk-in) req */
     struct DListHead writeQueue; /* working async write(bulk-in) req */
-    int32_t writeStarted;
+    std::atomic<int32_t> writeStarted;
     int32_t writeAllocated;
     struct DataFifo writeFifo;
     bool writeBusy;
@@ -251,7 +252,7 @@ private:
     uint32_t BufCopyFromVector(
         void *buf, uint32_t bufSize, const std::vector<uint8_t> &vectorData, uint32_t vectorOffset);
     void UsbMtpSendFileParamSet(const UsbFnMtpFileSlice &mfs);
-    static void WaitRequestCancel(int32_t maxWaitReadyTime);
+    static bool WaitRequestCancel(int32_t maxWaitReadyTime);
     static struct UsbMtpDevice *mtpDev_;
     static struct UsbMtpPort *mtpPort_;
     static std::mutex startMutex_;
@@ -259,6 +260,7 @@ private:
     static std::mutex writeMutex_;
     static std::mutex eventMutex_;
     static std::mutex asyncMutex_;
+    static std::mutex tempMutex_;
     static sem_t asyncReq_;
     static pthread_rwlock_t mtpRunrwLock_;
     std::vector<uint8_t> vectorSplited_;
