@@ -1,0 +1,123 @@
+# Copyright (C) 2026 HiHope Open Source Organization .
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/config/components/hdi/hdi.gni")
+import("//build/ohos.gni")
+import("./../../usb.gni")
+
+ohos_shared_library("libnetwork_ddk_service_1.0") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  remove_configs = [ "//build/config/compiler:no_exceptions" ]
+  sources = [
+    "src/network_ddk_service.cpp",
+    "src/network_service_config.cpp",
+    "src/network_service_rx.cpp",
+    "src/network_service_tx.cpp",
+  ]
+  include_dirs = [
+    "include",
+    "${usb_driver_path}/ddk/host/include",
+    "${usb_driver_path}/ddk_service/common/include",
+    "${usb_driver_path}/hdf_usb/include",
+    "${usb_driver_path}/utils/include",
+  ]
+
+  if (is_standard_system) {
+    sources += [
+      "src/network_linux_adapter.cpp",
+      "src/network_linux_descriptor.cpp",
+      "src/network_linux_notification.cpp",
+      "src/network_linux_parser.cpp",
+      "src/network_linux_protocol.cpp",
+      "src/network_linux_rndis.cpp",
+      "src/network_linux_usb.cpp",
+    ]
+  } else if (defined(ohos_lite)) {
+    sources += [ "src/network_liteos_adapter.cpp" ]
+  }
+
+  deps = [
+    "${usb_driver_path}/ddk:libusb_pnp_manager",
+    "${usb_driver_path}/ddk_service/common:libusb_ddk_service_common",
+  ]
+
+  external_deps = [
+    "access_token:libaccesstoken_sdk",
+    "c_utils:utils",
+    "drivers_interface_usb:libnetwork_ddk_proxy_1.0",
+    "hdf_core:libhdf_utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  install_images = [ chipset_base_dir ]
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_usb"
+}
+
+# Network DDK 驱动库
+ohos_shared_library("libnetwork_ddk_driver") {
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  sources = [ "src/network_ddk_driver.cpp" ]
+
+  include_dirs = [
+    "include",
+    "${usb_driver_path}/utils/include",
+  ]
+
+  # 依赖service库以获取NetworkDdkImplGetInstance符号
+  deps = [
+    ":libnetwork_ddk_service_1.0",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "drivers_interface_usb:libnetwork_ddk_stub_1.0",
+    "hdf_core:libhdf_host",
+    "hdf_core:libhdf_ipc_adapter",
+    "hdf_core:libhdf_utils",
+    "hdf_core:libhdi",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+
+  shlib_type = "hdi"
+  install_images = [ chipset_base_dir ]
+  subsystem_name = "hdf"
+  part_name = "drivers_peripheral_usb"
+}
+
+group("network_ddk_target") {
+  deps = [
+    ":libnetwork_ddk_driver",
+    ":libnetwork_ddk_service_1.0",
+  ]
+}

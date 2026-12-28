@@ -16,20 +16,19 @@
 #ifndef SCSICOMMONFUNCTION_FUZZER_H
 #define SCSICOMMONFUNCTION_FUZZER_H
 
-#include <unistd.h>
 #include "usbd_wrapper.h"
 #include "v1_0/iusb_interface.h"
 #include "v1_0/usb_types.h"
-#include "v1_0/iscsi_peripheral_ddk.h"
+#include "v2_0/iscsi_peripheral_ddk.h"
+#include <unistd.h>
 
-
-using OHOS::HDI::Usb::ScsiDdk::V1_0::IScsiPeripheralDdk;
-using OHOS::HDI::Usb::ScsiDdk::V1_0::ScsiPeripheralDevice;
+using OHOS::HDI::Usb::ScsiDdk::V2_0::IScsiPeripheralDdk;
 
 namespace OHOS {
 namespace SCSI {
-int32_t ScsiFuzzTestHostModeInit(const sptr<IScsiPeripheralDdk> &scsiPeripheralDdk, ScsiPeripheralDevice &device);
+int32_t ScsiFuzzTestHostModeInit(const sptr<IScsiPeripheralDdk> &scsiPeripheralDdk, uint64_t &deviceId);
 
+constexpr uint8_t SCSI_FUZZ_INTERFACE_INDEX = 0;
 const int32_t SLEEP_TIME = 3;
 } // namespace SCSI
 } // namespace OHOS

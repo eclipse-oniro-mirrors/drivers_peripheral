@@ -40,8 +40,8 @@ ohos_fuzztest("ScsiTestUnitReadyFuzzTest") {
   external_deps = [
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
-    "drivers_interface_usb:libscsi_ddk_proxy_1.0",
-    "drivers_interface_usb:libscsi_ddk_stub_1.0",
+    "drivers_interface_usb:libscsi_ddk_proxy_2.0",
+    "drivers_interface_usb:libscsi_ddk_stub_2.0",
     "drivers_interface_usb:libusb_proxy_1.0",
     "hdf_core:libhdf_utils",
     "hdf_core:libhdi",

@@ -20,7 +20,7 @@
 #include "hdf_log.h"
 #include "scsicommonfunction_fuzzer.h"
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 
 namespace OHOS {
 namespace SCSI {
@@ -67,14 +67,8 @@ bool ScsiWrite10FuzzTest(const uint8_t *data, size_t size)
         HDF_LOGE("%{public}s: get ddk failed", __func__);
         return false;
     }
-    int32_t ret = scsiPeripheralDdk->Init();
-    if (ret != HDF_SUCCESS) {
-        HDF_LOGE("%{public}s: init failed, ret = %{public}d", __func__, ret);
-        return false;
-    }
-
-    ScsiPeripheralDevice device;
-    ret = ScsiFuzzTestHostModeInit(scsiPeripheralDdk, device);
+    uint64_t deviceId = 0;
+    int32_t ret = ScsiFuzzTestHostModeInit(scsiPeripheralDdk, deviceId);
     if (ret != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: scsi peripheral open device failed, ret = %{public}d", __func__, ret);
         return false;
@@ -83,10 +77,11 @@ bool ScsiWrite10FuzzTest(const uint8_t *data, size_t size)
     ScsiPeripheralIORequest request = {};
     ConstructParamsFromData(request, data, size);
     request.memMapSize = DEVICE_MEM_MAP_SIZE;
+    request.bufferLength = request.memMapSize;
     ScsiPeripheralResponse response;
-    ret = scsiPeripheralDdk->Write10(device, request, response);
+    ret = scsiPeripheralDdk->Write10(deviceId, SCSI_FUZZ_INTERFACE_INDEX, request, response);
 
-    ret = scsiPeripheralDdk->Close(device);
+    ret = scsiPeripheralDdk->Close(deviceId, SCSI_FUZZ_INTERFACE_INDEX);
     if (ret != HDF_SUCCESS) {
         HDF_LOGE("%{public}s: close device failed", __func__);
         scsiPeripheralDdk->Release();

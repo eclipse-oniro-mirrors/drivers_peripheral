@@ -22,6 +22,8 @@ ohos_unittest("scsi_ddk_service_test") {
   include_dirs = [
     "./../../../ddk_service/scsi_service/include",
     "./../../../ddk_service/common/include",
+    "./../../../ddk/host/include",
+    "./../../../hdf_usb/include",
     "./../../../utils/include",
   ]
 
@@ -32,6 +34,7 @@ ohos_unittest("scsi_ddk_service_test") {
   external_deps = [
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
+    "drivers_interface_usb:libscsi_ddk_proxy_2.0",
     "drivers_interface_usb:libscsi_ddk_proxy_1.0",
     "googletest:gtest_main",
     "hdf_core:libhdf_utils",

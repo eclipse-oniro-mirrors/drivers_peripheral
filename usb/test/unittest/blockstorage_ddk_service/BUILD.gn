@@ -1,0 +1,68 @@
+# Copyright (C) 2026 HiHope Open Source Organization .
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//drivers/peripheral/usb/usb.gni")
+
+declare_args() {
+  blockstorage_service_test_coverage = false
+}
+
+config("blockstorage_test_config") {
+  include_dirs = [
+    "include",
+    "//drivers/peripheral/usb/ddk_service/blockstorage_service/include",
+    "//drivers/peripheral/usb/ddk_service/blockstorage_service/src",
+    "//drivers/peripheral/usb/ddk/host/include",
+    "//drivers/peripheral/usb/ddk_service/common/include",
+    "//drivers/peripheral/usb/hdf_usb/include",
+    "//drivers/peripheral/usb/utils/include",
+  ]
+  if (blockstorage_service_test_coverage) {
+    cflags_cc = [
+      "-fprofile-instr-generate",
+      "-fcoverage-mapping",
+    ]
+    ldflags = [ "-fprofile-instr-generate" ]
+  }
+}
+
+foreach(test_name, [
+          "blockstorage_service_test",
+          "blockstorage_linux_adapter_test",
+        ]) {
+  ohos_unittest(test_name) {
+    module_out_path = "drivers_peripheral_usb/drivers_peripheral_usb"
+    sources = [ "src/${test_name}.cpp" ]
+    configs = [ ":blockstorage_test_config" ]
+    remove_configs = [ "//build/config/compiler:no_exceptions" ]
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "c_utils:utils",
+      "drivers_interface_usb:libblockstorage_ddk_proxy_1.0",
+      "googletest:gmock_main",
+      "googletest:gtest_main",
+      "hdf_core:libhdi",
+      "hilog:libhilog",
+      "ipc:ipc_core",
+    ]
+  }
+}
+
+group("blockstorage_ddk_service_unittest") {
+  testonly = true
+  deps = [
+    ":blockstorage_service_test",
+    ":blockstorage_linux_adapter_test",
+  ]
+}

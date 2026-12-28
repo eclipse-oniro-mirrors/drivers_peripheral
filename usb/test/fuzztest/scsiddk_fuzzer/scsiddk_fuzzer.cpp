@@ -14,12 +14,12 @@
  */
 
 #include "scsiddk_fuzzer.h"
+#include "hdf_log.h"
+#include "v2_0/scsi_peripheral_ddk_stub.h"
 #include <scsi/sg.h>
 #include <unistd.h>
-#include "hdf_log.h"
-#include "v1_0/scsi_peripheral_ddk_stub.h"
 
-using namespace OHOS::HDI::Usb::ScsiDdk::V1_0;
+using namespace OHOS::HDI::Usb::ScsiDdk::V2_0;
 
 namespace OHOS {
 namespace SCSI {
@@ -32,7 +32,7 @@ constexpr int32_t THIRD_BIT = 3;
 constexpr int32_t ZERO_BIT = 0;
 constexpr int32_t ZERO_MOVE_LEN = 24;
 constexpr size_t THRESHOLD = 10;
-const std::u16string SCSI_INTERFACE_TOKEN = u"ohos.hdi.usb.scsi_ddk.v1_0.IScsiPeripheralDdk";
+const std::u16string SCSI_INTERFACE_TOKEN = u"ohos.hdi.usb.scsi_ddk.v2_0.IScsiPeripheralDdk";
 uint32_t Convert2Uint32(const uint8_t *ptr)
 {
     if (ptr == nullptr) {
