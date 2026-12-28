@@ -1,0 +1,98 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//drivers/peripheral/lite_hal_config.gni")
+
+# Lite video codec HDI adapter (passthrough):
+#   - small system (L1, linux/liteos-a kernel): ONE shared library, serving IVenc and
+#     IVdec (ohos.hdi.codec.lite.v1_0) and exporting VencImplGetInstance/
+#     VdecImplGetInstance. The venc/vdec HAL handle spaces are tracked separately.
+#   - mini system (liteos-m): one static library linked into the caller image.
+#   - standard system: the lite adapter is not built (the C++ HDI adapter is used
+#     instead).
+#
+# The SoC HAL implementation (HAL_Venc*/HAL_Vdec* functions) is compiled into this
+# library against the original chip-independent codec HAL headers in hal/include; the
+# implementation directory is selected per chip platform through lite_hal_config.gni
+# (default: hisilicon; override via the product configuration "features").
+
+config("codec_lite_hal_config") {
+  # Exports the original chip-independent codec HAL headers (the SoC-side contract).
+  # video_common.h includes gfx_utils/graphic_frame.h, so the graphic path is exported too.
+  include_dirs = [
+    "hal/include",
+    "//foundation/graphic/graphic_utils_lite/interfaces/kits",
+  ]
+}
+
+codec_lite_sources = [
+  "src/codec_common.c",
+  "src/vdec_service.c",
+  "src/venc_service.c",
+]
+
+codec_lite_cflags = [
+  "-Wall",
+  "-Wextra",
+  "-Werror",
+  "-fsigned-char",
+  "-fno-common",
+  "-fno-strict-aliasing",
+]
+
+# The SoC implementation include dir carries the chip-side vdec_service_api.h.
+codec_lite_include_dirs = [ "include" ] + lite_codec_hal_impl_include_dirs
+
+if (is_mini_system) {
+  # liteos-m: one static library
+  ohos_static_library("libcodec_service_1.0") {
+    public_configs = [ ":codec_lite_hal_config" ]
+    include_dirs = codec_lite_include_dirs
+    external_deps = [ "drivers_interface_codec:codec_lite_idl_headers" ]
+    cflags = codec_lite_cflags
+    # The mini adapter shadows the uhdf hdf_log_adapter.h (see
+    # lite_adapter_mini/include) so the build stays free of the hilog
+    # dependency the user space adapter would pull in.
+    include_dirs += [ "//drivers/peripheral/lite_adapter_mini/include" ]
+    sources = codec_lite_sources + lite_codec_hal_impl_sources
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_codec"
+  }
+} else if (is_small_system) {
+  # L1 linux/liteos-a kernel: one shared library
+  ohos_shared_library("libcodec_service_1.0") {
+    output_extension = "z.so"
+    public_configs = [ ":codec_lite_hal_config" ]
+    include_dirs = codec_lite_include_dirs
+    external_deps = [
+      "drivers_interface_codec:codec_lite_idl_headers",
+      "hdf_core:libhdf_utils",
+      "hilog_lite:hilog_shared",
+    ]
+    cflags = codec_lite_cflags
+    sources = codec_lite_sources + lite_codec_hal_impl_sources
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_codec"
+  }
+} else {
+  group("libcodec_service_1.0") {
+  }
+}
+
+group("codec_lite_entry") {
+  deps = []
+  if (is_small_system || is_mini_system) {
+    deps += [ ":libcodec_service_1.0" ]
+  }
+}

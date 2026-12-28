@@ -35,7 +35,8 @@
         "hitrace",
         "hilog",
         "ipc",
-        "openmax"
+        "openmax",
+        "hilog_lite"
       ],
       "third_party": []
     },

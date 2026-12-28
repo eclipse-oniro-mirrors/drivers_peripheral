@@ -18,6 +18,9 @@ group("hdi_audio") {
   deps = []
 
   if (defined(ohos_lite)) {
+    # Lite (mini/small) system: only the lite HDI adapter is built; the C++
+    # HDI service targets below are standard-system only.
+    deps += [ "lite:audio_lite_entry" ]
   } else {
     if (drivers_peripheral_audio_feature_hdf_proxy_stub == true) {
       deps += [ "hal/hdi_binder/server:hdi_audio_a2dp_server" ]

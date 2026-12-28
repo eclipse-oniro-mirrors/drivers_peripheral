@@ -1,0 +1,95 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//drivers/peripheral/lite_hal_config.gni")
+
+# Lite camera HDI adapter (passthrough):
+#   - small system (L1, linux/liteos-a kernel): ONE shared library named after the module
+#     (camera_service), serving ICameraHost/ICameraDevice/ICameraStream equally. The
+#     three interface objects are obtained through the exported
+#     CameraHostImplGetInstance/CameraDeviceImplGetInstance/CameraStreamImplGetInstance
+#     entry symbols.
+#   - mini system (liteos-m): one static library linked into the caller image.
+#   - standard system: the lite adapter is not built.
+#
+# The SoC HAL implementation (HAL_Camera_* functions, self-contained HAL headers in
+# interfaces/include/) is compiled into this library; the implementation directory is
+# selected per chip platform through lite_hal_config.gni.
+
+config("camera_lite_hal_config") {
+  # The HAL headers (camera_hal_types.h etc.) are in interfaces/include/ and serve
+  # as both the public API and the SoC contract.
+  include_dirs = [ "interfaces/include" ]
+}
+
+camera_lite_sources = [
+  "src/camera_core.c",
+  "src/camera_device.c",
+  "src/camera_device_entry.c",
+  "src/camera_event_bridge.c",
+  "src/camera_host.c",
+  "src/camera_host_entry.c",
+  "src/camera_stream.c",
+  "src/camera_stream_entry.c",
+]
+
+camera_lite_cflags = [
+  "-Wall",
+  "-Wextra",
+  "-Werror",
+  "-fsigned-char",
+  "-fno-common",
+  "-fno-strict-aliasing",
+]
+
+if (is_mini_system) {
+  ohos_static_library("libcamera_service_1.0") {
+    sources = camera_lite_sources + lite_camera_hal_impl_sources
+    public_configs = [ ":camera_lite_hal_config" ]
+    include_dirs = [ "include" ]
+    external_deps = [ "drivers_interface_camera:camera_lite_idl_headers" ]
+    cflags = camera_lite_cflags
+    # The mini adapter shadows the uhdf hdf_log_adapter.h (see
+    # lite_adapter_mini/include) so the build stays free of the hilog
+    # dependency the user space adapter would pull in.
+    include_dirs += [ "//drivers/peripheral/lite_adapter_mini/include" ]
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_camera"
+  }
+} else if (is_small_system) {
+  ohos_shared_library("libcamera_service_1.0") {
+    output_extension = "z.so"
+    sources = camera_lite_sources + lite_camera_hal_impl_sources
+    public_configs = [ ":camera_lite_hal_config" ]
+    include_dirs = [ "include" ]
+    external_deps = [
+      "drivers_interface_camera:camera_lite_idl_headers",
+      "hdf_core:libhdf_utils",
+      "hilog_lite:hilog_shared",
+    ]
+    cflags = camera_lite_cflags
+    subsystem_name = "hdf"
+    part_name = "drivers_peripheral_camera"
+  }
+} else {
+  group("libcamera_service_1.0") {
+  }
+}
+
+group("camera_lite_entry") {
+  deps = []
+  if (is_small_system || is_mini_system) {
+    deps += [ ":libcamera_service_1.0" ]
+  }
+}
