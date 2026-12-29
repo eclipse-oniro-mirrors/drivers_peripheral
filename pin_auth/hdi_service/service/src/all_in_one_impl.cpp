@@ -72,10 +72,9 @@ int32_t AllInOneImpl::GetExecutorInfo(HdiExecutorInfo &info)
 }
 
 int32_t AllInOneImpl::OnRegisterFinish(const std::vector<uint64_t> &templateIdList,
-    const std::vector<uint8_t> &frameworkPublicKey, const std::vector<uint8_t> &extraInfo)
+    const std::vector<uint8_t> &frameworkPublicKey, [[maybe_unused]] const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGI("start");
-    static_cast<void>(extraInfo);
     if (pinHdi_ == nullptr) {
         IAM_LOGE("pinHdi_ is nullptr");
         return HDF_FAILURE;
@@ -89,20 +88,17 @@ int32_t AllInOneImpl::OnRegisterFinish(const std::vector<uint64_t> &templateIdLi
     return HDF_SUCCESS;
 }
 
-int32_t AllInOneImpl::SendMessage(uint64_t scheduleId, int32_t srcRole, const std::vector<uint8_t> &msg)
+int32_t AllInOneImpl::SendMessage([[maybe_unused]] uint64_t scheduleId, [[maybe_unused]] int32_t srcRole,
+    [[maybe_unused]] const std::vector<uint8_t> &msg)
 {
-    static_cast<void>(scheduleId);
-    static_cast<void>(srcRole);
-    static_cast<void>(msg);
     IAM_LOGI("send message success");
     return HDF_SUCCESS;
 }
 
-int32_t AllInOneImpl::EnrollInner(uint64_t scheduleId, const std::vector<uint8_t> &extraInfo,
+int32_t AllInOneImpl::EnrollInner(uint64_t scheduleId, [[maybe_unused]] const std::vector<uint8_t> &extraInfo,
     const sptr<HdiIExecutorCallback> &callbackObj, std::vector<uint8_t> &algoParameter, uint32_t &algoVersion)
 {
     IAM_LOGI("start");
-    static_cast<void>(extraInfo);
     if (pinHdi_->GenerateAlgoParameter(algoParameter, algoVersion) != SUCCESS) {
         IAM_LOGE("Generate algorithm parameter failed");
         CallError(callbackObj, GENERAL_ERROR);

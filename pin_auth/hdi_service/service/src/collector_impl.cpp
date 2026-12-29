@@ -59,12 +59,10 @@ int32_t CollectorImpl::GetExecutorInfo(HdiExecutorInfo &executorInfo)
     return HDF_SUCCESS;
 }
 
-int32_t CollectorImpl::OnRegisterFinish(const std::vector<uint64_t> &templateIdList,
-    const std::vector<uint8_t> &frameworkPublicKey, const std::vector<uint8_t> &extraInfo)
+int32_t CollectorImpl::OnRegisterFinish([[maybe_unused]] const std::vector<uint64_t> &templateIdList,
+    const std::vector<uint8_t> &frameworkPublicKey, [[maybe_unused]] const std::vector<uint8_t> &extraInfo)
 {
     IAM_LOGI("start");
-    static_cast<void>(templateIdList);
-    static_cast<void>(extraInfo);
     if (pinHdi_ == nullptr) {
         IAM_LOGE("pinHdi_ is nullptr");
         return HDF_FAILURE;
@@ -161,10 +159,9 @@ void CollectorImpl::ClearPinData(const std::vector<uint8_t> &pinData)
 }
 
 int32_t CollectorImpl::SetData(
-    uint64_t scheduleId, uint64_t authSubType, const std::vector<uint8_t> &data, int32_t resultCode)
+    uint64_t scheduleId, [[maybe_unused]] uint64_t authSubType, const std::vector<uint8_t> &data, int32_t resultCode)
 {
     IAM_LOGI("start %{public}x", (uint16_t)scheduleId);
-    static_cast<void>(authSubType);
     if (pinHdi_ == nullptr) {
         IAM_LOGE("pinHdi_ is nullptr");
         return HDF_FAILURE;

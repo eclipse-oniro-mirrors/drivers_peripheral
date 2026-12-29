@@ -43,11 +43,10 @@ extern "C" IPinAuthInterface *PinAuthInterfaceImplGetInstance(void)
 }
 
 int32_t PinAuthInterfaceService::GetExecutorList(std::vector<sptr<HdiIAllInOneExecutor>>& allInOneExecutors,
-    std::vector<sptr<HdiIVerifier>>& verifiers, std::vector<sptr<HdiICollector>>& collectors)
+    [[maybe_unused]] std::vector<sptr<HdiIVerifier>>& verifiers,
+    [[maybe_unused]] std::vector<sptr<HdiICollector>>& collectors)
 {
     IAM_LOGI("start");
-    static_cast<void>(verifiers);
-    static_cast<void>(collectors);
     std::shared_ptr<OHOS::UserIam::PinAuth::PinAuth> pinHdi =
         OHOS::UserIam::Common::MakeShared<OHOS::UserIam::PinAuth::PinAuth>();
     if (pinHdi == nullptr) {
