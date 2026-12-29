@@ -1879,7 +1879,7 @@ HWTEST_F(AudioUtRenderTest, RenderMultiFrame001, TestSize.Level1)
     EXPECT_NE(nullptr, frame);
     for (int32_t i = 0; i < 10; i++) {
         requestBytes = frameLen;
-        ret = render_->CaptureFrame(render_, frame, frameLen, &requestBytes);
+        ret = render_->RenderFrame(render_, frame, frameLen, &requestBytes);
         EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
     }
     EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
