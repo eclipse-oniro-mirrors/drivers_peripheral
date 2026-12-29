@@ -83,6 +83,10 @@ ohos_shared_library("liboff_find_interface_service_1.0") {
     ]
   }
 
+  if (!use_clang_coverage) {
+    version_script = "liboff_find_interface_service_1.0.versionscript"
+  }
+
   install_images = [ chipset_base_dir ]
   subsystem_name = "hdf"
   part_name = "drivers_peripheral_nearlink"
