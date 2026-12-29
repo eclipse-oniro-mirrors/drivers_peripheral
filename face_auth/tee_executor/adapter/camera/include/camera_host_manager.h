@@ -36,7 +36,7 @@ using ICameraDevice = OHOS::HDI::Camera::V1_0::ICameraDevice;
 using CameraEvent = OHOS::HDI::Camera::V1_0::CameraEvent;
 using ICameraHost = OHOS::HDI::Camera::V1_0::ICameraHost;
 
-class CameraHostManager : protected std::enable_shared_from_this<CameraHostManager> {
+class CameraHostManager : public std::enable_shared_from_this<CameraHostManager> {
 public:
     enum class CameraPosition {
         FRONT,
