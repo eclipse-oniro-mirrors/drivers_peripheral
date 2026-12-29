@@ -1011,7 +1011,6 @@ HWTEST_F(AudioUtRenderTest, RenderGetMuteNull001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderGetMuteNull002, TestSize.Level1)
 {
-    bool isMute = false;
     EXPECT_EQ(HDF_ERR_INVALID_PARAM, render_->GetMute(render_, nullptr));
 }
 
@@ -1869,7 +1868,7 @@ HWTEST_F(AudioUtRenderTest, RenderPauseResumeRepeat001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderMultiFrame001, TestSize.Level1)
 {
-    uint32_t frameLen = (uint64_t)GetCaptureBufferSize();
+    uint32_t frameLen = (uint64_t)GetRenderBufferSize();
     uint64_t requestBytes = frameLen;
 
     int32_t ret = render_->Start(render_);
@@ -1884,7 +1883,7 @@ HWTEST_F(AudioUtRenderTest, RenderMultiFrame001, TestSize.Level1)
         EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT || ret == HDF_ERR_INVALID_PARAM);
     }
     EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
-    free(frame)
+    free(frame);
 }
 
 HWTEST_F(AudioUtRenderTest, RenderSetGetMuteRoundTrip001, TestSize.Level1)

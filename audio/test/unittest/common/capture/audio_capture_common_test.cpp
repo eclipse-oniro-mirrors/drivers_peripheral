@@ -1572,7 +1572,7 @@ HWTEST_F(AudioUtCaptureTest, HdfAudioCaptureFrameNull001, TestSize.Level1)
     if (ret != HDF_SUCCESS) {
         GTEST_SKIP() << "Start not support" << std::endl;
     }
-    EXPECT_NE(HDF_SUCCESS, capture_->CaptureFrame(capture_, nullptr, frameLen, &requestBytes));
+    EXPECT_NE(HDF_SUCCESS, capture_->CaptureFrame(capture_, nullptr, &frameLen, &requestBytes));
     EXPECT_EQ(HDF_SUCCESS, capture_->Stop(capture_));
 }
 
