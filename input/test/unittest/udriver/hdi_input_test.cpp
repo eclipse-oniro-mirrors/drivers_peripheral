@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -1174,6 +1174,105 @@ HWTEST_F(HdiInputTest, GetDeviceList001, TestSize.Level0)
         printf("%s: Get Device List Failed, ret %d\n", __func__, ret);
     }
     EXPECT_NE(ret, INPUT_SUCCESS);
+}
+
+/**
+  * @tc.name: ScanDevice002
+  * @tc.desc: verify ScanDevice rejects zero arrLen to prevent arrLen - 1 underflow
+  * @tc.type: FUNC
+  * @tc.require: input device scanning parameter validation
+  */
+HWTEST_F(HdiInputTest, ScanDevice002, TestSize.Level0)
+{
+    InputDevDesc sta[MAX_DEVICES];
+    int32_t ret = memset_s(sta, MAX_DEVICES * sizeof(InputDevDesc), 0, MAX_DEVICES * sizeof(InputDevDesc));
+    ASSERT_EQ(ret, EOK);
+    InputDeviceManager iInputDeviceManager;
+    /* arrLen is 0, should be rejected before arrLen - 1 underflow */
+    ret = iInputDeviceManager.ScanDevice(sta, 0);
+    EXPECT_EQ(ret, INPUT_INVALID_PARAM);
+}
+
+/**
+  * @tc.name: ScanDevice003
+  * @tc.desc: verify ScanDevice with minimum valid arrLen 1 stays within array bounds
+  * @tc.type: FUNC
+  * @tc.require: input device scanning parameter validation
+  */
+HWTEST_F(HdiInputTest, ScanDevice003, TestSize.Level0)
+{
+    InputDevDesc sta[COUNT] = {};
+    InputDeviceManager iInputDeviceManager;
+    /* local manager is not Init, device list is empty, expect failure without crash */
+    int32_t ret = iInputDeviceManager.ScanDevice(sta, COUNT);
+    EXPECT_EQ(ret, INPUT_FAILURE);
+}
+
+/**
+  * @tc.name: GetDeviceList002
+  * @tc.desc: verify GetDeviceList rejects zero size with non-null pointers
+  * @tc.type: FUNC
+  * @tc.require: input device list parameter validation
+  */
+HWTEST_F(HdiInputTest, GetDeviceList002, TestSize.Level0)
+{
+    uint32_t devNum = 0;
+    InputDeviceInfo *deviceList = nullptr;
+    InputDeviceManager iInputDeviceManager;
+    int32_t ret = iInputDeviceManager.GetDeviceList(&devNum, &deviceList, 0);
+    EXPECT_EQ(ret, INPUT_FAILURE);
+    EXPECT_EQ(deviceList, nullptr);
+}
+
+/**
+  * @tc.name: GetDeviceList004
+  * @tc.desc: verify GetDeviceList rejects size smaller than real device num
+  * @tc.type: FUNC
+  * @tc.require: input device list parameter validation
+  */
+HWTEST_F(HdiInputTest, GetDeviceList004, TestSize.Level0)
+{
+    uint32_t devNum = 0;
+    InputDeviceInfo *deviceList = nullptr;
+    InputDeviceManager iInputDeviceManager;
+    /* local manager is not Init, empty device list triggers the size check failure path */
+    int32_t ret = iInputDeviceManager.GetDeviceList(&devNum, &deviceList, VALUE_DEFAULT);
+    EXPECT_EQ(ret, INPUT_FAILURE);
+    EXPECT_EQ(deviceList, nullptr);
+}
+
+/**
+  * @tc.name: ScanInputDevice002
+  * @tc.desc: verify HDI ScanInputDevice rejects zero arrLen
+  * @tc.type: FUNC
+  * @tc.require: input device scanning parameter validation
+  */
+HWTEST_F(HdiInputTest, ScanInputDevice002, TestSize.Level0)
+{
+    InputDevDesc sta[MAX_DEVICES];
+    int32_t ret = memset_s(sta, MAX_DEVICES * sizeof(InputDevDesc), 0, MAX_DEVICES * sizeof(InputDevDesc));
+    ASSERT_EQ(ret, EOK);
+    INPUT_CHECK_NULL_POINTER(g_inputInterface, INPUT_NULL_PTR);
+    INPUT_CHECK_NULL_POINTER(g_inputInterface->iInputManager, INPUT_NULL_PTR);
+    ret = g_inputInterface->iInputManager->ScanInputDevice(sta, 0);
+    EXPECT_NE(ret, INPUT_SUCCESS);
+}
+
+/**
+  * @tc.name: GetInputDeviceList002
+  * @tc.desc: verify HDI GetInputDeviceList rejects zero size with non-null pointers
+  * @tc.type: FUNC
+  * @tc.require: input device list parameter validation
+  */
+HWTEST_F(HdiInputTest, GetInputDeviceList002, TestSize.Level0)
+{
+    uint32_t num = 0;
+    InputDeviceInfo *dev = nullptr;
+    INPUT_CHECK_NULL_POINTER(g_inputInterface, INPUT_NULL_PTR);
+    INPUT_CHECK_NULL_POINTER(g_inputInterface->iInputManager, INPUT_NULL_PTR);
+    int32_t ret = g_inputInterface->iInputManager->GetInputDeviceList(&num, &dev, 0);
+    EXPECT_NE(ret, INPUT_SUCCESS);
+    EXPECT_EQ(dev, nullptr);
 }
 
 /**

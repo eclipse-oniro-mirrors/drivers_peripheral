@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -338,8 +338,8 @@ int32_t InputDeviceManager::CreateInputDevListNode(InputDevListNode &inputDevNod
     inputDevNode.fd = fd;
     detailInfo->devIndex = devIndex_;
     detailInfo->devType = type;
-    if (memcpy_s(&inputDevNode.devPathNode, devPathNode.length(),
-        devPathNode.c_str(), devPathNode.length()) != EOK ||
+    if (memcpy_s(&inputDevNode.devPathNode, sizeof(inputDevNode.devPathNode),
+        devPathNode.c_str(), devPathNode.length() + 1) != EOK ||
         memcpy_s(&inputDevNode.detailInfo, sizeof(InputDeviceInfo), detailInfo.get(),
         sizeof(InputDeviceInfo)) != EOK) {
         uint64_t ownerTag = fdsan_create_owner_tag(FDSAN_OWNER_TYPE_FILE, DRIVERS_PERIPHERAL_INPUT_FDSAN_TAG);
@@ -476,7 +476,8 @@ int32_t InputDeviceManager::AddDeviceNodeToList(
     inputDevList.status = INPUT_DEVICE_STATUS_OPENED;
     inputDevList.fd = fd;
     detailInfo->devIndex = devIndex_;
-    if (memcpy_s(inputDevList.devPathNode, devPath.length(), devPath.c_str(), devPath.length()) != EOK ||
+    if (memcpy_s(inputDevList.devPathNode, sizeof(inputDevList.devPathNode),
+        devPath.c_str(), devPath.length() + 1) != EOK ||
         memcpy_s(&inputDevList.detailInfo, sizeof(InputDeviceInfo), detailInfo.get(),
         sizeof(InputDeviceInfo)) != EOK) {
         HDF_LOGE("%{public}s: memcpy_s failed, line: %{public}d", __func__, __LINE__);
@@ -670,9 +671,9 @@ int32_t InputDeviceManager::FindIndexFromDevName(string devName, uint32_t *index
 // InputManager
 RetStatus InputDeviceManager::ScanDevice(InputDevDesc *staArr, uint32_t arrLen)
 {
-    if (staArr == nullptr) {
-        HDF_LOGE("%{public}s: param is null", __func__);
-        return INPUT_NULL_PTR;
+    if (staArr == nullptr || arrLen == 0) {
+        HDF_LOGE("%{public}s: param is invalid", __func__);
+        return INPUT_INVALID_PARAM;
     }
 
     auto scanCount = (arrLen > inputDevList_.size() ? inputDevList_.size() : arrLen - 1);
@@ -777,13 +778,19 @@ int32_t InputDeviceManager::GetDeviceList(uint32_t *devNum, InputDeviceInfo **de
     std::lock_guard<std::mutex> guard(lock_);
     auto ret = INPUT_FAILURE;
 
-    auto scanCount = (size >= inputDevList_.size() ? inputDevList_.size() : size);
     if ((devNum == nullptr) || (deviceList == nullptr) || inputDevList_.size() == 0 || *deviceList != nullptr ||
         size == 0) {
         HDF_LOGE("%{public}s: param is wrong", __func__);
         return ret;
     }
+    if (size < inputDevList_.size()) {
+        *devNum = inputDevList_.size();
+        HDF_LOGE("%{public}s: size: %{public}u is smaller than device num: %{public}zu",
+            __func__, size, inputDevList_.size());
+        return ret;
+    }
 
+    auto scanCount = inputDevList_.size();
     int inputDeviceInfoSize = sizeof(InputDeviceInfo);
     *deviceList = reinterpret_cast<InputDeviceInfo *>(OsalMemAlloc(inputDeviceInfoSize * scanCount));
     if (*deviceList == nullptr) {
