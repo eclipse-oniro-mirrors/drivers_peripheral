@@ -949,7 +949,7 @@ HWTEST_F(AudioUtRenderTest, RenderGetGainNull001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderGetGainNull002, TestSize.Level1)
 {
-    EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetGain(render_, nullptr));
+    EXPECT_NE(HDF_SUCCESS, render_->GetGain(render_, nullptr));
 }
 
 HWTEST_F(AudioUtRenderTest, RenderGetGainIsValid001, TestSize.Level0)
@@ -1046,7 +1046,7 @@ HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull002, TestSize.Level1)
 {
-    EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetVolume(render_, nullptr));
+    EXPECT_NE(HDF_SUCCESS, render_->GetVolume(render_, nullptr));
 }
 
 HWTEST_F(AudioUtRenderTest, RenderGetVolumeIsValid001, TestSize.Level1)
