@@ -949,7 +949,6 @@ HWTEST_F(AudioUtRenderTest, RenderGetGainNull001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderGetGainNull002, TestSize.Level1)
 {
-    float gain;
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetGain(render_, nullptr));
 }
 
@@ -1048,7 +1047,6 @@ HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderGetVolumeNull002, TestSize.Level1)
 {
-    float val = 0.0;
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, render_->GetVolume(render_, nullptr));
 }
 
@@ -1766,7 +1764,6 @@ HWTEST_F(AudioUtRenderTest, RenderRemoveAudioEffectIsValid001, TestSize.Level1)
 
 HWTEST_F(AudioUtRenderTest, RenderSetBufferSizeIsValid001, TestSize.Level1)
 {
-    uint64_t effectId = 0;
     int32_t ret = render_->SetBufferSize(render_, BUFFER_LENTH);
     if (ret == HDF_ERR_NOT_SUPPORT) {
         GTEST_SKIP() << "SetBufferSize not support" << std::endl;
@@ -1821,7 +1818,7 @@ HWTEST_F(AudioUtRenderTest, RenderSetBufferSizeNull001, TestSize.Level1)
     EXPECT_EQ(HDF_ERR_INVALID_OBJECT, ret);
 }
 
-HWTEST_F(AudioUtCaptureTest, RenderStopRepeat001, TestSize.Level1)
+HWTEST_F(AudioUtRenderTest, RenderStopRepeat001, TestSize.Level1)
 {
     ASSERT_NE(render_->Start, nullptr);
     ASSERT_NE(render_->Stop, nullptr);
@@ -1836,7 +1833,7 @@ HWTEST_F(AudioUtCaptureTest, RenderStopRepeat001, TestSize.Level1)
     EXPECT_TRUE(ret == HDF_SUCCESS || ret == HDF_ERR_NOT_SUPPORT);
 }
 
-HWTEST_F(AudioUtCaptureTest, RenderStartStopRepeat001, TestSize.Level1)
+HWTEST_F(AudioUtRenderTest, RenderStartStopRepeat001, TestSize.Level1)
 {
     ASSERT_NE(render_->Start, nullptr);
     ASSERT_NE(render_->Stop, nullptr);
@@ -1851,7 +1848,7 @@ HWTEST_F(AudioUtCaptureTest, RenderStartStopRepeat001, TestSize.Level1)
     }
 }
 
-HWTEST_F(AudioUtCaptureTest, RenderPauseResumeRepeat001, TestSize.Level1)
+HWTEST_F(AudioUtRenderTest, RenderPauseResumeRepeat001, TestSize.Level1)
 {
     ASSERT_NE(render_->Start, nullptr);
     ASSERT_NE(render_->Pause, nullptr);
@@ -1870,7 +1867,7 @@ HWTEST_F(AudioUtCaptureTest, RenderPauseResumeRepeat001, TestSize.Level1)
     EXPECT_EQ(HDF_SUCCESS, render_->Stop(render_));
 }
 
-HWTEST_F(AudioUtCaptureTest, RenderMultiFrame001, TestSize.Level1)
+HWTEST_F(AudioUtRenderTest, RenderMultiFrame001, TestSize.Level1)
 {
     uint32_t frameLen = (uint64_t)GetCaptureBufferSize();
     uint64_t requestBytes = frameLen;
@@ -1890,7 +1887,7 @@ HWTEST_F(AudioUtCaptureTest, RenderMultiFrame001, TestSize.Level1)
     free(frame)
 }
 
-HWTEST_F(AudioUtCaptureTest, RenderSetGetMuteRoundTrip001, TestSize.Level1)
+HWTEST_F(AudioUtRenderTest, RenderSetGetMuteRoundTrip001, TestSize.Level1)
 {
     int32_t ret = render_->SetMute(render_, true);
     if (ret == HDF_ERR_NOT_SUPPORT) {

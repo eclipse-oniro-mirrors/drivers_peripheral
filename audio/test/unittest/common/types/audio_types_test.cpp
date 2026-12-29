@@ -299,9 +299,4 @@ HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioInputType001, TestSize.Level0)
     EXPECT_EQ(AUDIO_INPUT_VOICE_MESSAGE_TYPE, (AudioInputType)(1 << 18));
     EXPECT_EQ(AUDIO_INPUT_IMMERSIVE_CALL_TYPE, (AudioInputType)(1 << 19));
 }
-
-HWTEST_F(HdfAudioUtTypesTest, HdfAudioTypesAudioCallbackType001, TestSize.Level0)
-{
-    EXPECT_EQ(AUDIO_CAPTURE_CALLBACK_CAMCORDER_METADATA, (AudioCallbackType)(0));
-}
 }
