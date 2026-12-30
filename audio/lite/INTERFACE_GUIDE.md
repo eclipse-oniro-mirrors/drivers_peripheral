@@ -1,7 +1,7 @@
 # Audio Lite HDI 适配层接口说明
 
 > 模块：`drivers/peripheral/audio/lite`
-> 上游 IDL：`drivers/interface/audio/v6_2/lite/v1_0`
+> 上游 IDL：`drivers/interface/audio/v6_0/lite/v1_0`
 > 更新日期：2026-12-24
 
 ---

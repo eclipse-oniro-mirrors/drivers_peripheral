@@ -1,7 +1,7 @@
 # Camera Lite HDI 适配层接口说明
 
 > 模块：`drivers/peripheral/camera/lite`
-> 上游 IDL：`drivers/interface/camera/v1_7/lite/v1_0`
+> 上游 IDL：`drivers/interface/camera/v1_5/lite/v1_0`
 > 更新日期：2026-12-22
 
 ---

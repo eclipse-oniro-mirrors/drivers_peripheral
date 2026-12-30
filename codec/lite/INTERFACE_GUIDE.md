@@ -1,7 +1,7 @@
 # Codec Lite HDI 适配层接口说明
 
 > 模块：`drivers/peripheral/codec/lite`
-> 上游 IDL：`drivers/interface/codec/v4_1/lite/v1_0`
+> 上游 IDL：`drivers/interface/codec/v4_0/lite/v1_0`
 > 更新日期：2026-12-22
 
 ---

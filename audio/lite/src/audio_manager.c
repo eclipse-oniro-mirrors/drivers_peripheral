@@ -17,7 +17,7 @@
  * @file audio_manager.c
  *
  * @brief Implements the IAudioManager interface of the lite audio HDI
- *        (IDL generated contract, ohos.hdi.audio.v6_2.lite.v1_0).
+ *        (IDL generated contract, ohos.hdi.audio.v6_0.lite.v1_0).
  *
  * The manager enumerates the fixed "primary" adapter and tracks the global
  * loaded state. The passthrough loader obtains the object through

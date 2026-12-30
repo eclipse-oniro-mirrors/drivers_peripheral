@@ -19,7 +19,7 @@
  * @brief Internal context and service objects of the lite audio HDI adapter.
  *
  * The adapter implements the IDL generated lite HDI interfaces
- * (ohos.hdi.audio.v6_2.lite.v1_0, headers produced by hdi-gen into the gen
+ * (ohos.hdi.audio.v6_0.lite.v1_0, headers produced by hdi-gen into the gen
  * directory) on top of the SoC audio HAL (audio_hal_api.h). The layout
  * follows the HAL-side design: one global state shared by the manager /
  * adapter / render / capture objects, four render instances (MUSIC, NOTIFY
