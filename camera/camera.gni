@@ -50,3 +50,7 @@ declare_args() {
   drivers_peripheral_camera_feature_host_codec = false
   drivers_peripheral_camera_feature_batch_buffers = false
 }
+
+declare_args() {
+  drivers_peripheral_camera_hdf_adapter = false
+}

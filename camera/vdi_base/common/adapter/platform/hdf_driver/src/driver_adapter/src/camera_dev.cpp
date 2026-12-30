@@ -14,6 +14,7 @@
  */
 
 #include "camera_dev.h"
+#include <chrono>
 #include "camera_hardware.h"
 
 namespace OHOS::Camera {
@@ -25,7 +26,8 @@ RetCode CameraDev::GetCameraName(const std::string &cameraId, char* deviceName)
 {
     int32_t cameraIdList = 0;
 
-    for (auto iter = hardware.cbegin(); iter != hardware.cend(); iter++) {
+    const auto& hardwareTable = GetHdfCameraHardware();
+    for (auto iter = hardwareTable.cbegin(); iter != hardwareTable.cend(); iter++) {
         hardwareLists_.push_back(*iter);
     }
 
@@ -122,7 +124,7 @@ RetCode CameraDev::Init(std::vector<std::string> &cameraIds)
     }
     std::shared_ptr<CameraDev> mydev_ = std::make_shared<CameraDev>();
     for (auto &it : cameraIds) {
-        if (GetCameraName(cameraId, deviceName) != RC_OK) {
+        if (mydev_->GetCameraName(it, deviceName) != RC_OK) {
             CAMERA_LOGE("GetCameraName failed!");
             return RC_ERROR;
         }
@@ -335,7 +337,7 @@ void CameraDev::LoopBuffers(const std::string &cameraId, int type)
 
     if (GetCameraName(cameraId, deviceName) != RC_OK) {
         CAMERA_LOGE("GetCameraName failed!");
-        return RC_ERROR;
+        return;
     }
 
     int32_t ret = SetDeviceInfo(&feature, cameraId, type, deviceName, true);
@@ -344,12 +346,24 @@ void CameraDev::LoopBuffers(const std::string &cameraId, int type)
         return;
     }
 
+    constexpr int32_t maxRetryCount = 3;
+    int32_t retryCount = 0;
     while (streamNumber_.load(std::memory_order_acquire) > 0) {
         ret = myBuffers_->CameraStreamDequeue(feature);
-        if (ret != RC_OK) {
-            CAMERA_LOGE("CameraStreamDequeue failed!\n");
-            return;
+        if (ret == RC_OK) {
+            retryCount = 0;
+            continue;
         }
+        if (streamNumber_.load(std::memory_order_acquire) == 0) {
+            break;
+        }
+        ++retryCount;
+        if (retryCount >= maxRetryCount) {
+            CAMERA_LOGE("CameraStreamDequeue failed %{public}d times, exit LoopBuffers\n", retryCount);
+            break;
+        }
+        CAMERA_LOGW("CameraStreamDequeue failed, retry %{public}d/%{public}d\n", retryCount, maxRetryCount);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     CAMERA_LOGD("LoopBuffers exit\n");
 }
@@ -382,16 +396,17 @@ RetCode CameraDev::StartStream(const std::string &cameraId, int type)
     }
     {
         std::lock_guard<std::mutex> lock(streamMutex_);
-        if (streamNumber_.load(std::memory_order_acquire) == 0) {
+        if (streamNumber_.fetch_add(1, std::memory_order_acq_rel) == 0) {
             streamThread_ = new (std::nothrow) std::thread([this, cameraId, type] {
                 this->LoopBuffers(cameraId, type);
             });
             if (streamThread_ == nullptr) {
+                streamNumber_.fetch_sub(1, std::memory_order_acq_rel);
                 CAMERA_LOGE("error: start thread failed\n");
+                (void)myStreams_->CameraStreamOff(feature);
                 return RC_ERROR;
             }
         }
-        streamNumber_.fetch_add(1, std::memory_order_acq_rel);
     }
     return RC_OK;
 }
@@ -420,10 +435,6 @@ RetCode CameraDev::StopStream(const std::string &cameraId, int type)
             streamNumber_.fetch_sub(1, std::memory_order_acq_rel);
         }
         CAMERA_LOGD("streamNumber_ = %{public}d\n", streamNumber_.load(std::memory_order_acquire));
-        if (streamNumber_.load(std::memory_order_acquire) == 0 && streamThread_ != nullptr) {
-            CAMERA_LOGE("waiting LoopBuffers stop\n");
-            streamThread_->join();
-        }
     }
 
     if (GetCameraName(cameraId, deviceName) != RC_OK) {
@@ -432,21 +443,31 @@ RetCode CameraDev::StopStream(const std::string &cameraId, int type)
     }
 
     ret = SetDeviceInfo(&feature, cameraId, type, deviceName, true);
-    CHECK_RETURN_RESULT(ret);
-
-    ret = myStreams_->CameraStreamOff(feature);
     if (ret != RC_OK) {
-        CAMERA_LOGE("error: CameraStreamOff failed\n");
-        return RC_ERROR;
+        CAMERA_LOGE("SetDeviceInfo error!\n");
+        ret = RC_ERROR;
+    } else {
+        // CameraStreamOff must be called BEFORE joining the LoopBuffers thread.
+        // LoopBuffers may be blocked inside CameraStreamDequeue (USER_BUFFER_BLOCKING).
+        // Calling StreamOff first causes the kernel to abort the blocking DQBUF ioctl,
+        // allowing LoopBuffers to exit naturally.  Always join even if StreamOff fails.
+        ret = myStreams_->CameraStreamOff(feature);
+        if (ret != RC_OK) {
+            CAMERA_LOGE("error: CameraStreamOff failed, continuing cleanup\n");
+        }
     }
-    {
-        std::lock_guard<std::mutex> lock(streamMutex_);
-        if (streamNumber_.load(std::memory_order_acquire) == 0 && streamThread_ != nullptr) {
+
+    if (streamNumber_.load(std::memory_order_acquire) == 0) {
+        CAMERA_LOGE("waiting LoopBuffers stop\n");
+        if (streamThread_ != nullptr) {
+            if (streamThread_->joinable()) {
+                streamThread_->join();
+            }
             delete streamThread_;
             streamThread_ = nullptr;
         }
     }
-    return RC_OK;
+    return (ret == RC_OK) ? RC_OK : RC_ERROR;
 }
 
 RetCode CameraDev::GetControls(const std::string &cameraId, int type, CameraCtrl &ctrl)
@@ -728,18 +749,17 @@ RetCode CameraDev::EnumDevices(const std::string &cameraId, int type, struct Dev
 
 RetCode CameraDev::SetCallback(BufCallback cb)
 {
-    if (cb == nullptr) {
-        CAMERA_LOGE("error: SetCallback is null");
-        return RC_ERROR;
-    }
     if (myBuffers_ == nullptr) {
+        if (cb == nullptr) {
+            return RC_OK;
+        }
         myBuffers_ = std::make_shared<CameraBuffer>(memoryType_);
         if (myBuffers_ == nullptr) {
             CAMERA_LOGE("error: myBuffers_ make_shared is nullptr\n");
             return RC_ERROR;
         }
     }
-    myBuffers_->SetCallback(cb);
+    myBuffers_->SetCameraBufferCallback(cb);
     return RC_OK;
 }
 
