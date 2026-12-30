@@ -105,12 +105,6 @@ ResultCode CameraHostManager::GetCameraHostProxy()
         return RESULT_GENERAL_ERROR;
     }
 
-    sptr<ICameraHostCallback> callback = sptr<CameraHostCallback>::MakeSptr(weak_from_this());
-    if (cameraHostProxy_->SetCallback(callback) != CamRetCode::NO_ERROR) {
-        LOG_ERROR("Failed to set callback V1_0");
-        return RESULT_GENERAL_ERROR;
-    }
-
     return RESULT_SUCCESS;
 }
 
