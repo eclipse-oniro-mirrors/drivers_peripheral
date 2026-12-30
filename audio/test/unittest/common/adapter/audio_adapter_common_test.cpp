@@ -1563,6 +1563,20 @@ HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid025, TestSize.Le
     EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
     EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
 }
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCapturePinIsvalid026, TestSize.Level0)
+{
+    struct IAudioCapture *capture = nullptr;
+    struct AudioDeviceDescriptor devicedesc = {};
+    struct AudioSampleAttributes attrs = {};
+    InitDevDesc(devicedesc);
+    devicedesc.desc = const_cast<char*>("primary");
+    devicedesc.pins = PIN_IN_HS_MIC;
+    InitAttrs(attrs);
+    attrs.sourceType = AUDIO_INPUT_IMMERSIVE_CALL_TYPE;
+    attrs.silenceThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE;
+    EXPECT_EQ(HDF_SUCCESS, adapter_->CreateCapture(adapter_, &devicedesc, &attrs, &capture, &captureId_));
+    EXPECT_EQ(HDF_SUCCESS, adapter_->DestroyCapture(adapter_, captureId_));
+}
 
 HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterDestroyCaptureNull001, TestSize.Level1)
 {
@@ -1920,6 +1934,64 @@ HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterCreateCognitionStream001, TestSiz
         ret = adapter_-> DestroyCognitionStream(adapter_, cogStreamId);
         ASSERT_TRUE(ret == HDF_SUCCESS);
     }
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterDestroyCognitionStreamNull001, TestSize.Level1)
+{
+    int32_t ret = adapter_->DestroyCognitionStream(nullptr, 0);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "DestroyCognitionStream not support" << std::endl;
+    }
+    ASSERT_TRUE(HDF_SUCCESS != ret);
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterDestroyCognitionStreamInvalid001, TestSize.Level1)
+{
+    int32_t ret = adapter_->DestroyCognitionStream(adapter_, INVALID_ID);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "DestroyCognitionStream not support" << std::endl;
+    }
+    ASSERT_TRUE(HDF_SUCCESS != ret);
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterNotifyCognitionDataNull001, TestSize.Level1)
+{
+    int32_t ret = adapter_->NotifyCognitionData(nullptr, 0, AUDIO_ADAPTER_BUF_TEST, 0);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "NotifyCognitionData not support" << std::endl;
+    }
+    ASSERT_TRUE(HDF_SUCCESS != ret);
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterNotifyCognitionDataUncreated001, TestSize.Level1)
+{
+    int32_t ret = adapter_->NotifyCognitionData(adapter_, 0, AUDIO_ADAPTER_BUF_TEST, 0);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "NotifyCognitionData not support" << std::endl;
+    }
+    ASSERT_TRUE(HDF_SUCCESS != ret);
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterRegExtraParamObserverNull001, TestSize.Level1)
+{
+    int8_t cookie = 0;
+    struct IAudioCallback *audioCallback = nullptr;
+    int32_t ret = adapter_->RegExtraParamObserver(nullptr, audioCallback, cookie);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "RegExtraParamObserver not support" << std::endl;
+    }
+    ASSERT_TRUE(HDF_SUCCESS != ret);
+}
+
+HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterRegExtraParamObserverNull002, TestSize.Level1)
+{
+    int8_t cookie = 0;
+    struct IAudioCallback *audioCallback = nullptr;
+    int32_t ret = adapter_->RegExtraParamObserver(adapter_, audioCallback, cookie);
+    if (ret == HDF_ERR_NOT_SUPPORT) {
+        GTEST_SKIP() << "RegExtraParamObserver not support" << std::endl;
+    }
+    ASSERT_TRUE(ret == HDF_ERR_INVALID_PARAM || ret == HDF_SUCCESS);
 }
 
 HWTEST_F(HdfAudioUtAdapterTest, HdfAudioAdapterReleaseAudioRouteNull001, TestSize.Level1)
