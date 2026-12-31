@@ -14,57 +14,9 @@
 import("../../../camera.gni")
 
 if (defined(ohos_lite)) {
-  import("//build/ohos.gni")
-  config("buffer_manager_config") {
-    visibility = [ ":*" ]
-    cflags = [
-      "-DGST_DISABLE_DEPRECATED",
-      "-DHAVE_CONFIG_H",
-    ]
-
-    cflags_cc = [ "-std=c++17" ]
-    ldflags = [ "-Wl" ]
-    ldflags += [ "--coverage" ]
-
-    include_dirs = [ "./include" ]
-  }
-
-  ohos_shared_library("peripheral_camera_buffer_manager") {
-    sources = [
-      "./src/buffer_adapter/lite/buffer_adapter.cpp",
-      "./src/buffer_allocator.cpp",
-      "./src/buffer_allocator_factory.cpp",
-      "./src/buffer_allocator_utils.cpp",
-      "./src/buffer_loop_tracking.cpp",
-      "./src/buffer_manager.cpp",
-      "./src/buffer_pool.cpp",
-      "./src/buffer_tracking.cpp",
-      "./src/heap_buffer_allocator/heap_buffer_allocator.cpp",
-      "./src/image_buffer.cpp",
-    ]
-
-    include_dirs = [
-      "./include",
-      "$camera_path/include",
-      "./src/buffer_adapter/lite",
-      "$camera_path/../../display/interfaces/include",
-      "$camera_path/../../base",
-      "$camera_path/../../interfaces/include",
-    ]
-
-    libs = []
-    defines = []
-    external_deps = [
-      "drivers_peripheral_display:hdi_display",
-      "graphic_surface:buffer_handle",
-      "graphic_surface:surface",
-      "hdf_core:libhdf_utils",
-      "hilog_lite:hilog_shared",
-    ]
-
-    public_configs = [ ":buffer_manager_config" ]
-    subsystem_name = "hdf"
-    part_name = "drivers_peripheral_camera"
+  # Lite product: the inner_kits entry must resolve; the rich stack
+  # (graphic_surface / ipc / c_utils and friends) is standard only.
+  group("peripheral_camera_buffer_manager") {
   }
 } else {
   import("//build/ohos.gni")

@@ -12,29 +12,9 @@
 # limitations under the License.
 
 if (defined(ohos_lite)) {
-  import("//build/ohos.gni")
-  import("../../../../../hdf_core/adapter/uhdf/uhdf.gni")
-  import("../../../camera.gni")
-  config("utils_config") {
-    visibility = [ ":*" ]
-    cflags = [
-      "-DGST_DISABLE_DEPRECATED",
-      "-DHAVE_CONFIG_H",
-      "-DCOLORSPACE=\"videoconvert\"",
-    ]
-    cflags_cc = [ "-std=c++17" ]
-    include_dirs = [ "watchdog" ]
-  }
-
-  ohos_shared_library("peripheral_camera_utils") {
-    sources = [ "watchdog/watchdog.cpp" ]
-    include_dirs = []
-    libs = []
-    defines = []
-    deps = []
-    public_configs = [ ":utils_config" ]
-    subsystem_name = "hdf"
-    part_name = "drivers_peripheral_camera"
+  # Lite product: the inner_kits entry must resolve; the rich stack
+  # (graphic_surface / ipc / c_utils and friends) is standard only.
+  group("peripheral_camera_utils") {
   }
 } else {
   import("//build/ohos.gni")

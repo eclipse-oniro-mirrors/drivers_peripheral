@@ -41,7 +41,8 @@
         "libexif",
         "libjpeg-turbo",
         "ffmpeg",
-        "hicollie"
+        "hicollie",
+        "hilog_lite"
       ],
       "third_party": []
     },
